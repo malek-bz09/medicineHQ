@@ -1,0 +1,18 @@
+{
+  "common": {
+    "placeholderTitle": "الصفحة قيد الإنشاء",
+    "placeholderBody": "الهيكل جاهز. سيأتي المحتوى قريبًا."
+  },
+  "nav": {
+    "home": "الرئيسية",
+    "courses": "الدورات",
+    "opportunities": "الفرص",
+    "learning": "تعلّمي",
+    "teach": "التدريس",
+    "admin": "الإدارة"
+  },
+  "home": {
+    "title": "Medicine HQ Algeria",
+    "subtitle": "دورات الطب في كل أنحاء الجزائر."
+  }
+}

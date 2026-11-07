@@ -1,0 +1,32 @@
+@import 'tailwindcss';
+
+/* Design tokens from spec §9 — shadcn/ui reads these variables. */
+@theme {
+  --color-primary: #2563eb;
+  --color-primary-deep: #142b4d;
+  --color-primary-light: #eff6ff;
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-foreground: #172033;
+  --color-muted-foreground: #64748b;
+  --color-border: #e2e8f0;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-error: #dc2626;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: var(--font-noto-arabic), var(--font-inter), sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+}

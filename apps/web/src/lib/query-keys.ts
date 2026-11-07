@@ -1,0 +1,23 @@
+/** Every TanStack Query key lives here (spec §9). */
+export const queryKeys = {
+  me: ['me'] as const,
+  fields: ['fields'] as const,
+  courses: (filters?: Record<string, unknown>) => ['courses', filters] as const,
+  course: (slug: string) => ['courses', slug] as const,
+  teacher: (id: string) => ['teachers', id] as const,
+  enrollments: ['me', 'enrollments'] as const,
+  continueLearning: ['me', 'continue'] as const,
+  lesson: (id: string) => ['lessons', id] as const,
+  teacherCourses: ['teacher', 'courses'] as const,
+  teacherCourse: (id: string) => ['teacher', 'courses', id] as const,
+  opportunities: (filters?: Record<string, unknown>) => ['opportunities', filters] as const,
+  myOpportunities: ['me', 'opportunities'] as const,
+  admin: {
+    stats: ['admin', 'stats'] as const,
+    accounts: (filters?: Record<string, unknown>) => ['admin', 'accounts', filters] as const,
+    courses: (filters?: Record<string, unknown>) => ['admin', 'courses', filters] as const,
+    opportunities: (filters?: Record<string, unknown>) =>
+      ['admin', 'opportunities', filters] as const,
+    admins: ['super', 'admins'] as const,
+  },
+};

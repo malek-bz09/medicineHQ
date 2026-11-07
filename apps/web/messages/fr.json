@@ -1,0 +1,18 @@
+{
+  "common": {
+    "placeholderTitle": "Page en construction",
+    "placeholderBody": "La structure est en place. Le contenu arrive bientôt."
+  },
+  "nav": {
+    "home": "Accueil",
+    "courses": "Cours",
+    "opportunities": "Opportunités",
+    "learning": "Mon apprentissage",
+    "teach": "Enseigner",
+    "admin": "Administration"
+  },
+  "home": {
+    "title": "Medicine HQ Algeria",
+    "subtitle": "Les cours de médecine, partout en Algérie."
+  }
+}

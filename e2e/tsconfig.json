@@ -1,0 +1,7 @@
+{
+  "extends": "@mhq/config/tsconfig/node.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["tests/**/*.ts", "playwright.config.ts"]
+}

@@ -1,7 +1,8 @@
 # Medecine HQ Algeria — MVP Technical Spec
 
-> Deadline: 15 days from kickoff · Product context: MVP PRD
+> Milestones: Phase 1 · Demo on staging (2026-11-20) · Phase 2 · Final on production (2026-12-06) · Product context: MVP PRD
 > Owners: Backend — [you] · Frontend — [teammate]
+> Status: v2 (2026-11-11), aligned with the GitHub backlog. Where the PRD disagrees (e.g. paid courses), this spec wins.
 
 This spec is the source of truth for the MVP. It is written for both developers and AI coding agents (Claude Code). Anything not listed in §1 is out of scope: do not build it.
 
@@ -9,10 +10,12 @@ This spec is the source of truth for the MVP. It is written for both developers 
 
 ## 1. Scope
 
-### In (launch, day 15)
+### In (launch, 2026-12-06)
 
 - **Accounts:** sign-up with email verification, then an onboarding step. Students give their university, major and academic year and upload their enrollment card; teachers give their specialty and a diploma or professional serial number. An admin validates each account.
-- **Students:** browse courses by field and format, enroll, follow lessons (YouTube video, slides, article, file, QCM), take QCMs and see their score with explanations, track progress, "Continue learning".
+- **Courses are theoretical or practical** (§7). Theoretical courses are open to every onboarded student; a practical course names an academic year and only students in that year or above can open it.
+- **Students:** browse courses by category, field, format and year, enroll, follow lessons (YouTube video, slides, article, file, QCM), take QCMs and see their score with explanations, track progress, "Continue learning".
+- **QCM bank:** every QCM lesson of a published course is also listed on its own page and can be started directly (§7).
 - **Teachers:** build courses (modules → lessons) and QCMs with a form builder, submit for review, read the admin's comment, resubmit.
 - **Opportunities:** students and teachers submit a title, description and label. An admin approves each post before it goes live. Everyone can browse and filter published posts.
 - **Admins:** review accounts, courses (QCMs included) and opportunities, each only within the permissions the super admin granted. Import YouTube playlists as courses, suspend users, see counts for their queues.
@@ -100,7 +103,7 @@ Browser ──► R2   presigned PUT (uploads) · signed GET (documents, slides,
 ### Sign-up flow
 
 1. Sign-up form (name, email, password, role: student or teacher) calls the Better Auth client's email sign-up. A `databaseHooks.user.create.before` hook rejects any role other than `student` or `teacher`.
-2. Better Auth sends a verification email. Sign-in is blocked until the email is verified.
+2. Better Auth sends a verification email. Sign-in is blocked until the email is verified. Until a sending domain exists (Phase 1), the API writes the verification link to its log instead of emailing it; this happens only in development and staging, never in production.
 3. After verifying and signing in, the user has status `incomplete`, and every page redirects to `/onboarding`. They fill in their profile, upload their document (§8), and submit `POST /me/onboarding` → status `pending`.
 4. An admin validates or refuses with a comment. A refused user uploads a new document → back to `pending`.
 
@@ -146,6 +149,8 @@ The super admin has all three permissions plus admin management: create admins, 
 
 `incomplete` accounts can only reach onboarding and their account page. Pending students can follow every course because all courses are free at launch. Once payments ship, buying requires `validated`.
 
+"Enroll, follow lessons, take QCMs" is further limited for students by the year rule (§7): a practical course needs `student.academic_year ≥ course.academic_year`, otherwise `YEAR_REQUIRED`. The year declared at onboarding is enough; validation is not required. Admins bypass the rule.
+
 ---
 
 ## 5. Data model (Postgres + Drizzle)
@@ -172,7 +177,8 @@ account_reviews    id · user_id→user · decision(validated|refused|suspended|
                    · reviewed_by→user · created_at
 
 fields             id · slug unique · name_fr · name_ar
-courses            id · slug unique · title · description · field_id→fields · academic_year?
+courses            id · slug unique · title · description · field_id→fields
+                   · category(theoretical|practical) · academic_year? (1–7; CHECK: required when practical)
                    · format(video|slides|article|qcm|mixed) · author_id→user
                    · source(teacher|youtube_playlist) · youtube_playlist_id? unique
                    · status(draft|pending_review|published|refused) · cover_key?
@@ -197,10 +203,12 @@ opportunities      id · author_id→user · title · description · label_id→
                    · reviewed_by? · published_at? · created_at · updated_at
 ```
 
-Indexes: `courses(status, field_id)`, `modules(course_id, position)`, `lessons(module_id, position)`, `qcm_questions(lesson_id, position)`, `qcm_attempts(user_id, lesson_id)`, `opportunities(status, created_at desc)`.
+`student_profiles.academic_year` is 1–7.
+
+Indexes: `courses(status, field_id)`, `courses(status, category, academic_year)`, `modules(course_id, position)`, `lessons(module_id, position)`, `qcm_questions(lesson_id, position)`, `qcm_attempts(user_id, lesson_id)`, `opportunities(status, created_at desc)`.
 
 **Seed script** (`pnpm --filter api db:seed`, idempotent):
-- `fields`, `universities`, `majors`: lists provided by the team (open items §14)
+- `fields`, `universities`, `majors`: lists provided by the team; placeholder lists until they arrive (§14)
 - `opportunity_labels`: freelance, internship, seminar, volunteering, job, conference
 - super admin from `SEED_SUPER_ADMIN_EMAIL` / `SEED_SUPER_ADMIN_PASSWORD`, created through Better Auth's server API, then set to `super_admin`, `validated`, email verified
 - system teacher "Medecine HQ Algeria" (`validated`), the author of every imported playlist course
@@ -212,7 +220,7 @@ Indexes: `courses(status, field_id)`, `modules(course_id, position)`, `lessons(m
 **Conventions**
 - All paths below are relative to `/api`.
 - REST + JSON, camelCase. Every request and response body has a schema in `@mhq/contracts`.
-- Errors: `{ statusCode, code, message, details? }`. `code` comes from the `ErrorCode` enum in contracts (e.g. `ACCOUNT_PENDING`, `ONBOARDING_REQUIRED`, `NOT_ENROLLED`, `INVALID_STATE`, `ALREADY_IMPORTED`, `MISSING_PERMISSION`, `INVALID_UPLOAD`).
+- Errors: `{ statusCode, code, message, details? }`. `code` comes from the `ErrorCode` enum in contracts (e.g. `ACCOUNT_PENDING`, `ONBOARDING_REQUIRED`, `NOT_ENROLLED`, `INVALID_STATE`, `ALREADY_IMPORTED`, `MISSING_PERMISSION`, `INVALID_UPLOAD`, `YEAR_REQUIRED`). Full list: `VALIDATION`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, plus the codes above.
 - Lists: `?page=1&pageSize=20` → `{ items, total, page, pageSize }`.
 
 ### Auth, onboarding and profile
@@ -222,9 +230,9 @@ Indexes: `courses(status, field_id)`, `modules(course_id, position)`, `lessons(m
 | — | `/auth/*` | Better Auth | sign-up, sign-in, sign-out, session, email verification, password reset; the web app calls these through the Better Auth client |
 | GET | `/universities` · `/majors` | public | for onboarding selects |
 | POST | `/uploads` | auth | `{ purpose: document \| lesson_file \| cover, contentType, size }` → presigned PUT URL + key (§8) |
-| POST | `/me/onboarding` | `incomplete` user | student: `universityId, majorId, academicYear, documentKey` · teacher: `specialty` + `diplomaKey` or `professionalNumber` → `pending` |
+| POST | `/me/onboarding` | `incomplete` user | student: `universityId, majorId, academicYear (1–7), documentKey` · teacher: `specialty` + `diplomaKey` or `professionalNumber` → `pending`. In Phase 1 (before uploads ship) `documentKey` / `diplomaKey` are optional; they become required with uploads (Phase 2) |
 | GET | `/me` | auth | user, role, status, permissions[], profile, latest review comment |
-| PATCH | `/me` | auth | name, locale |
+| PATCH | `/me` | auth | name, locale. Never `academicYear` (students cannot change their year in the MVP; it would bypass the year rule) |
 | POST | `/me/document` | `refused` user | new `documentKey` (or `professionalNumber`) → `pending` |
 
 ### Catalogue (public)
@@ -232,15 +240,16 @@ Indexes: `courses(status, field_id)`, `modules(course_id, position)`, `lessons(m
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/fields` | |
-| GET | `/courses` | filters: `fieldId`, `format`, `academicYear`, `authorId`, `q`; published only |
-| GET | `/courses/:slug` | detail + curriculum (lesson titles and types only; never video IDs, files or QCM content) |
+| GET | `/courses` | filters: `category`, `fieldId`, `format`, `academicYear`, `authorId`, `q`; `sort=newest`; published only |
+| GET | `/courses/:slug` | detail + curriculum (lesson titles and types only; never video IDs, files or QCM content), `category` and required year; for a signed-in user also `canAccess` and `lockedReason` (`YEAR_REQUIRED`) |
 | GET | `/teachers/:id` | public profile + published courses |
+| GET | `/qcms` | QCM bank: QCM lessons of published courses with lesson id, title, question count and course `{ slug, title, category, academicYear, field }`; filters `fieldId`, `category`, `academicYear`, `q`; never questions or options |
 
 ### Learning (onboarded student or admin)
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/courses/:id/enroll` | idempotent |
+| POST | `/courses/:id/enroll` | idempotent; applies the year rule (`YEAR_REQUIRED`) |
 | GET | `/me/enrollments` | courses + progress % |
 | GET | `/me/continue` | last lesson to resume, or null |
 | GET | `/lessons/:id` | enrolled only. Video ID, signed file URL or article body, plus saved `positionSec`. For QCM lessons: questions and options **without** `isCorrect` or explanations, plus the best previous score |
@@ -253,7 +262,7 @@ Indexes: `courses(status, field_id)`, `modules(course_id, position)`, `lessons(m
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/teacher/courses` | own courses, all statuses, latest review comment |
-| POST | `/teacher/courses` | create draft |
+| POST | `/teacher/courses` | create draft: title, description, field, format, category, `academicYear` (required when practical), optional cover |
 | GET / PATCH / DELETE | `/teacher/courses/:id` | edit blocked while `pending_review`; delete only drafts |
 | POST | `/teacher/courses/:id/modules` | |
 | PATCH / DELETE | `/teacher/modules/:id` | |
@@ -308,6 +317,21 @@ Indexes: `courses(status, field_id)`, `modules(course_id, position)`, `lessons(m
 
 ## 7. Business rules
 
+### Course categories and the year rule
+
+- Every course is `theoretical` or `practical`. A practical course must name an `academic_year` (1–7); the database enforces it with a CHECK constraint and the contracts schema with a refine.
+- Theoretical courses are open to every onboarded student.
+- A practical course is open only to students whose `student_profiles.academic_year ≥ courses.academic_year`; otherwise the API answers 403 `YEAR_REQUIRED`. The declared year is enough (validation is not required). Admins bypass the rule.
+- One `assertCourseAccess(user, course)` check is reused by enrollment, lesson content, progress and QCM attempt routes.
+- Students cannot change their academic year in the MVP (no self-edit, no admin edit).
+- Imported playlist courses are `theoretical`.
+
+### QCM bank
+
+- Every QCM lesson of a published course is listed in the bank (`GET /qcms`, page `/qcm`). The list never contains questions or options.
+- Opening a bank QCM (`/qcm/[lessonId]`) enrolls the student in the parent course first (web calls `POST /courses/:id/enroll`), then renders the QCM player; the API does not auto-enroll. Access rules (enrollment + year rule) are unchanged, so attempts count for the parent course's progress.
+- Random mixed quizzes across QCMs are out of scope.
+
 ### Course lifecycle
 
 ```
@@ -355,7 +379,7 @@ refuse │ author edits and saves
 1. An admin with `review_courses` pastes a playlist URL and picks a field (and optionally an academic year).
 2. The API reads the `list=` id, calls `playlistItems.list` (50 per page, all pages), then `videos.list` (`contentDetails`) for durations.
 3. Private and deleted videos are skipped.
-4. The API creates one course (`format: video`, `source: youtube_playlist`, `status: published`), one module, and one lesson per video in playlist order.
+4. The API creates one course (`category: theoretical`, `format: video`, `source: youtube_playlist`, `status: published`, `price_dzd: 0`), one module, and one lesson per video in playlist order.
 5. Importing the same playlist again returns `ALREADY_IMPORTED`.
 
 ### Progress
@@ -407,7 +431,7 @@ Slides display in the browser's PDF viewer (iframe on the signed URL). Other fil
 
 | Area | Routes |
 |---|---|
-| Public | `/` · `/courses` · `/courses/[slug]` · `/teachers/[id]` · `/opportunities` · `/login` · `/register` · `/verify-email` · `/forgot-password` · `/reset-password` |
+| Public | `/` (previews: theoretical courses, practical courses, QCM bank, latest 3 opportunities) · `/courses` (Theoretical / Practical tabs, "Year N+" badges) · `/courses/[slug]` · `/teachers/[id]` · `/qcm` · `/qcm/[lessonId]` · `/opportunities` · `/login` · `/register` · `/verify-email` · `/forgot-password` · `/reset-password` |
 | Onboarding | `/onboarding` (role-specific form + document upload) |
 | Learner | `/learn` (Continue learning + my courses) · `/learn/[courseSlug]/[lessonId]` (player; QCM lessons render the QCM player and results) · `/account` (status, review comment, re-upload, language) · `/opportunities/new` · `/me/opportunities` |
 | Teacher | `/teach` · `/teach/courses/new` · `/teach/courses/[id]` (details + curriculum builder) · `/teach/courses/[id]/lessons/[lessonId]/qcm` (QCM builder) · `/teach/courses/[id]/preview` |
@@ -441,9 +465,9 @@ Slides display in the browser's PDF viewer (iframe on the signed URL). Other fil
 - **RTL from day one.** `app/[locale]/layout.tsx` sets `<html lang dir>` from the locale. Use only logical Tailwind utilities (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`); never `ml-`, `mr-`, `left-`, `right-`, `text-left`. Flip directional icons with `rtl:rotate-180`. Wrap the app in Radix `DirectionProvider`. Put `dir="auto"` on user-written text (titles, descriptions, articles, QCM questions and options) so mixed Arabic/Latin medical terms render correctly.
 - **i18n:** next-intl with locale-prefixed routes (`/fr/...`, `/ar/...`, default `fr`); messages in `messages/{fr,ar}.json`. No hardcoded UI strings. Course and QCM content is shown as the author wrote it, never translated.
 - **Theme:** brief tokens as CSS variables for shadcn — primary `#2563EB`, deep primary `#142B4D`, light primary `#EFF6FF`, background `#F8FAFC`, surface `#FFFFFF`, text `#172033`, muted text `#64748B`, border `#E2E8F0`, success `#16A34A`, warning `#D97706`, error `#DC2626`.
-- **Fonts** via `next/font`: Inter (body), Sora (headings). Neither covers Arabic, so use an Arabic font for `ar` until the designer picks one (open item §14).
+- **Fonts** via `next/font`: Inter (body), Sora (headings). Neither covers Arabic, so `ar` uses Noto Sans Arabic until the designer picks one (§14).
 - **Designs:** Figma is in progress. Build flows and data first with shadcn defaults and the tokens above; restyle screens as Figma frames land. Every screen ships loading, empty and error states.
-- **Navigation:** Home · Courses · Opportunities · My learning, plus Teach or Admin by role.
+- **Navigation:** Home · Courses · QCM · Opportunities · My learning, plus Teach or Admin by role.
 - **Forms:** react-hook-form + `zodResolver` with schemas imported from `@mhq/contracts`. Onboarding uses searchable selects for university and major.
 - **YouTube player:** IFrame Player API wrapped in one `<YoutubeLesson>` client component that handles resume and progress reporting.
 
@@ -515,19 +539,14 @@ Use article and QCM lessons in tests; never depend on YouTube playback. CI also 
 
 ## 12. Plan and work split
 
-Contract-first: each feature starts with its schemas in `@mhq/contracts`, reviewed by both of you, before either side builds it.
+Contract-first: each feature starts with its schemas in `@mhq/contracts`, reviewed by both of you, before either side builds it. The GitHub backlog (milestones, issues, blocked-by links) is the detailed plan; issue #1 lists the build order.
 
-| Days | Backend ([you], Hono) | Frontend ([teammate], Next.js) |
+| Milestone | Due | Delivers |
 |---|---|---|
-| 1–2 | Turbo repo, contracts for auth + catalogue, Drizzle schema incl. Better Auth tables, first migration, seed | Next.js app, layout, theme tokens, next-intl + RTL, route skeleton, `/api` rewrite, `api` wrapper |
-| 3–5 | Better Auth (role hook, email verification, reset), middleware incl. permissions, uploads, onboarding, mail | Register, verify email, login, password reset, onboarding with upload, account status, protected layouts |
-| 6–8 | Catalogue, teacher course CRUD, QCM save + validation, submit | Catalogue + filters, course detail, curriculum builder, QCM builder |
-| 9–11 | Enroll, lessons, progress, QCM grading + attempts, account and course review queues, playlist import | Lesson player (YouTube, slides, article, file), QCM player + results, Continue learning, admin review screens |
-| 12–13 | Opportunities + moderation, super admin endpoints, stats | Opportunity pages + moderation queue, super admin team page, admin dashboard, empty/error states |
-| 14 | Staging deploy, seed, import real playlists, API tests + smoke tests green | Arabic pass, mobile pass, smoke tests green |
-| 15 | Fixes, production deploy | Fixes, production deploy |
+| Phase 1 · Demo | 2026-11-20 | One complete student journey on staging: monorepo + CI, web shell, schema + seed, auth (verification link logged), access control, onboarding (document optional), catalogue with categories and the year rule, playlist import, enrollment, lesson player + progress, QCM player + grading, account review queue, staging deploy and demo rehearsal |
+| Phase 2 · Final | 2026-12-06 | R2 uploads (documents become required), transactional emails, teacher course and QCM builders, submit and course review, QCM bank, opportunities + moderation, landing page, super admin team, admin stats, API + smoke tests, production deploy |
 
-QCMs, opportunity moderation and admin permissions leave no slack in 15 days. If day 8 ends behind, apply the cut list right away.
+If a milestone falls behind, apply the cut list right away.
 
 **Cut in this order:** teacher preview page → drag-and-drop ordering (keep up/down buttons) → admin stats (plain counts) → course covers (default image) → QCM "Flag for review" and question grid (Previous / Next only).
 
@@ -566,10 +585,18 @@ QCMs, opportunity moderation and admin permissions leave no slack in 15 days. If
 - Edits to published courses go live without re-review.
 - API tests with Vitest; smoke tests on five flows.
 
+- Courses are theoretical or practical; practical courses are gated by the student's declared academic year (`YEAR_REQUIRED`); the declared year is enough, validation is not required (2026-11-11).
+- QCM bank lists every QCM of published courses; opening one enrolls in the parent course (2026-11-11).
+- Two milestones: demo on staging 2026-11-20, final on production 2026-12-06 (2026-11-11).
+
+**Defaults accepted by the owner (2026-11-11), replace when the real answer arrives**
+- Domain name: none yet. Verification links are logged by the API in development and staging (never production) until a domain and Resend are set up.
+- Seed lists (fields, universities, majors): placeholder lists until the team provides the real ones.
+- YouTube API key and Resend account: owned by the backend owner ([you]); provisioning is an owner task.
+- Multiple-answer QCMs: all-or-nothing scoring.
+- Professional serial number: not checked against a registry; the reviewing admin verifies it manually.
+- Moving up a year: students cannot change their academic year in the MVP.
+- Arabic font: Noto Sans Arabic until the designer picks one.
+
 **Open**
-- [ ] Domain name (needed on day 1 for email sending and production cookies).
-- [ ] Lists to seed: fields, universities, majors.
-- [ ] Confirm all-or-nothing scoring matches how your faculty grades multiple-answer QCMs.
-- [ ] Arabic font choice (designer).
-- [ ] Which registry the professional serial number is checked against.
-- [ ] Who owns the YouTube API key and Resend account.
+- None.

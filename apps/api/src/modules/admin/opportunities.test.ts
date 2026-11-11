@@ -91,7 +91,9 @@ async function queue(status?: string, cookie = moderator.cookie) {
 }
 
 async function publicIds(): Promise<string[]> {
-  const response = await app.request('/api/opportunities?pageSize=100');
+  const response = await app.request('/api/opportunities?pageSize=100', {
+    headers: { cookie: student.cookie },
+  });
   expect(response.status).toBe(200);
   return opportunityListSchema.parse(await response.json()).items.map((item) => item.id);
 }

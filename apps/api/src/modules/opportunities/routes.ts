@@ -8,6 +8,7 @@ import { Hono } from 'hono';
 import { validate } from '../../lib/validate';
 import { requireUser } from '../../middleware/access';
 import { requireAuth } from '../../middleware/require-auth';
+import { requireOnboarded } from '../../middleware/require-onboarded';
 import { requireRole } from '../../middleware/require-role';
 import { requireValidated } from '../../middleware/require-validated';
 import type { AppEnv } from '../../types';
@@ -27,8 +28,12 @@ import {
  */
 export const opportunitiesRoutes = new Hono<AppEnv>()
   .get('/opportunity-labels', async (c) => c.json(await listLabels()))
-  .get('/opportunities', validate('query', opportunityListQuerySchema), async (c) =>
-    c.json(await listPublished(c.req.valid('query'))),
+  // The board is for onboarded users (spec v3, D-24); labels stay public.
+  .get(
+    '/opportunities',
+    requireOnboarded,
+    validate('query', opportunityListQuerySchema),
+    async (c) => c.json(await listPublished(c.req.valid('query'))),
   )
   .get('/me/opportunities', requireAuth, async (c) =>
     c.json(await listMine(requireUser(c.get('user')).id)),

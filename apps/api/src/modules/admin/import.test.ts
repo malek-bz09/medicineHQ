@@ -263,7 +263,9 @@ describe.skipIf(!hasTestDatabase)('POST /api/admin/courses/import-playlist', () 
       .from(courses)
       .where(eq(courses.youtubePlaylistId, BIG_PLAYLIST));
 
-    const list = await app.request(`/api/courses?category=theoretical&fieldId=${fieldId}`);
+    const list = await app.request(`/api/courses?category=theoretical&fieldId=${fieldId}`, {
+      headers: { cookie: student.cookie },
+    });
     expect(list.status).toBe(200);
     const { items } = courseListSchema.parse(await list.json());
     const card = items.find((item) => item.id === course!.id);

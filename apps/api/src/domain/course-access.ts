@@ -8,7 +8,13 @@ export type CourseAccess =
   | { canAccess: true; lockedReason: null }
   | {
       canAccess: false;
-      lockedReason: 'YEAR_REQUIRED' | 'UNAUTHENTICATED' | 'ONBOARDING_REQUIRED' | 'FORBIDDEN';
+      lockedReason:
+        | 'YEAR_REQUIRED'
+        | 'UNAUTHENTICATED'
+        | 'ONBOARDING_REQUIRED'
+        | 'ACCOUNT_PENDING'
+        | 'ACCOUNT_REFUSED'
+        | 'FORBIDDEN';
     };
 
 const allowed: CourseAccess = { canAccess: true, lockedReason: null };
@@ -28,14 +34,24 @@ export function getCourseAccess(
 ): CourseAccess {
   if (!viewer) return locked('UNAUTHENTICATED');
   if (viewer.role === 'admin' || viewer.role === 'super_admin') return allowed;
-  // Teachers do not enroll in or follow lessons in the MVP.
-  if (viewer.role === 'teacher') return locked('FORBIDDEN');
 
-  if (viewer.status === 'incomplete') return locked('ONBOARDING_REQUIRED');
-  if (viewer.status === 'suspended') return locked('FORBIDDEN');
-  if (course.category === 'theoretical') return allowed;
+  // Learners are validated students and teachers (spec v3 §4, D-25, D-26).
+  switch (viewer.status) {
+    case 'incomplete':
+      return locked('ONBOARDING_REQUIRED');
+    case 'pending':
+      return locked('ACCOUNT_PENDING');
+    case 'refused':
+      return locked('ACCOUNT_REFUSED');
+    case 'suspended':
+      return locked('FORBIDDEN');
+    case 'validated':
+      break;
+  }
 
-  // Practical: the declared year is enough; validation is not required.
+  // Teachers have no academic year and bypass the year rule (D-26).
+  if (viewer.role === 'teacher' || course.category === 'theoretical') return allowed;
+
   if (
     viewer.academicYear !== null &&
     course.academicYear !== null &&
@@ -51,6 +67,8 @@ type LockedReason = Exclude<CourseAccess['lockedReason'], null>;
 const lockedErrors: Record<LockedReason, { status: 401 | 403; message: string }> = {
   UNAUTHENTICATED: { status: 401, message: 'Sign in required' },
   ONBOARDING_REQUIRED: { status: 403, message: 'Complete onboarding first' },
+  ACCOUNT_PENDING: { status: 403, message: 'Account not validated yet' },
+  ACCOUNT_REFUSED: { status: 403, message: 'Account refused' },
   YEAR_REQUIRED: { status: 403, message: 'This practical course needs a higher academic year' },
   FORBIDDEN: { status: 403, message: 'Not allowed to follow courses' },
 };

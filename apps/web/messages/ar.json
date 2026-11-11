@@ -9,10 +9,29 @@
     "opportunities": "الفرص",
     "learning": "تعلّمي",
     "teach": "التدريس",
-    "admin": "الإدارة"
+    "admin": "الإدارة",
+    "qcm": "أسئلة متعددة الخيارات",
+    "main": "التنقل الرئيسي"
   },
   "home": {
-    "title": "Medicine HQ Algeria",
+    "title": "Medecine HQ Algeria",
     "subtitle": "دورات الطب في كل أنحاء الجزائر."
+  },
+  "brand": {
+    "name": "Medecine HQ Algeria",
+    "tagline": "دورات الطب في كل أنحاء الجزائر."
+  },
+  "header": {
+    "signIn": "تسجيل الدخول",
+    "signUp": "إنشاء حساب",
+    "account": "حسابي"
+  },
+  "footer": {
+    "rights": "© {year} Medecine HQ Algeria. جميع الحقوق محفوظة."
+  },
+  "language": {
+    "label": "اللغة",
+    "fr": "Français",
+    "ar": "العربية"
   }
 }

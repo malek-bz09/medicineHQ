@@ -2,6 +2,10 @@
 export const queryKeys = {
   me: ['me'] as const,
   fields: ['fields'] as const,
+  universities: ['universities'] as const,
+  majors: ['majors'] as const,
+  opportunityLabels: ['opportunity-labels'] as const,
+  qcms: (filters?: Record<string, unknown>) => ['qcms', filters] as const,
   courses: (filters?: Record<string, unknown>) => ['courses', filters] as const,
   course: (slug: string) => ['courses', slug] as const,
   teacher: (id: string) => ['teachers', id] as const,

@@ -9,10 +9,29 @@
     "opportunities": "Opportunités",
     "learning": "Mon apprentissage",
     "teach": "Enseigner",
-    "admin": "Administration"
+    "admin": "Administration",
+    "qcm": "QCM",
+    "main": "Navigation principale"
   },
   "home": {
-    "title": "Medicine HQ Algeria",
+    "title": "Medecine HQ Algeria",
     "subtitle": "Les cours de médecine, partout en Algérie."
+  },
+  "brand": {
+    "name": "Medecine HQ Algeria",
+    "tagline": "Les cours de médecine, partout en Algérie."
+  },
+  "header": {
+    "signIn": "Se connecter",
+    "signUp": "Créer un compte",
+    "account": "Mon compte"
+  },
+  "footer": {
+    "rights": "© {year} Medecine HQ Algeria. Tous droits réservés."
+  },
+  "language": {
+    "label": "Langue",
+    "fr": "Français",
+    "ar": "العربية"
   }
 }

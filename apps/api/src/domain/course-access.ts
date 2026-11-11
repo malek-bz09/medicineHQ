@@ -1,4 +1,5 @@
 import type { CourseCategory } from '@mhq/contracts';
+import { AppError } from '../errors';
 import type { SessionUser } from '../types';
 
 export type CourseAccessViewer = Pick<SessionUser, 'role' | 'status' | 'academicYear'> | null;
@@ -43,4 +44,24 @@ export function getCourseAccess(
     return allowed;
   }
   return locked('YEAR_REQUIRED');
+}
+
+type LockedReason = Exclude<CourseAccess['lockedReason'], null>;
+
+const lockedErrors: Record<LockedReason, { status: 401 | 403; message: string }> = {
+  UNAUTHENTICATED: { status: 401, message: 'Sign in required' },
+  ONBOARDING_REQUIRED: { status: 403, message: 'Complete onboarding first' },
+  YEAR_REQUIRED: { status: 403, message: 'This practical course needs a higher academic year' },
+  FORBIDDEN: { status: 403, message: 'Not allowed to follow courses' },
+};
+
+/**
+ * Throws the `AppError` matching `getCourseAccess`'s locked reason. Reused by
+ * enrollment, lesson content, progress and QCM attempt routes (spec §7).
+ */
+export function assertCourseAccess(viewer: CourseAccessViewer, course: CourseAccessTarget): void {
+  const access = getCourseAccess(viewer, course);
+  if (access.canAccess) return;
+  const { status, message } = lockedErrors[access.lockedReason];
+  throw new AppError(access.lockedReason, status, message);
 }

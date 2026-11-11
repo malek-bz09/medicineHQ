@@ -36,7 +36,8 @@ const lessonCount = sql<number>`(
   where ${modules.courseId} = ${courses.id}
 )`;
 
-const cardColumns = {
+/** Card columns and `toCard` are reused by "My learning" (modules/learning). */
+export const cardColumns = {
   id: courses.id,
   slug: courses.slug,
   title: courses.title,
@@ -72,9 +73,9 @@ function selectCards() {
     .innerJoin(user, eq(user.id, courses.authorId));
 }
 
-type CardRow = Awaited<ReturnType<typeof selectCards>>[number];
+export type CardRow = Awaited<ReturnType<typeof selectCards>>[number];
 
-function toCard(row: CardRow): CourseCard {
+export function toCard(row: CardRow): CourseCard {
   return {
     id: row.id,
     slug: row.slug,

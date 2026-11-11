@@ -188,7 +188,11 @@ export async function updateMe(viewer: SessionUser, body: UpdateMeBody): Promise
 const university = alias(universities, 'me_university');
 const major = alias(majors, 'me_major');
 
-async function loadProfile(userId: string, role: SessionUser['role']): Promise<MeProfile | null> {
+/** Profile as returned by `GET /me` (also used by the admin account review, #21). */
+export async function loadProfile(
+  userId: string,
+  role: SessionUser['role'],
+): Promise<MeProfile | null> {
   if (role === 'student') {
     const [row] = await db
       .select({

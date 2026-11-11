@@ -24,6 +24,11 @@ const envSchema = z.object({
   YOUTUBE_API_KEY: z.string().min(1),
   RESEND_API_KEY: z.string().min(1),
   MAIL_FROM: z.string().min(1),
+  // Log verification/reset links to stdout outside development (staging only, never production).
+  MAIL_LOG_LINKS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 
   SEED_SUPER_ADMIN_EMAIL: z.string().email(),
   SEED_SUPER_ADMIN_PASSWORD: z.string().min(8),

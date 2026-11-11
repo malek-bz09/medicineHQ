@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { logger } from 'hono/logger';
 import { env } from './env';
 import { AppError } from './errors';
-import { auth } from './lib/auth';
+import { auth, redactAuthTokens } from './lib/auth';
 import { originCheck } from './middleware/origin-check';
 import { session } from './middleware/session';
 import { adminRoutes } from './modules/admin/routes';
@@ -18,7 +18,10 @@ import { uploadsRoutes } from './modules/uploads/routes';
 
 export const app = new Hono();
 
-app.use('*', logger());
+app.use(
+  '*',
+  logger((line) => console.log(redactAuthTokens(line))),
+);
 
 // Better Auth must be mounted before our session middleware.
 app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));

@@ -4,9 +4,12 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    globalSetup: ['src/test/global-setup.ts'],
+    // Database tests share one database: run files one after another.
+    fileParallelism: false,
     env: {
       NODE_ENV: 'test',
-      DATABASE_URL: 'postgres://mhq:mhq@localhost:5432/mhq_test',
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://mhq:mhq@localhost:5432/mhq_test',
       BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret',
       BETTER_AUTH_URL: 'http://localhost:3000',
       WEB_URL: 'http://localhost:3000',

@@ -39,3 +39,20 @@ export type Permission = z.infer<typeof permissionSchema>;
 
 export const opportunityStatusSchema = z.enum(['pending', 'published', 'refused', 'removed']);
 export type OpportunityStatus = z.infer<typeof opportunityStatusSchema>;
+
+export const courseCategorySchema = z.enum(['theoretical', 'practical']);
+export type CourseCategory = z.infer<typeof courseCategorySchema>;
+
+/** Academic years 1–7 (spec §5, §7). */
+export const MIN_ACADEMIC_YEAR = 1;
+export const MAX_ACADEMIC_YEAR = 7;
+export const academicYearSchema = z.number().int().min(MIN_ACADEMIC_YEAR).max(MAX_ACADEMIC_YEAR);
+
+export const credentialTypeSchema = z.enum(['diploma', 'professional_number']);
+export type CredentialType = z.infer<typeof credentialTypeSchema>;
+
+export const accountDecisionSchema = z.enum(['validated', 'refused', 'suspended', 'unsuspended']);
+export type AccountDecision = z.infer<typeof accountDecisionSchema>;
+
+export const courseDecisionSchema = z.enum(['published', 'refused', 'unpublished']);
+export type CourseDecision = z.infer<typeof courseDecisionSchema>;

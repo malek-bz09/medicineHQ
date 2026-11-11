@@ -5,7 +5,7 @@ export const errorCodeSchema = z.enum([
   'UNAUTHENTICATED',
   'FORBIDDEN',
   'NOT_FOUND',
-  'VALIDATION_ERROR',
+  'VALIDATION',
   'CONFLICT',
   'RATE_LIMITED',
   'INTERNAL_ERROR',
@@ -18,6 +18,7 @@ export const errorCodeSchema = z.enum([
   'INVALID_STATE',
   'INVALID_UPLOAD',
   'ALREADY_IMPORTED',
+  'YEAR_REQUIRED',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

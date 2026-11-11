@@ -177,7 +177,7 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
     const second = await insertModule(ids.theoretical, 1, ['Lesson C']);
     const first = await insertModule(ids.theoretical, 0, ['Lesson A', 'Lesson B']);
     theoreticalLessons.push(...first, ...second);
-    [practicalLesson] = await insertModule(ids.practical, 0, ['Practical lesson']);
+    practicalLesson = (await insertModule(ids.practical, 0, ['Practical lesson']))[0]!;
   });
 
   afterAll(removeFixtures);

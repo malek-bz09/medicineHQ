@@ -15,8 +15,9 @@ import { qcmRoutes } from './modules/qcm/routes';
 import { superRoutes } from './modules/super/routes';
 import { teachingRoutes } from './modules/teaching/routes';
 import { uploadsRoutes } from './modules/uploads/routes';
+import type { AppEnv } from './types';
 
-export const app = new Hono();
+export const app = new Hono<AppEnv>();
 
 app.use(
   '*',

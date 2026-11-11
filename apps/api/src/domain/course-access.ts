@@ -1,0 +1,46 @@
+import type { CourseCategory } from '@mhq/contracts';
+import type { SessionUser } from '../types';
+
+export type CourseAccessViewer = Pick<SessionUser, 'role' | 'status' | 'academicYear'> | null;
+export type CourseAccessTarget = { category: CourseCategory; academicYear: number | null };
+export type CourseAccess =
+  | { canAccess: true; lockedReason: null }
+  | {
+      canAccess: false;
+      lockedReason: 'YEAR_REQUIRED' | 'UNAUTHENTICATED' | 'ONBOARDING_REQUIRED' | 'FORBIDDEN';
+    };
+
+const allowed: CourseAccess = { canAccess: true, lockedReason: null };
+const locked = (lockedReason: Exclude<CourseAccess['lockedReason'], null>): CourseAccess => ({
+  canAccess: false,
+  lockedReason,
+});
+
+/**
+ * Who may enroll in and follow a course (spec §4 access matrix, §7 year rule).
+ * Pure: the catalogue uses it to show `canAccess`, and enrollment, lessons,
+ * progress and QCM attempts reuse it through `assertCourseAccess`.
+ */
+export function getCourseAccess(
+  viewer: CourseAccessViewer,
+  course: CourseAccessTarget,
+): CourseAccess {
+  if (!viewer) return locked('UNAUTHENTICATED');
+  if (viewer.role === 'admin' || viewer.role === 'super_admin') return allowed;
+  // Teachers do not enroll in or follow lessons in the MVP.
+  if (viewer.role === 'teacher') return locked('FORBIDDEN');
+
+  if (viewer.status === 'incomplete') return locked('ONBOARDING_REQUIRED');
+  if (viewer.status === 'suspended') return locked('FORBIDDEN');
+  if (course.category === 'theoretical') return allowed;
+
+  // Practical: the declared year is enough; validation is not required.
+  if (
+    viewer.academicYear !== null &&
+    course.academicYear !== null &&
+    viewer.academicYear >= course.academicYear
+  ) {
+    return allowed;
+  }
+  return locked('YEAR_REQUIRED');
+}

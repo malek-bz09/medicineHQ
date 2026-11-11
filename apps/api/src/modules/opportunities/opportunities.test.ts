@@ -227,7 +227,9 @@ describe.skipIf(!hasTestDatabase)('opportunities', () => {
     });
 
     it('lists published posts only, newest published first, filtered by label', async () => {
-      const response = await app.request(`/api/opportunities?labelId=${labelA}`);
+      const response = await app.request(`/api/opportunities?labelId=${labelA}`, {
+        headers: { cookie: author.cookie },
+      });
       expect(response.status).toBe(200);
       const text = await response.text();
       const list = opportunityListSchema.parse(JSON.parse(text));
@@ -246,27 +248,44 @@ describe.skipIf(!hasTestDatabase)('opportunities', () => {
     });
 
     it('never lists a pending, refused or removed post', async () => {
-      const response = await app.request('/api/opportunities?pageSize=100');
+      const response = await app.request('/api/opportunities?pageSize=100', {
+        headers: { cookie: author.cookie },
+      });
       const list = opportunityListSchema.parse(await response.json());
       expect(list.items.some((item) => item.id === pendingPost.id)).toBe(false);
       expect(list.items.some((item) => item.id === onLabelB.id)).toBe(true);
 
       await setStatus(onLabelB.id, 'removed', { reviewComment: 'Spam' });
       const afterRemoval = opportunityListSchema.parse(
-        await (await app.request(`/api/opportunities?labelId=${labelB}`)).json(),
+        await (
+          await app.request(`/api/opportunities?labelId=${labelB}`, {
+            headers: { cookie: author.cookie },
+          })
+        ).json(),
       );
       expect(afterRemoval.items).toEqual([]);
     });
 
     it('paginates', async () => {
-      const response = await app.request(`/api/opportunities?labelId=${labelA}&pageSize=1&page=2`);
+      const response = await app.request(`/api/opportunities?labelId=${labelA}&pageSize=1&page=2`, {
+        headers: { cookie: author.cookie },
+      });
       const list = opportunityListSchema.parse(await response.json());
       expect(list).toMatchObject({ total: 2, page: 2, pageSize: 1 });
       expect(list.items.map((item) => item.id)).toEqual([older.id]);
     });
 
+    it('answers 401 to visitors; the labels list stays public (D-24)', async () => {
+      const response = await app.request('/api/opportunities');
+      expect(response.status).toBe(401);
+      expect(await errorCode(response)).toBe('UNAUTHENTICATED');
+      expect((await app.request('/api/opportunity-labels')).status).toBe(200);
+    });
+
     it('rejects an invalid labelId with 400 VALIDATION', async () => {
-      const response = await app.request('/api/opportunities?labelId=nope');
+      const response = await app.request('/api/opportunities?labelId=nope', {
+        headers: { cookie: author.cookie },
+      });
       expect(response.status).toBe(400);
       expect(await errorCode(response)).toBe('VALIDATION');
     });

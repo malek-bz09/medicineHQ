@@ -29,7 +29,7 @@ describe('assertCourseAccess', () => {
   const practical3 = { category: 'practical' as const, academicYear: 3 };
   const student = (academicYear: number | null) => ({
     role: 'student' as const,
-    status: 'pending' as const,
+    status: 'validated' as const,
     academicYear,
   });
 
@@ -56,12 +56,13 @@ describe('assertCourseAccess', () => {
       statusCode: 403,
     });
     expect(
-      errorOf(() =>
-        assertCourseAccess(
-          { role: 'teacher', status: 'validated', academicYear: null },
-          practical3,
-        ),
-      ),
+      errorOf(() => assertCourseAccess({ ...student(3), status: 'pending' }, practical3)),
+    ).toEqual({ code: 'ACCOUNT_PENDING', statusCode: 403 });
+    expect(
+      errorOf(() => assertCourseAccess({ ...student(3), status: 'refused' }, practical3)),
+    ).toEqual({ code: 'ACCOUNT_REFUSED', statusCode: 403 });
+    expect(
+      errorOf(() => assertCourseAccess({ ...student(3), status: 'suspended' }, practical3)),
     ).toEqual({ code: 'FORBIDDEN', statusCode: 403 });
   });
 
@@ -70,6 +71,15 @@ describe('assertCourseAccess', () => {
     expect(
       errorOf(() =>
         assertCourseAccess({ role: 'admin', status: 'validated', academicYear: null }, practical3),
+      ),
+    ).toBeNull();
+    // Validated teachers learn and bypass the year rule (D-26).
+    expect(
+      errorOf(() =>
+        assertCourseAccess(
+          { role: 'teacher', status: 'validated', academicYear: null },
+          practical3,
+        ),
       ),
     ).toBeNull();
   });
@@ -217,7 +227,7 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
 
     it('enrolls Year 3 and Year 5 students in the Year 3 practical course', async () => {
       for (const academicYear of [3, 5]) {
-        const student = await newUser({ academicYear, status: 'pending' });
+        const student = await newUser({ academicYear });
         const response = await enrollIn(ids.practical, student.cookie);
         expect(response.status).toBe(200);
         const body = enrollmentResultSchema.parse(await response.json());
@@ -226,13 +236,21 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
       }
     });
 
-    it('enrolls any onboarded student in a theoretical course, refused ones included', async () => {
-      for (const options of [
-        { academicYear: 1 },
-        { academicYear: 1, status: 'refused' as const },
-      ]) {
-        const student = await newUser(options);
-        expect((await enrollIn(ids.theoretical, student.cookie)).status).toBe(200);
+    it('enrolls a validated student in a theoretical course whatever their year', async () => {
+      const student = await newUser({ academicYear: 1 });
+      expect((await enrollIn(ids.theoretical, student.cookie)).status).toBe(200);
+    });
+
+    it('refuses pending and refused students, even on a theoretical course (D-25)', async () => {
+      for (const [status, code] of [
+        ['pending', 'ACCOUNT_PENDING'],
+        ['refused', 'ACCOUNT_REFUSED'],
+      ] as const) {
+        const student = await newUser({ academicYear: 7, status });
+        const response = await enrollIn(ids.theoretical, student.cookie);
+        expect(response.status).toBe(403);
+        expect(await codeOf(response)).toBe(code);
+        expect(await enrollmentCount(student.id, ids.theoretical)).toBe(0);
       }
     });
 
@@ -256,11 +274,17 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
       expect(await enrollmentCount(student.id, ids.theoretical)).toBe(1);
     });
 
-    it('rejects teachers with 403 FORBIDDEN', async () => {
+    it('enrolls a validated teacher in any course, year rule bypassed (D-26)', async () => {
       const teacher = await newUser({ role: 'teacher' });
+      expect((await enrollIn(ids.practical, teacher.cookie)).status).toBe(200);
+      expect((await enrollIn(ids.theoretical, teacher.cookie)).status).toBe(200);
+    });
+
+    it('answers 403 ACCOUNT_PENDING to a pending teacher', async () => {
+      const teacher = await newUser({ role: 'teacher', status: 'pending' });
       const response = await enrollIn(ids.theoretical, teacher.cookie);
       expect(response.status).toBe(403);
-      expect(await codeOf(response)).toBe('FORBIDDEN');
+      expect(await codeOf(response)).toBe('ACCOUNT_PENDING');
     });
 
     it('answers 401 without a session and 403 ONBOARDING_REQUIRED to an incomplete student', async () => {

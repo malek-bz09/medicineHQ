@@ -27,12 +27,25 @@ describe('getCourseAccess (spec §4 access matrix, §7 year rule)', () => {
     });
   });
 
-  it('forbids teachers, even validated ones', () => {
+  it('lets validated teachers into any course, year rule bypassed (D-26)', () => {
     const viewer = { role: 'teacher', status: 'validated', academicYear: null } as const;
-    expect(getCourseAccess(viewer, theoretical)).toEqual({
-      canAccess: false,
-      lockedReason: 'FORBIDDEN',
+    expect(getCourseAccess(viewer, theoretical)).toEqual({ canAccess: true, lockedReason: null });
+    expect(getCourseAccess(viewer, practicalYear3)).toEqual({
+      canAccess: true,
+      lockedReason: null,
     });
+  });
+
+  it.each([
+    ['pending', 'ACCOUNT_PENDING'],
+    ['refused', 'ACCOUNT_REFUSED'],
+  ] as const)('locks every course for %s students and teachers (D-25)', (status, reason) => {
+    expect(getCourseAccess(student(status, 7), theoretical)).toEqual({
+      canAccess: false,
+      lockedReason: reason,
+    });
+    const teacher = { role: 'teacher', status, academicYear: null } as const;
+    expect(getCourseAccess(teacher, theoretical).lockedReason).toBe(reason);
   });
 
   it('asks incomplete students to finish onboarding', () => {
@@ -45,15 +58,12 @@ describe('getCourseAccess (spec §4 access matrix, §7 year rule)', () => {
     expect(getCourseAccess(student('suspended', 7), theoretical).lockedReason).toBe('FORBIDDEN');
   });
 
-  it.each(['pending', 'validated', 'refused'] as const)(
-    'opens theoretical courses to %s students',
-    (status) => {
-      expect(getCourseAccess(student(status, 1), theoretical)).toEqual({
-        canAccess: true,
-        lockedReason: null,
-      });
-    },
-  );
+  it('opens theoretical courses to validated students of any year', () => {
+    expect(getCourseAccess(student('validated', 1), theoretical)).toEqual({
+      canAccess: true,
+      lockedReason: null,
+    });
+  });
 
   it('locks a Year 3 practical course for a Year 2 student', () => {
     expect(getCourseAccess(student('validated', 2), practicalYear3)).toEqual({
@@ -63,14 +73,14 @@ describe('getCourseAccess (spec §4 access matrix, §7 year rule)', () => {
   });
 
   it.each([3, 4, 7])('opens a Year 3 practical course to a Year %i student', (year) => {
-    expect(getCourseAccess(student('pending', year), practicalYear3)).toEqual({
+    expect(getCourseAccess(student('validated', year), practicalYear3)).toEqual({
       canAccess: true,
       lockedReason: null,
     });
   });
 
   it('locks practical courses for a student without a declared year', () => {
-    expect(getCourseAccess(student('pending', null), practicalYear3).lockedReason).toBe(
+    expect(getCourseAccess(student('validated', null), practicalYear3).lockedReason).toBe(
       'YEAR_REQUIRED',
     );
   });

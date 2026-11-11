@@ -22,6 +22,7 @@ import { runSeed } from '../../db/seed';
 import { SYSTEM_TEACHER_ID } from '../../db/system-teacher';
 import { app } from '../../index';
 import { hasTestDatabase } from '../../test/db';
+import { createTestUser } from '../../test/users';
 import { getCourseDetail } from './service';
 
 const TEACHER_ID = 'catalog-test-teacher';
@@ -36,9 +37,11 @@ const SECRET = {
 
 let fieldA = '';
 let fieldB = '';
+/** A pending student: browsing needs an onboarded user, not a validated one (D-24). */
+let browser = { id: '', cookie: '' };
 
-async function getJson(path: string) {
-  const response = await app.request(path);
+async function getJson(path: string, cookie: string | null = browser.cookie) {
+  const response = await app.request(path, { headers: cookie ? { cookie } : {} });
   const text = await response.text();
   return { status: response.status, text, body: JSON.parse(text) as unknown };
 }
@@ -59,12 +62,13 @@ const COURSE_SLUGS = [
 async function removeCatalogFixtures() {
   // Modules, lessons and QCM rows cascade from their course.
   await db.delete(courses).where(inArray(courses.slug, COURSE_SLUGS));
-  await db.delete(user).where(inArray(user.id, [TEACHER_ID, STUDENT_ID]));
+  await db.delete(user).where(inArray(user.id, [TEACHER_ID, STUDENT_ID, browser.id]));
   await db.delete(fields).where(inArray(fields.slug, ['catalog-test-a', 'catalog-test-b']));
 }
 
 async function seedCatalogFixtures() {
   await runSeed(db, seedOptions);
+  browser = await createTestUser({ status: 'pending', academicYear: 2 });
 
   const insertedFields = await db
     .insert(fields)
@@ -209,6 +213,39 @@ describe.skipIf(!hasTestDatabase)('catalogue API (spec §6 Catalogue, §7)', () 
   beforeAll(seedCatalogFixtures);
   afterAll(removeCatalogFixtures);
 
+  describe('who can browse (spec v3 §6, D-24)', () => {
+    const browsePaths = () => [
+      '/api/courses',
+      '/api/courses/catalog-anatomie',
+      `/api/teachers/${TEACHER_ID}`,
+    ];
+
+    it('answers 401 UNAUTHENTICATED to visitors', async () => {
+      for (const path of browsePaths()) {
+        const { status, body } = await getJson(path, null);
+        expect(status, path).toBe(401);
+        expect(apiErrorSchema.parse(body).code).toBe('UNAUTHENTICATED');
+      }
+    });
+
+    it('answers 403 ONBOARDING_REQUIRED to incomplete users', async () => {
+      const incomplete = await createTestUser({ status: 'incomplete' });
+      try {
+        for (const path of browsePaths()) {
+          const { status, body } = await getJson(path, incomplete.cookie);
+          expect(status, path).toBe(403);
+          expect(apiErrorSchema.parse(body).code).toBe('ONBOARDING_REQUIRED');
+        }
+      } finally {
+        await db.delete(user).where(inArray(user.id, [incomplete.id]));
+      }
+    });
+
+    it('keeps the fields reference list public', async () => {
+      expect((await getJson('/api/fields', null)).status).toBe(200);
+    });
+  });
+
   describe('GET /api/fields', () => {
     it('lists fields', async () => {
       const { status, body } = await getJson('/api/fields');
@@ -308,7 +345,7 @@ describe.skipIf(!hasTestDatabase)('catalogue API (spec §6 Catalogue, §7)', () 
   });
 
   describe('GET /api/courses/:slug', () => {
-    it('returns the curriculum in order, without lesson content, prices or access fields for visitors', async () => {
+    it('returns the curriculum in order, without lesson content or prices; a pending viewer cannot learn', async () => {
       const { status, text, body } = await getJson('/api/courses/catalog-anatomie');
       expect(status).toBe(200);
       const detail = courseDetailSchema.parse(body);
@@ -319,8 +356,7 @@ describe.skipIf(!hasTestDatabase)('catalogue API (spec §6 Catalogue, §7)', () 
       ]);
       expect(detail.modules[1]!.lessons.map((l) => l.type)).toEqual(['file', 'qcm']);
 
-      expect(body).not.toHaveProperty('canAccess');
-      expect(body).not.toHaveProperty('lockedReason');
+      expect(detail).toMatchObject({ canAccess: false, lockedReason: 'ACCOUNT_PENDING' });
       for (const forbidden of [
         'youtubeVideoId',
         'fileKey',

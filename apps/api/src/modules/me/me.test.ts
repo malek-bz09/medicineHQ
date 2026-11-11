@@ -186,15 +186,24 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
     ).toEqual({ status: 409, code: 'INVALID_STATE' });
   });
 
-  it('applies the declared year to practical courses right after onboarding', async () => {
+  it('applies the declared year to practical courses once the account is validated', async () => {
     const student = await newUser({ role: 'student', status: 'incomplete' });
-    const lockedBefore = courseDetailSchema.parse(
-      (await send('GET', `/api/courses/${COURSE_SLUGS[0]}`, student.cookie)).body,
-    );
-    expect(lockedBefore.lockedReason).toBe('ONBOARDING_REQUIRED');
+    // Incomplete users cannot browse the catalogue (spec v3, D-24).
+    expect(await errorCode('GET', `/api/courses/${COURSE_SLUGS[0]}`, student.cookie)).toEqual({
+      status: 403,
+      code: 'ONBOARDING_REQUIRED',
+    });
 
     const submitted = await send('POST', '/api/me/onboarding', student.cookie, studentOnboarding());
     expect(submitted.status).toBe(200);
+
+    // Pending users browse but cannot learn (D-25).
+    const pending = courseDetailSchema.parse(
+      (await send('GET', `/api/courses/${COURSE_SLUGS[0]}`, student.cookie)).body,
+    );
+    expect(pending).toMatchObject({ canAccess: false, lockedReason: 'ACCOUNT_PENDING' });
+
+    await db.update(user).set({ status: 'validated' }).where(eq(user.id, student.id));
 
     const year3 = courseDetailSchema.parse(
       (await send('GET', `/api/courses/${COURSE_SLUGS[0]}`, student.cookie)).body,

@@ -73,6 +73,8 @@ export const courseLockedReasonSchema = z.enum([
   'YEAR_REQUIRED',
   'UNAUTHENTICATED',
   'ONBOARDING_REQUIRED',
+  'ACCOUNT_PENDING',
+  'ACCOUNT_REFUSED',
   'FORBIDDEN',
 ]);
 export type CourseLockedReason = z.infer<typeof courseLockedReasonSchema>;
@@ -96,8 +98,8 @@ export const curriculumModuleSchema = z.object({
 export type CurriculumModule = z.infer<typeof curriculumModuleSchema>;
 
 /**
- * GET /courses/:slug. `canAccess` and `lockedReason` are present only for a
- * signed-in viewer; visitors get neither.
+ * GET /courses/:slug (onboarded users only, spec v3 §6). `canAccess` and
+ * `lockedReason` say whether this viewer may enroll and follow the course.
  */
 export const courseDetailSchema = courseCardSchema.extend({
   modules: z.array(curriculumModuleSchema),

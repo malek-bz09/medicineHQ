@@ -31,6 +31,8 @@ app.use('/api/*', originCheck);
 app.use('/api/*', session);
 
 app.get('/health', (c) => c.json({ status: 'ok' }));
+// Same check under /api so the browser can reach it through the web app's rewrite (issue #4).
+app.get('/api/health', (c) => c.json({ status: 'ok' }));
 
 app.route('/api/me', meRoutes);
 app.route('/api/uploads', uploadsRoutes);

@@ -1,5 +1,203 @@
+import { z } from 'zod';
+import { paginatedSchema, paginationQuerySchema, type Paginated } from './common';
+import {
+  academicYearSchema,
+  courseCategorySchema,
+  courseFormatSchema,
+  courseSourceSchema,
+  lessonTypeSchema,
+} from './enums';
+
 /**
- * Public catalogue contracts (fields, courses, teachers).
- * TODO: course list/detail schemas once the catalogue feature starts.
+ * Public catalogue contracts (spec §6 Catalogue, §7 year rule).
+ * Catalogue responses never carry video IDs, file keys, article bodies,
+ * QCM content or prices (spec §7 "Video IDs and files").
  */
-export {};
+
+export const fieldSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  nameFr: z.string(),
+  nameAr: z.string(),
+});
+export type Field = z.infer<typeof fieldSchema>;
+
+/** GET /fields */
+export const fieldListSchema = z.array(fieldSchema);
+export type FieldList = z.infer<typeof fieldListSchema>;
+
+export const courseSortSchema = z.enum(['newest']);
+export type CourseSort = z.infer<typeof courseSortSchema>;
+
+/** GET /courses query. Only published courses are ever listed. */
+export const courseListQuerySchema = paginationQuerySchema.extend({
+  category: courseCategorySchema.optional(),
+  fieldId: z.string().uuid().optional(),
+  format: courseFormatSchema.optional(),
+  academicYear: z.coerce.number().pipe(academicYearSchema).optional(),
+  authorId: z.string().min(1).max(200).optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+  sort: courseSortSchema.optional(),
+});
+export type CourseListQuery = z.infer<typeof courseListQuerySchema>;
+
+export const courseAuthorSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+});
+export type CourseAuthor = z.infer<typeof courseAuthorSchema>;
+
+export const courseCardSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  title: z.string(),
+  description: z.string(),
+  category: courseCategorySchema,
+  /** Required year for practical courses; null for theoretical ones. */
+  academicYear: academicYearSchema.nullable(),
+  format: courseFormatSchema,
+  source: courseSourceSchema,
+  field: fieldSchema,
+  author: courseAuthorSchema,
+  lessonCount: z.number().int().min(0),
+  publishedAt: z.iso.datetime(),
+});
+export type CourseCard = z.infer<typeof courseCardSchema>;
+
+/** GET /courses response. */
+export const courseListSchema = paginatedSchema(courseCardSchema);
+export type CourseList = Paginated<CourseCard>;
+
+/** Why a signed-in viewer cannot follow a course (spec §4 access matrix, §7). */
+export const courseLockedReasonSchema = z.enum([
+  'YEAR_REQUIRED',
+  'UNAUTHENTICATED',
+  'ONBOARDING_REQUIRED',
+  'FORBIDDEN',
+]);
+export type CourseLockedReason = z.infer<typeof courseLockedReasonSchema>;
+
+/** Curriculum entry: titles and types only, never lesson content. */
+export const curriculumLessonSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  type: lessonTypeSchema,
+  position: z.number().int(),
+  durationSec: z.number().int().nullable(),
+});
+export type CurriculumLesson = z.infer<typeof curriculumLessonSchema>;
+
+export const curriculumModuleSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  position: z.number().int(),
+  lessons: z.array(curriculumLessonSchema),
+});
+export type CurriculumModule = z.infer<typeof curriculumModuleSchema>;
+
+/**
+ * GET /courses/:slug. `canAccess` and `lockedReason` are present only for a
+ * signed-in viewer; visitors get neither.
+ */
+export const courseDetailSchema = courseCardSchema.extend({
+  modules: z.array(curriculumModuleSchema),
+  canAccess: z.boolean().optional(),
+  lockedReason: courseLockedReasonSchema.nullable().optional(),
+});
+export type CourseDetail = z.infer<typeof courseDetailSchema>;
+
+/** GET /teachers/:id: public profile with published courses, newest first. */
+export const teacherProfileSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  specialty: z.string(),
+  bio: z.string().nullable(),
+  courses: z.array(courseCardSchema),
+});
+export type TeacherProfile = z.infer<typeof teacherProfileSchema>;
+
+export const teacherIdParamSchema = z.object({ id: z.string().min(1).max(200) });
+
+// Typed fixtures so the web app can build screens before the API is live.
+
+const fixtureField: Field = {
+  id: '6f1c2a8e-3b4d-4c5e-8f60-718293a4b5c6',
+  slug: 'cardiologie',
+  nameFr: 'Cardiologie',
+  nameAr: 'طب القلب',
+};
+
+const fixtureAuthor: CourseAuthor = {
+  id: 'system-teacher-medecine-hq',
+  name: 'Medecine HQ Algeria',
+};
+
+const fixtureTheoreticalCard: CourseCard = {
+  id: '0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3',
+  slug: 'introduction-cardiologie',
+  title: 'Introduction à la cardiologie',
+  description: 'Les bases de la physiologie cardiaque.',
+  category: 'theoretical',
+  academicYear: null,
+  format: 'mixed',
+  source: 'teacher',
+  field: fixtureField,
+  author: fixtureAuthor,
+  lessonCount: 2,
+  publishedAt: '2026-11-10T09:00:00.000Z',
+};
+
+const fixturePracticalCard: CourseCard = {
+  id: '1b2c3d4e-5f6a-4b7c-9d8e-9fa0b1c2d3e4',
+  slug: 'cardiologie-pratique',
+  title: 'Cardiologie pratique',
+  description: "Lecture d'ECG et examen clinique.",
+  category: 'practical',
+  academicYear: 3,
+  format: 'video',
+  source: 'youtube_playlist',
+  field: fixtureField,
+  author: fixtureAuthor,
+  lessonCount: 1,
+  publishedAt: '2026-11-11T09:00:00.000Z',
+};
+
+const fixtureCourseDetail: CourseDetail = {
+  ...fixturePracticalCard,
+  modules: [
+    {
+      id: '2c3d4e5f-6a7b-4c8d-8e9f-a0b1c2d3e4f5',
+      title: 'Module 1',
+      position: 0,
+      lessons: [
+        {
+          id: '3d4e5f6a-7b8c-4d9e-8fa0-b1c2d3e4f5a6',
+          title: 'Lire un ECG',
+          type: 'youtube',
+          position: 0,
+          durationSec: 840,
+        },
+      ],
+    },
+  ],
+  canAccess: false,
+  lockedReason: 'YEAR_REQUIRED',
+};
+
+export const catalogFixtures = {
+  fields: [fixtureField] satisfies FieldList,
+  courseList: {
+    items: [fixturePracticalCard, fixtureTheoreticalCard],
+    total: 2,
+    page: 1,
+    pageSize: 20,
+  } satisfies CourseList,
+  courseDetail: fixtureCourseDetail,
+  teacherProfile: {
+    id: fixtureAuthor.id,
+    name: fixtureAuthor.name,
+    specialty: 'Medecine HQ Algeria',
+    bio: null,
+    courses: [fixturePracticalCard, fixtureTheoreticalCard],
+  } satisfies TeacherProfile,
+};

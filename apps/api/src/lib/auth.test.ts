@@ -237,6 +237,7 @@ describe.skipIf(!hasTestDatabase)('auth: sign-up, verification, sign-in, reset (
     expect(again.status).toBe(400);
   });
 
+  // 22 password checks (scrypt): give it more than the default 5 s on a busy machine.
   it('answers 429 after 20 failed sign-ins in a row', async () => {
     const email = uniqueEmail('rate-limit');
     await signUpAndVerify(email);
@@ -253,7 +254,7 @@ describe.skipIf(!hasTestDatabase)('auth: sign-up, verification, sign-in, reset (
 
     // Another client is not affected.
     expect((await signIn(email, PASSWORD, '10.66.0.2')).status).toBe(200);
-  });
+  }, 30_000);
 
   it('never writes verification or reset tokens to the request log', async () => {
     const email = uniqueEmail('log');

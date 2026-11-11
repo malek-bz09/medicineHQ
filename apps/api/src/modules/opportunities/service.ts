@@ -1,5 +1,8 @@
 import {
   OPPORTUNITY_DAILY_LIMIT,
+  type AdminOpportunity,
+  type AdminOpportunityList,
+  type AdminOpportunityListQuery,
   type CreateOpportunityInput,
   type MyOpportunity,
   type Opportunity,
@@ -11,7 +14,9 @@ import {
 import { and, asc, count, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../../db/client';
 import { opportunities, opportunityLabels, user } from '../../db/schema';
+import { env } from '../../env';
 import { AppError, errors } from '../../errors';
+import { notify } from '../../services/mail';
 
 /**
  * Opportunities (spec §6 Opportunities, §7 Opportunity lifecycle): browse,
@@ -277,4 +282,163 @@ export async function deleteOwnOpportunity(authorId: string, id: string): Promis
     const post = await lockOwnPost(tx, authorId, id);
     await tx.delete(opportunities).where(eq(opportunities.id, post.id));
   });
+}
+
+// ---------------------------------------------------------------------------
+// Moderation (#39, spec §6 Admin, §7 Opportunity lifecycle, Review queues)
+// ---------------------------------------------------------------------------
+
+function selectForModeration(executor: Executor) {
+  return executor
+    .select({
+      id: opportunities.id,
+      title: opportunities.title,
+      description: opportunities.description,
+      status: opportunities.status,
+      reviewComment: opportunities.reviewComment,
+      publishedAt: opportunities.publishedAt,
+      createdAt: opportunities.createdAt,
+      authorId: user.id,
+      authorName: user.name,
+      authorEmail: user.email,
+      authorRole: user.role,
+      authorLocale: user.locale,
+      ...labelColumns,
+    })
+    .from(opportunities)
+    .innerJoin(opportunityLabels, eq(opportunityLabels.id, opportunities.labelId))
+    .innerJoin(user, eq(user.id, opportunities.authorId));
+}
+
+type ModerationRow = Awaited<ReturnType<typeof selectForModeration>>[number];
+
+function toAdmin(row: ModerationRow): AdminOpportunity {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    label: toLabel(row),
+    author: {
+      id: row.authorId,
+      name: row.authorName,
+      email: row.authorEmail,
+      role: row.authorRole,
+    },
+    status: row.status,
+    reviewComment: row.reviewComment,
+    createdAt: row.createdAt.toISOString(),
+    publishedAt: row.publishedAt?.toISOString() ?? null,
+  };
+}
+
+async function getModerationRow(executor: Executor, id: string): Promise<ModerationRow> {
+  const [row] = await selectForModeration(executor).where(eq(opportunities.id, id)).limit(1);
+  if (!row) throw errors.notFound('Opportunity not found');
+  return row;
+}
+
+/** Moderation queue: one status (default `pending`), oldest `created_at` first. */
+export async function listForModeration(
+  query: AdminOpportunityListQuery,
+): Promise<AdminOpportunityList> {
+  const where = eq(opportunities.status, query.status);
+  const [rows, total] = await Promise.all([
+    selectForModeration(db)
+      .where(where)
+      .orderBy(asc(opportunities.createdAt), asc(opportunities.id))
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize),
+    db.$count(opportunities, where),
+  ]);
+  return { items: rows.map(toAdmin), total, page: query.page, pageSize: query.pageSize };
+}
+
+/** One post in any status, as a moderator sees it (404 if missing). */
+export async function getForModeration(id: string): Promise<AdminOpportunity> {
+  return toAdmin(await getModerationRow(db, id));
+}
+
+type Status = AdminOpportunity['status'];
+
+/**
+ * Runs one moderation transition in a transaction: locks the row (404 when
+ * missing), then a guarded update `where status = from` (409 INVALID_STATE
+ * when the post is not in that state, C-23). Returns the updated row.
+ */
+async function transition(
+  id: string,
+  from: Status,
+  changes: Partial<typeof opportunities.$inferInsert> & { status: Status; reviewedBy: string },
+): Promise<ModerationRow> {
+  return db.transaction(async (tx) => {
+    const [locked] = await tx
+      .select({ id: opportunities.id })
+      .from(opportunities)
+      .where(eq(opportunities.id, id))
+      .for('update')
+      .limit(1);
+    if (!locked) throw errors.notFound('Opportunity not found');
+
+    const [updated] = await tx
+      .update(opportunities)
+      .set(changes)
+      .where(and(eq(opportunities.id, id), eq(opportunities.status, from)))
+      .returning({ id: opportunities.id });
+    if (!updated)
+      throw errors.invalidState(`Only a ${from} opportunity can become ${changes.status}`);
+
+    return getModerationRow(tx, id);
+  });
+}
+
+function author(row: ModerationRow) {
+  return { email: row.authorEmail, name: row.authorName, locale: row.authorLocale };
+}
+
+/** pending → published: sets `published_at`, records the reviewer, clears the comment; emails the author. */
+export async function publishOpportunity(
+  reviewerId: string,
+  id: string,
+  now: Date = new Date(),
+): Promise<AdminOpportunity> {
+  const row = await transition(id, 'pending', {
+    status: 'published',
+    publishedAt: now,
+    reviewedBy: reviewerId,
+    reviewComment: null,
+  });
+  await notify('opportunity_published', author(row), {
+    title: row.title,
+    url: `${env.WEB_URL}/${row.authorLocale}/opportunities`,
+  });
+  return toAdmin(row);
+}
+
+/** pending → refused with a comment the author sees; records the reviewer; emails the author. */
+export async function refuseOpportunity(
+  reviewerId: string,
+  id: string,
+  comment: string,
+): Promise<AdminOpportunity> {
+  const row = await transition(id, 'pending', {
+    status: 'refused',
+    reviewComment: comment,
+    reviewedBy: reviewerId,
+  });
+  await notify('opportunity_refused', author(row), { title: row.title, comment });
+  return toAdmin(row);
+}
+
+/** published → removed; the reason is stored as the review comment; records the reviewer; no email. */
+export async function removeOpportunity(
+  reviewerId: string,
+  id: string,
+  reason: string,
+): Promise<AdminOpportunity> {
+  const row = await transition(id, 'published', {
+    status: 'removed',
+    reviewComment: reason,
+    reviewedBy: reviewerId,
+  });
+  return toAdmin(row);
 }

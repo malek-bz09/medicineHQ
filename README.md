@@ -54,8 +54,18 @@ PostgreSQL + Drizzle ORM. Migrations live in `apps/api/drizzle/` and are committ
 ```bash
 pnpm db:generate   # change schema → generate SQL migration
 pnpm db:migrate    # apply migrations
-pnpm db:seed       # idempotent seed (to implement)
+pnpm db:seed       # idempotent seed: reference lists (placeholders), labels, super admin, system teacher, sample course
 pnpm --filter @mhq/api auth:generate   # regenerate Better Auth tables (schema/auth.ts)
+```
+
+After `auth:generate`, re-apply the Postgres enums on `user.role`, `user.status` and `user.locale`
+in `schema/auth.ts` (the CLI emits plain text columns).
+
+API database tests run only when `TEST_DATABASE_URL` points at a disposable database (CI provides
+one). The test setup drops and re-migrates its `public` schema on every run:
+
+```bash
+TEST_DATABASE_URL=postgres://mhq:mhq@localhost:5432/mhq_test pnpm test
 ```
 
 Never run `drizzle-kit push` against staging or production (spec §10).

@@ -1,5 +1,6 @@
 import { relations } from 'drizzle-orm';
 import { pgTable, text, timestamp, boolean, index } from 'drizzle-orm/pg-core';
+import { accountStatusEnum, localeEnum, roleEnum } from './enums';
 
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
@@ -12,9 +13,11 @@ export const user = pgTable('user', {
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
-  role: text('role').default('student'),
-  status: text('status').default('incomplete'),
-  locale: text('locale').default('fr'),
+  // Generated as text by the Better Auth CLI; kept as Postgres enums (spec §5).
+  // Re-apply after regenerating this file.
+  role: roleEnum('role').default('student').notNull(),
+  status: accountStatusEnum('status').default('incomplete').notNull(),
+  locale: localeEnum('locale').default('fr').notNull(),
 });
 
 export const session = pgTable(

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { paginatedSchema, paginationQuerySchema, type Paginated } from './common';
-import { opportunityStatusSchema } from './enums';
+import { opportunityStatusSchema, roleSchema } from './enums';
 
 /**
  * Opportunity contracts (spec §6 Opportunities, §7 Opportunity lifecycle).
@@ -155,4 +155,86 @@ export const opportunityFixtures = {
   } satisfies OpportunityList,
   myOpportunities: [fixtureMyPending, fixtureMyRefused] satisfies MyOpportunityList,
   created: fixtureMyPending,
+};
+
+// Moderation queue (spec §6 Admin, §7 Opportunity lifecycle, Review queues).
+
+/** Longest refusal comment or removal reason. */
+export const OPPORTUNITY_REVIEW_COMMENT_MAX = 2000;
+
+/** GET /admin/opportunities query: one status (default `pending`), oldest `createdAt` first. */
+export const adminOpportunityListQuerySchema = paginationQuerySchema.extend({
+  status: opportunityStatusSchema.default('pending'),
+});
+export type AdminOpportunityListQuery = z.infer<typeof adminOpportunityListQuerySchema>;
+
+/** The author as a moderator sees them. */
+export const adminOpportunityAuthorSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  role: roleSchema,
+});
+export type AdminOpportunityAuthor = z.infer<typeof adminOpportunityAuthorSchema>;
+
+/**
+ * A post in any status as a moderator sees it. `reviewComment` holds the
+ * refusal comment or the removal reason. Returned by GET /admin/opportunities
+ * (items), GET /admin/opportunities/:id and every moderation action.
+ */
+export const adminOpportunitySchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  description: z.string(),
+  label: opportunityLabelSchema,
+  author: adminOpportunityAuthorSchema,
+  status: opportunityStatusSchema,
+  reviewComment: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  publishedAt: z.iso.datetime().nullable(),
+});
+export type AdminOpportunity = z.infer<typeof adminOpportunitySchema>;
+
+export const adminOpportunityListSchema = paginatedSchema(adminOpportunitySchema);
+export type AdminOpportunityList = Paginated<AdminOpportunity>;
+
+const reviewTextSchema = z.string().trim().min(1).max(OPPORTUNITY_REVIEW_COMMENT_MAX);
+
+/** POST /admin/opportunities/:id/refuse body (pending → refused). */
+export const refuseOpportunitySchema = z.object({ comment: reviewTextSchema });
+export type RefuseOpportunityInput = z.infer<typeof refuseOpportunitySchema>;
+
+/** POST /admin/opportunities/:id/remove body (published → removed). */
+export const removeOpportunitySchema = z.object({ reason: reviewTextSchema });
+export type RemoveOpportunityInput = z.infer<typeof removeOpportunitySchema>;
+
+const fixtureAdminPending: AdminOpportunity = {
+  id: fixtureMyPending.id,
+  title: fixtureMyPending.title,
+  description: fixtureMyPending.description,
+  label: fixtureJobLabel,
+  author: {
+    id: 'fixture-teacher-id',
+    name: 'Karim D.',
+    email: 'karim@example.com',
+    role: 'teacher',
+  },
+  status: 'pending',
+  reviewComment: null,
+  createdAt: fixtureMyPending.createdAt,
+  publishedAt: null,
+};
+
+export const adminOpportunityFixtures = {
+  queue: {
+    items: [fixtureAdminPending],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  } satisfies AdminOpportunityList,
+  published: {
+    ...fixtureAdminPending,
+    status: 'published',
+    publishedAt: '2026-11-11T10:00:00.000Z',
+  } satisfies AdminOpportunity,
 };

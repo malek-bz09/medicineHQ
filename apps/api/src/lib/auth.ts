@@ -9,7 +9,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
 import { db } from '../db/client';
 import { env } from '../env';
-import { mailer } from '../services/mail';
+import { notify, type MailRecipient } from '../services/mail';
 
 const DAY_IN_SECONDS = 60 * 60 * 24;
 
@@ -25,6 +25,12 @@ export function redactAuthTokens(line: string): string {
   return line
     .replace(/([?&]token=)[^&\s]+/g, '$1[redacted]')
     .replace(/(\/reset-password\/)[^?\s]+/g, '$1[redacted]');
+}
+
+/** The user's locale for emails, `fr` when missing or unknown. */
+function recipient(user: { email: string; name: string; locale?: unknown }): MailRecipient {
+  const locale = localeSchema.safeParse(user.locale);
+  return { email: user.email, name: user.name, locale: locale.success ? locale.data : 'fr' };
 }
 
 function roleNotAllowed() {
@@ -48,12 +54,7 @@ export const auth = betterAuth({
     maxPasswordLength: PASSWORD_MAX_LENGTH,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      await mailer.send({
-        kind: 'password_reset',
-        to: user.email,
-        subject: 'Reset your password',
-        text: `Reset your Medecine HQ Algeria password: ${url}`,
-      });
+      await notify('password_reset', recipient(user), { url });
     },
   },
 
@@ -63,12 +64,7 @@ export const auth = betterAuth({
     // verification link (logged in development/staging) never grants a session.
     autoSignInAfterVerification: false,
     sendVerificationEmail: async ({ user, url }) => {
-      await mailer.send({
-        kind: 'verification',
-        to: user.email,
-        subject: 'Verify your email',
-        text: `Verify your Medecine HQ Algeria email: ${url}`,
-      });
+      await notify('verification', recipient(user), { url });
     },
   },
 

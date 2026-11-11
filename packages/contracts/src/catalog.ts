@@ -201,3 +201,38 @@ export const catalogFixtures = {
     courses: [fixturePracticalCard, fixtureTheoreticalCard],
   } satisfies TeacherProfile,
 };
+
+// Reference lists for the onboarding selects (spec §6). Bare arrays (D-11).
+
+export const universitySchema = fieldSchema;
+export type University = z.infer<typeof universitySchema>;
+
+/** GET /universities */
+export const universityListSchema = z.array(universitySchema);
+export type UniversityList = z.infer<typeof universityListSchema>;
+
+export const majorSchema = fieldSchema;
+export type Major = z.infer<typeof majorSchema>;
+
+/** GET /majors */
+export const majorListSchema = z.array(majorSchema);
+export type MajorList = z.infer<typeof majorListSchema>;
+
+export const referenceListFixtures = {
+  universities: [
+    {
+      id: '7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+      slug: 'universite-alger-1',
+      nameFr: "Université d'Alger 1",
+      nameAr: 'جامعة الجزائر 1',
+    },
+  ] satisfies UniversityList,
+  majors: [
+    {
+      id: '8b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e',
+      slug: 'medecine',
+      nameFr: 'Médecine',
+      nameAr: 'الطب',
+    },
+  ] satisfies MajorList,
+};

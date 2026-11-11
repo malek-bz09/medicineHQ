@@ -2,7 +2,14 @@ import { courseListQuerySchema, slugParamSchema, teacherIdParamSchema } from '@m
 import { Hono } from 'hono';
 import { validate } from '../../lib/validate';
 import type { AppEnv } from '../../types';
-import { getCourseDetail, getTeacherProfile, listCourses, listFields } from './service';
+import {
+  getCourseDetail,
+  getTeacherProfile,
+  listCourses,
+  listFields,
+  listMajors,
+  listUniversities,
+} from './service';
 
 /**
  * Public catalogue routes (spec §6 Catalogue), mounted at /api.
@@ -20,4 +27,7 @@ export const catalogRoutes = new Hono<AppEnv>()
   })
   .get('/teachers/:id', validate('param', teacherIdParamSchema), async (c) =>
     c.json(await getTeacherProfile(c.req.valid('param').id)),
-  );
+  )
+  // Reference lists for the onboarding selects (#9).
+  .get('/universities', async (c) => c.json(await listUniversities()))
+  .get('/majors', async (c) => c.json(await listMajors()));

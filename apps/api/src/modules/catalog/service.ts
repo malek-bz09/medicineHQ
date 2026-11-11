@@ -5,11 +5,22 @@ import type {
   CourseListQuery,
   CurriculumModule,
   Field,
+  Major,
   TeacherProfile,
+  University,
 } from '@mhq/contracts';
 import { and, asc, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../db/client';
-import { courses, fields, lessons, modules, teacherProfiles, user } from '../../db/schema';
+import {
+  courses,
+  fields,
+  lessons,
+  majors,
+  modules,
+  teacherProfiles,
+  universities,
+  user,
+} from '../../db/schema';
 import { getCourseAccess, type CourseAccessViewer } from '../../domain/course-access';
 import { errors } from '../../errors';
 
@@ -207,4 +218,25 @@ export async function getTeacherProfile(id: string): Promise<TeacherProfile> {
     .orderBy(...newestFirst);
 
   return { ...teacher, courses: rows.map(toCard) };
+}
+
+/** GET /universities: reference list for the onboarding select (#9). */
+export async function listUniversities(): Promise<University[]> {
+  return db
+    .select({
+      id: universities.id,
+      slug: universities.slug,
+      nameFr: universities.nameFr,
+      nameAr: universities.nameAr,
+    })
+    .from(universities)
+    .orderBy(asc(universities.nameFr));
+}
+
+/** GET /majors: reference list for the onboarding select (#9). */
+export async function listMajors(): Promise<Major[]> {
+  return db
+    .select({ id: majors.id, slug: majors.slug, nameFr: majors.nameFr, nameAr: majors.nameAr })
+    .from(majors)
+    .orderBy(asc(majors.nameFr));
 }

@@ -25,6 +25,9 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().min(1),
   MAIL_FROM: z.string().min(1),
   // Log verification/reset links to stdout outside development (staging only, never production).
+  // Optional override: `log`, `resend` or `disabled`. Unset: `log` in development or with
+  // MAIL_LOG_LINKS=true, else `disabled` (no sending domain yet, D-13). Ignored in tests.
+  MAIL_DRIVER: z.enum(['log', 'resend', 'disabled']).optional(),
   MAIL_LOG_LINKS: z
     .enum(['true', 'false'])
     .default('false')

@@ -9,7 +9,7 @@ import type {
   CourseStatus,
   TeacherLesson,
 } from '@mhq/contracts';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../../db/client';
 import { courseReviews, courses, user } from '../../db/schema';
@@ -73,9 +73,14 @@ function adminFields(row: CourseWithAuthor) {
   };
 }
 
+/** The course queue filter: one status. Reused by stats (`pending_review`). */
+export function courseQueueWhere(status: CourseStatus): SQL {
+  return eq(courses.status, status);
+}
+
 /** GET /admin/courses: one status (default `pending_review`), oldest `updated_at` first (D-39). */
 export async function listCourses(query: AdminCourseListQuery): Promise<AdminCourseList> {
-  const where = eq(courses.status, query.status);
+  const where = courseQueueWhere(query.status);
   const [rows, total] = await Promise.all([
     db
       .select(listColumns)

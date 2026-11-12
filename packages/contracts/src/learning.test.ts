@@ -27,6 +27,9 @@ describe('learning contracts', () => {
     expect(lessonContentSchema.parse(learningFixtures.articleLesson)).toEqual(
       learningFixtures.articleLesson,
     );
+    expect(lessonContentSchema.parse(learningFixtures.qcmLesson)).toEqual(
+      learningFixtures.qcmLesson,
+    );
     expect(lessonProgressSchema.parse(learningFixtures.lessonProgress)).toEqual(
       learningFixtures.lessonProgress,
     );

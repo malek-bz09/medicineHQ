@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { meProfileSchema, signUpRoleSchema } from './auth';
+import { priceDzdSchema } from './catalog';
 import { paginatedSchema, paginationQuerySchema } from './common';
 import {
   academicYearSchema,
@@ -110,9 +111,63 @@ export const refuseAccountBodySchema = z.object({
 });
 export type RefuseAccountBody = z.infer<typeof refuseAccountBodySchema>;
 
+// Paid course access grants (spec §6 Admin, §7 Paid courses, D-27): review_accounts.
+
+/** `:id` and `:courseId` of DELETE /admin/accounts/:id/grants/:courseId. */
+export const courseAccessGrantParamSchema = adminAccountIdParamSchema.extend({
+  courseId: z.string().uuid(),
+});
+export type CourseAccessGrantParam = z.infer<typeof courseAccessGrantParamSchema>;
+
+/**
+ * POST /admin/accounts/:id/grants body. The course must be paid
+ * (`priceDzd > 0`, else 409 INVALID_STATE). `note` is free text such as a
+ * receipt number. Idempotent: granting again keeps the first grant as is.
+ */
+export const createCourseAccessGrantBodySchema = z.object({
+  courseId: z.string().uuid(),
+  note: z.string().trim().min(1).max(500).optional(),
+});
+export type CreateCourseAccessGrantBody = z.infer<typeof createCourseAccessGrantBodySchema>;
+
+/**
+ * One paid course the user can open. `grantedBy` is null when the granting
+ * admin's account no longer exists.
+ */
+export const courseAccessGrantSchema = z.object({
+  course: z.object({
+    id: z.string().uuid(),
+    slug: z.string(),
+    title: z.string(),
+    priceDzd: priceDzdSchema,
+  }),
+  note: z.string().nullable(),
+  grantedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type CourseAccessGrant = z.infer<typeof courseAccessGrantSchema>;
+
+/** GET /admin/accounts/:id/grants: a bare array (D-11), newest first. */
+export const courseAccessGrantListSchema = z.array(courseAccessGrantSchema);
+export type CourseAccessGrantList = z.infer<typeof courseAccessGrantListSchema>;
+
 // Typed fixtures so the web app can build screens before the API is live.
 
+const fixtureGrant: CourseAccessGrant = {
+  course: {
+    id: '1b2c3d4e-5f6a-4b7c-9d8e-9fa0b1c2d3e4',
+    slug: 'cardiologie-pratique',
+    title: 'Cardiologie pratique',
+    priceDzd: 2500,
+  },
+  note: 'Reçu n° 0042',
+  grantedBy: { id: 'fixture-admin', name: 'Admin Comptes' },
+  createdAt: '2026-11-12T10:00:00.000Z',
+};
+
 export const adminFixtures = {
+  courseAccessGrant: fixtureGrant,
+  courseAccessGrantList: [fixtureGrant] satisfies CourseAccessGrantList,
   importPlaylistResult: {
     courseId: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f',
     slug: 'anatomie-generale-k3x9p2',

@@ -193,6 +193,7 @@ describe.skipIf(!hasTestDatabase)('catalogue sees the session user (closes the #
       description: '-',
       fieldId: field!.id,
       category: 'practical',
+      priceDzd: 1500,
       academicYear: 3,
       format: 'mixed',
       authorId: SYSTEM_TEACHER_ID,
@@ -212,7 +213,11 @@ describe.skipIf(!hasTestDatabase)('catalogue sees the session user (closes the #
       canAccess: false,
       lockedReason: 'YEAR_REQUIRED',
     });
-    expect(await detail(year3.cookie)).toMatchObject({ canAccess: true, lockedReason: null });
+    // The year rule passes; practical courses are paid, so the paid rule answers (D-27).
+    expect(await detail(year3.cookie)).toMatchObject({
+      canAccess: false,
+      lockedReason: 'PAYMENT_REQUIRED',
+    });
 
     await db.delete(courses).where(eq(courses.slug, slug));
   });

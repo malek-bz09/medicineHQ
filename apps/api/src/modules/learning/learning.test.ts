@@ -8,6 +8,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../db/client';
 import {
+  courseAccessGrants,
   courses,
   enrollments,
   fields,
@@ -26,7 +27,9 @@ import { createTestUser, TEST_ORIGIN, TEST_PASSWORD, type TestUser } from '../..
 import { computeProgress, getEnrollableCourse, touchEnrollment } from './service';
 
 describe('assertCourseAccess', () => {
-  const practical3 = { category: 'practical' as const, academicYear: 3 };
+  // Practical courses are always paid (D-27): the year-rule cases pass a grant.
+  const practical3 = { category: 'practical' as const, academicYear: 3, priceDzd: 2500 };
+  const granted = { isAuthor: false, hasGrant: true };
   const student = (academicYear: number | null) => ({
     role: 'student' as const,
     status: 'validated' as const,
@@ -51,7 +54,7 @@ describe('assertCourseAccess', () => {
     expect(
       errorOf(() => assertCourseAccess({ ...student(3), status: 'incomplete' }, practical3)),
     ).toEqual({ code: 'ONBOARDING_REQUIRED', statusCode: 403 });
-    expect(errorOf(() => assertCourseAccess(student(2), practical3))).toEqual({
+    expect(errorOf(() => assertCourseAccess(student(2), practical3, granted))).toEqual({
       code: 'YEAR_REQUIRED',
       statusCode: 403,
     });
@@ -64,10 +67,14 @@ describe('assertCourseAccess', () => {
     expect(
       errorOf(() => assertCourseAccess({ ...student(3), status: 'suspended' }, practical3)),
     ).toEqual({ code: 'FORBIDDEN', statusCode: 403 });
+    expect(errorOf(() => assertCourseAccess(student(3), practical3))).toEqual({
+      code: 'PAYMENT_REQUIRED',
+      statusCode: 403,
+    });
   });
 
   it('passes allowed viewers', () => {
-    expect(errorOf(() => assertCourseAccess(student(3), practical3))).toBeNull();
+    expect(errorOf(() => assertCourseAccess(student(3), practical3, granted))).toBeNull();
     expect(
       errorOf(() =>
         assertCourseAccess({ role: 'admin', status: 'validated', academicYear: null }, practical3),
@@ -79,6 +86,7 @@ describe('assertCourseAccess', () => {
         assertCourseAccess(
           { role: 'teacher', status: 'validated', academicYear: null },
           practical3,
+          granted,
         ),
       ),
     ).toBeNull();
@@ -127,6 +135,8 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
         description: '-',
         fieldId: field!.id,
         ...values,
+        // Practical courses must be paid (CHECK courses_practical_requires_price).
+        priceDzd: values.category === 'practical' ? 2500 : 0,
         format: 'mixed',
         authorId: SYSTEM_TEACHER_ID,
         status,
@@ -205,6 +215,11 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
   const enrollIn = (courseId: string, cookie?: string) =>
     send('POST', `/courses/${courseId}/enroll`, cookie);
 
+  /** An admin grant for the paid practical course (D-27). */
+  async function grantAccess(userId: string, courseId: string) {
+    await db.insert(courseAccessGrants).values({ userId, courseId }).onConflictDoNothing();
+  }
+
   async function codeOf(response: Response) {
     return apiErrorSchema.parse(await response.json()).code;
   }
@@ -228,6 +243,7 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
     it('enrolls Year 3 and Year 5 students in the Year 3 practical course', async () => {
       for (const academicYear of [3, 5]) {
         const student = await newUser({ academicYear });
+        await grantAccess(student.id, ids.practical);
         const response = await enrollIn(ids.practical, student.cookie);
         expect(response.status).toBe(200);
         const body = enrollmentResultSchema.parse(await response.json());
@@ -276,6 +292,7 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
 
     it('enrolls a validated teacher in any course, year rule bypassed (D-26)', async () => {
       const teacher = await newUser({ role: 'teacher' });
+      await grantAccess(teacher.id, ids.practical);
       expect((await enrollIn(ids.practical, teacher.cookie)).status).toBe(200);
       expect((await enrollIn(ids.theoretical, teacher.cookie)).status).toBe(200);
     });
@@ -376,7 +393,8 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
       expect(resume?.lessonId).toBe(theoreticalLessons[1]);
 
       // A progress write elsewhere moves that course to the top and sets the lesson to resume.
-      await enrollIn(ids.practical, student.cookie);
+      await grantAccess(student.id, ids.practical);
+      expect((await enrollIn(ids.practical, student.cookie)).status).toBe(200);
       await db.transaction((tx) => touchEnrollment(tx, student.id, ids.practical, practicalLesson));
       list = enrollmentListSchema.parse(
         await (await send('GET', '/me/enrollments', student.cookie)).json(),
@@ -401,7 +419,8 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
 
     it('returns null when the latest course has every lesson completed and no last lesson', async () => {
       const student = await newUser({ academicYear: 3 });
-      await enrollIn(ids.practical, student.cookie);
+      await grantAccess(student.id, ids.practical);
+      expect((await enrollIn(ids.practical, student.cookie)).status).toBe(200);
       await db
         .insert(lessonProgress)
         .values({ userId: student.id, lessonId: practicalLesson, completedAt: new Date() });
@@ -434,6 +453,8 @@ describe.skipIf(!hasTestDatabase)('learning: enrollment, My learning, Continue l
         id: ids.practical,
         category: 'practical',
         academicYear: 3,
+        priceDzd: 2500,
+        authorId: SYSTEM_TEACHER_ID,
       });
       await expect(getEnrollableCourse(ids.draft)).rejects.toMatchObject({
         code: 'NOT_FOUND',

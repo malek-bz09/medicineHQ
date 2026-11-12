@@ -31,15 +31,20 @@ export const SEED_MAJORS: Named[] = [
   { slug: 'chirurgie-dentaire', nameFr: 'Chirurgie dentaire', nameAr: 'جراحة الأسنان' },
 ];
 
-/** Fixed by spec §5. */
+/** Fixed by spec v3 §5 (D-30). */
 export const SEED_OPPORTUNITY_LABELS: Named[] = [
   { slug: 'freelance', nameFr: 'Freelance', nameAr: 'عمل حر' },
   { slug: 'internship', nameFr: 'Stage', nameAr: 'تربص' },
   { slug: 'seminar', nameFr: 'Séminaire', nameAr: 'ملتقى' },
-  { slug: 'volunteering', nameFr: 'Bénévolat', nameAr: 'تطوع' },
   { slug: 'job', nameFr: 'Emploi', nameAr: 'وظيفة' },
-  { slug: 'conference', nameFr: 'Conférence', nameAr: 'مؤتمر' },
+  { slug: 'other', nameFr: 'Autre', nameAr: 'أخرى' },
 ];
+
+/**
+ * Labels from spec v2 that v3 dropped (D-30: volunteering and conference now
+ * fall under "other"). The seed deletes them only while no opportunity uses them.
+ */
+export const RETIRED_OPPORTUNITY_LABEL_SLUGS = ['volunteering', 'conference'] as const;
 
 export const SAMPLE_COURSE = {
   slug: 'exemple-introduction-semiologie-cardiaque',
@@ -103,4 +108,21 @@ export const SAMPLE_COURSE = {
       ],
     },
   ],
+};
+
+/**
+ * Paid practical demo course (spec §7 Paid courses, D-27): Year 3 and above,
+ * opened per learner by an admin grant.
+ */
+export const SAMPLE_PAID_COURSE = {
+  slug: 'exemple-lecture-ecg-pratique',
+  title: 'Lecture de l’ECG en pratique',
+  description: 'Cours pratique payant d’exemple (3e année et plus) : un article.',
+  fieldSlug: 'cardiologie',
+  academicYear: 3,
+  priceDzd: 2500,
+  article: {
+    title: 'Méthode de lecture d’un ECG',
+    body: '# Méthode de lecture d’un ECG\n\nRythme, fréquence, axe, onde P, espace PR, QRS, segment ST, onde T, QT.',
+  },
 };

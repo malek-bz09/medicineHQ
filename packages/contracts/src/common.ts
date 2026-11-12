@@ -19,6 +19,7 @@ export const errorCodeSchema = z.enum([
   'INVALID_UPLOAD',
   'ALREADY_IMPORTED',
   'YEAR_REQUIRED',
+  'PAYMENT_REQUIRED',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

@@ -4,6 +4,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -65,6 +66,16 @@ export const courses = pgTable(
       'courses_practical_requires_year',
       sql`${table.category} <> 'practical' or ${table.academicYear} is not null`,
     ),
+    // Spec §5, §7 Paid courses (D-27): practical courses are paid, imports are free.
+    check('courses_price_non_negative', sql`${table.priceDzd} >= 0`),
+    check(
+      'courses_practical_requires_price',
+      sql`${table.category} <> 'practical' or ${table.priceDzd} > 0`,
+    ),
+    check(
+      'courses_playlist_import_free',
+      sql`${table.source} <> 'youtube_playlist' or ${table.priceDzd} = 0`,
+    ),
     index('courses_status_field_idx').on(table.status, table.fieldId),
     index('courses_status_category_year_idx').on(table.status, table.category, table.academicYear),
     index('courses_author_idx').on(table.authorId),
@@ -86,4 +97,29 @@ export const courseReviews = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index('course_reviews_course_created_idx').on(table.courseId, table.createdAt)],
+);
+
+/**
+ * Paid course access granted by an admin after an offline payment (spec §7
+ * Paid courses, D-27). Revoking deletes the row; enrollment and progress stay.
+ * `granted_by` is set to null if that admin's user row is ever deleted, so the
+ * learner keeps the access they paid for.
+ */
+export const courseAccessGrants = pgTable(
+  'course_access_grants',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    grantedBy: text('granted_by').references(() => user.id, { onDelete: 'set null' }),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.courseId] }),
+    index('course_access_grants_course_idx').on(table.courseId),
+  ],
 );

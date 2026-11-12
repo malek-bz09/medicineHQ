@@ -1,5 +1,8 @@
 import {
   apiErrorSchema,
+  courseSubmitIssueSchema,
+  qcmFixtures,
+  submitTeacherCourseResponseSchema,
   teacherCourseDetailSchema,
   teacherCourseListSchema,
   teacherLessonSchema,
@@ -723,5 +726,217 @@ describe.skipIf(!hasTestDatabase)('teacher course builder (#27)', { timeout: 30_
     );
     // Last updated first.
     expect(relisted[0]!.id).toBe(refused.id);
+  });
+
+  describe('submit for review (#31)', () => {
+    async function submitError(courseId: string, cookie: string) {
+      const response = await call('POST', `/courses/${courseId}/submit`, cookie);
+      const error = apiErrorSchema.parse(response.body);
+      return {
+        status: response.status,
+        code: error.code,
+        message: error.message,
+        details:
+          error.details === undefined ? undefined : courseSubmitIssueSchema.parse(error.details),
+      };
+    }
+
+    async function saveQcm(cookie: string, lessonId: string) {
+      const response = await call(
+        'PUT',
+        `/lessons/${lessonId}/qcm`,
+        cookie,
+        qcmFixtures.builderInput,
+      );
+      expect(response.status).toBe(200);
+    }
+
+    /** A course with one complete article lesson. */
+    async function readyCourse(cookie: string) {
+      const course = await createCourse(cookie);
+      const module = await createModule(cookie, course.id);
+      await createLesson(cookie, module.id, {
+        type: 'article',
+        title: 'Résumé',
+        articleBody: 'Texte',
+      });
+      return { course, module };
+    }
+
+    async function statusOf(courseId: string) {
+      const [row] = await db
+        .select({ status: courses.status })
+        .from(courses)
+        .where(eq(courses.id, courseId));
+      return row?.status;
+    }
+
+    it('needs a validated teacher who authors the course', async () => {
+      const pending = await newUser({ role: 'teacher', status: 'pending' });
+      const { course: pendingCourse } = await readyCourse(pending.cookie);
+      expect(await errorOf('POST', `/courses/${pendingCourse.id}/submit`, pending.cookie)).toEqual({
+        status: 403,
+        code: 'ACCOUNT_PENDING',
+      });
+      const refused = await newUser({ role: 'teacher', status: 'refused' });
+      const { course: refusedCourse } = await readyCourse(refused.cookie);
+      expect(await errorOf('POST', `/courses/${refusedCourse.id}/submit`, refused.cookie)).toEqual({
+        status: 403,
+        code: 'ACCOUNT_REFUSED',
+      });
+
+      const { course } = await readyCourse(teacher.cookie);
+      for (const cookie of [otherTeacher.cookie, admin.cookie]) {
+        expect(await errorOf('POST', `/courses/${course.id}/submit`, cookie)).toEqual({
+          status: 403,
+          code: 'FORBIDDEN',
+        });
+      }
+      expect(await errorOf('POST', `/courses/${course.id}/submit`, undefined)).toEqual({
+        status: 401,
+        code: 'UNAUTHENTICATED',
+      });
+      expect(await errorOf('POST', `/courses/${UNKNOWN_ID}/submit`, teacher.cookie)).toEqual({
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+      expect(await errorOf('POST', '/courses/not-a-uuid/submit', teacher.cookie)).toEqual({
+        status: 400,
+        code: 'VALIDATION',
+      });
+
+      for (const id of [pendingCourse.id, refusedCourse.id, course.id]) {
+        expect(await statusOf(id)).toBe('draft');
+      }
+    });
+
+    it('refuses incomplete content (409 naming the lesson), then submits and locks the course', async () => {
+      const course = await createCourse(teacher.cookie);
+      expect(await submitError(course.id, teacher.cookie)).toMatchObject({
+        status: 409,
+        code: 'INVALID_STATE',
+        details: { reason: 'no_lessons' },
+      });
+      // A module without lessons is still no lesson.
+      const module = await createModule(teacher.cookie, course.id);
+      expect((await submitError(course.id, teacher.cookie)).details).toEqual({
+        reason: 'no_lessons',
+      });
+
+      const qcm = await createLesson(teacher.cookie, module.id, {
+        type: 'qcm',
+        title: 'QCM : bruits du cœur',
+      });
+      expect(await submitError(course.id, teacher.cookie)).toEqual({
+        status: 409,
+        code: 'INVALID_STATE',
+        message: expect.stringContaining('QCM : bruits du cœur'),
+        details: {
+          reason: 'qcm_without_questions',
+          lessonId: qcm.id,
+          lessonTitle: 'QCM : bruits du cœur',
+        },
+      });
+      await saveQcm(teacher.cookie, qcm.id);
+
+      const fileLessons = [
+        { title: 'Vidéo ECG', type: 'video', ext: 'mp4', contentType: 'video/mp4' },
+        { title: 'Diapositives ECG', type: 'slides', ext: 'pdf', contentType: 'application/pdf' },
+        { title: 'Polycopié ECG', type: 'file', ext: 'pdf', contentType: 'application/pdf' },
+      ];
+      for (const { title, type, ext, contentType } of fileLessons) {
+        const lesson = await createLesson(teacher.cookie, module.id, { type, title });
+        expect(await submitError(course.id, teacher.cookie)).toMatchObject({
+          status: 409,
+          code: 'INVALID_STATE',
+          message: expect.stringContaining(title),
+          details: { reason: 'missing_file', lessonId: lesson.id, lessonTitle: title },
+        });
+        const fileKey = `courses/${course.id}/${randomUUID()}.${ext}`;
+        fakeStorage.put(fileKey, { size: MB, contentType });
+        const patched = await call('PATCH', `/lessons/${lesson.id}`, teacher.cookie, { fileKey });
+        expect(patched.status).toBe(200);
+      }
+
+      // The API never stores a link lesson without a URL; guard against such rows anyway.
+      const link = await createLesson(teacher.cookie, module.id, {
+        type: 'link',
+        title: 'Recommandations ESC',
+        externalUrl: 'https://www.escardio.org/Guidelines',
+      });
+      await db.update(lessons).set({ externalUrl: null }).where(eq(lessons.id, link.id));
+      expect((await submitError(course.id, teacher.cookie)).details).toEqual({
+        reason: 'missing_url',
+        lessonId: link.id,
+        lessonTitle: 'Recommandations ESC',
+      });
+      const fixed = await call('PATCH', `/lessons/${link.id}`, teacher.cookie, {
+        externalUrl: 'https://www.escardio.org/Guidelines',
+      });
+      expect(fixed.status).toBe(200);
+      expect(await statusOf(course.id)).toBe('draft');
+
+      const response = await call('POST', `/courses/${course.id}/submit`, teacher.cookie);
+      expect(response.status).toBe(200);
+      expect(response.body).not.toHaveProperty('data');
+      const submitted = submitTeacherCourseResponseSchema.parse(response.body);
+      expect(submitted).toMatchObject({ id: course.id, status: 'pending_review', lessonCount: 5 });
+      expect(await statusOf(course.id)).toBe('pending_review');
+
+      // Locked while pending review: edits and a second submit are refused.
+      expect(
+        await errorOf('PATCH', `/courses/${course.id}`, teacher.cookie, { title: 'Nouveau' }),
+      ).toEqual({ status: 409, code: 'INVALID_STATE' });
+      expect(
+        await errorOf('PUT', `/lessons/${qcm.id}/qcm`, teacher.cookie, qcmFixtures.builderInput),
+      ).toEqual({ status: 409, code: 'INVALID_STATE' });
+      const again = await submitError(course.id, teacher.cookie);
+      expect(again).toMatchObject({ status: 409, code: 'INVALID_STATE' });
+      expect(again.details).toBeUndefined();
+
+      // Published courses cannot be submitted either.
+      await setStatus(course.id, 'published');
+      expect(await errorOf('POST', `/courses/${course.id}/submit`, teacher.cookie)).toEqual({
+        status: 409,
+        code: 'INVALID_STATE',
+      });
+      expect(await statusOf(course.id)).toBe('published');
+    });
+
+    it('submits a refused course again, after edits or as it is', async () => {
+      const { course, module } = await readyCourse(teacher.cookie);
+      await db.update(courses).set({ status: 'refused' }).where(eq(courses.id, course.id));
+      await db.insert(courseReviews).values({
+        courseId: course.id,
+        decision: 'refused',
+        comment: 'Ajoutez un QCM',
+        reviewedBy: admin.id,
+      });
+
+      // The edit moves it back to draft; it must still be complete to submit.
+      const qcm = await createLesson(teacher.cookie, module.id, {
+        type: 'qcm',
+        title: 'QCM final',
+      });
+      expect(await statusOf(course.id)).toBe('draft');
+      expect((await submitError(course.id, teacher.cookie)).details).toMatchObject({
+        reason: 'qcm_without_questions',
+        lessonId: qcm.id,
+      });
+      await saveQcm(teacher.cookie, qcm.id);
+      const response = await call('POST', `/courses/${course.id}/submit`, teacher.cookie);
+      expect(response.status).toBe(200);
+      expect(submitTeacherCourseResponseSchema.parse(response.body)).toMatchObject({
+        status: 'pending_review',
+        latestReview: { decision: 'refused', comment: 'Ajoutez un QCM' },
+      });
+
+      // A refused course can also be submitted again without changes.
+      const { course: unchanged } = await readyCourse(teacher.cookie);
+      await db.update(courses).set({ status: 'refused' }).where(eq(courses.id, unchanged.id));
+      const direct = await call('POST', `/courses/${unchanged.id}/submit`, teacher.cookie);
+      expect(direct.status).toBe(200);
+      expect(direct.body).toMatchObject({ status: 'pending_review' });
+    });
   });
 });

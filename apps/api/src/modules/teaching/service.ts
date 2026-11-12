@@ -2,6 +2,7 @@ import {
   courseCategoryRuleIssues,
   LESSON_CONTENT_FIELDS,
   type CourseOrder,
+  type CourseSubmitIssue,
   type CourseReviewSummary,
   type CreateTeacherCourse,
   type CreateTeacherLesson,
@@ -21,7 +22,7 @@ import {
 import { randomBytes } from 'node:crypto';
 import { and, asc, count, desc, eq, inArray, like, max, or } from 'drizzle-orm';
 import { db } from '../../db/client';
-import { courseReviews, courses, fields, lessons, modules } from '../../db/schema';
+import { courseReviews, courses, fields, lessons, modules, qcmQuestions } from '../../db/schema';
 import { AppError, errors } from '../../errors';
 import { slugify } from '../../lib/slug';
 import type { SessionUser } from '../../types';
@@ -515,6 +516,102 @@ export async function saveCourseOrder(
           .where(eq(lessons.id, lessonId));
       }
     }
+    return courseDetail(tx, courseId);
+  });
+}
+
+// Submitting for review.
+
+/** Statuses a teacher can submit from (spec §7 lifecycle). */
+const SUBMITTABLE: readonly TeacherCourse['status'][] = ['draft', 'refused'];
+
+function submitRefused(message: string, issue: CourseSubmitIssue): AppError {
+  return new AppError('INVALID_STATE', 409, message, issue);
+}
+
+/**
+ * Checks the course content is complete, in display order: at least one
+ * lesson, a question in every QCM lesson, a file in every video, slides and
+ * file lesson, a URL in every link lesson. Article lessons always have a
+ * body; teacher courses hold no `youtube` lesson (D-28).
+ */
+async function assertSubmittable(tx: Transaction, courseId: string): Promise<void> {
+  const rows = await tx
+    .select({
+      id: lessons.id,
+      title: lessons.title,
+      type: lessons.type,
+      fileKey: lessons.fileKey,
+      externalUrl: lessons.externalUrl,
+    })
+    .from(lessons)
+    .innerJoin(modules, eq(modules.id, lessons.moduleId))
+    .where(eq(modules.courseId, courseId))
+    .orderBy(asc(modules.position), asc(modules.id), asc(lessons.position), asc(lessons.id));
+  if (rows.length === 0) {
+    throw submitRefused('Add at least one lesson before submitting', { reason: 'no_lessons' });
+  }
+
+  const qcmIds = rows.filter((row) => row.type === 'qcm').map((row) => row.id);
+  const withQuestions = new Set(
+    qcmIds.length === 0
+      ? []
+      : (
+          await tx
+            .selectDistinct({ lessonId: qcmQuestions.lessonId })
+            .from(qcmQuestions)
+            .where(inArray(qcmQuestions.lessonId, qcmIds))
+        ).map((row) => row.lessonId),
+  );
+
+  for (const row of rows) {
+    const lesson = { lessonId: row.id, lessonTitle: row.title };
+    if (row.type === 'qcm' && !withQuestions.has(row.id)) {
+      throw submitRefused(`The QCM lesson "${row.title}" has no question`, {
+        reason: 'qcm_without_questions',
+        ...lesson,
+      });
+    }
+    if (FILE_PURPOSE[row.type] && !row.fileKey) {
+      throw submitRefused(`The lesson "${row.title}" has no uploaded file`, {
+        reason: 'missing_file',
+        ...lesson,
+      });
+    }
+    if (row.type === 'link' && !row.externalUrl) {
+      throw submitRefused(`The link lesson "${row.title}" has no URL`, {
+        reason: 'missing_url',
+        ...lesson,
+      });
+    }
+  }
+}
+
+/**
+ * POST /teacher/courses/:id/submit: `draft` or `refused` → `pending_review`
+ * (spec §7). Validated teachers only (checked by the route), author only.
+ * Locks the course row, so it serializes with every builder edit (which take
+ * the same lock in `beginEdit`), then checks the status (409 otherwise) and
+ * the content (409 naming the first lesson at fault, `CourseSubmitIssue` in
+ * `details`), and moves it with a guarded update (C-23). The course then
+ * waits in the admin queue (#33) and edits are refused until a decision.
+ */
+export async function submitTeacherCourse(
+  user: SessionUser,
+  courseId: string,
+): Promise<TeacherCourseDetail> {
+  return db.transaction(async (tx) => {
+    const course = await loadOwnedCourse(tx, user, courseId, { lock: true });
+    if (!SUBMITTABLE.includes(course.status)) {
+      throw errors.invalidState(`A ${course.status} course cannot be submitted`);
+    }
+    await assertSubmittable(tx, courseId);
+    const updated = await tx
+      .update(courses)
+      .set({ status: 'pending_review', updatedAt: new Date() })
+      .where(and(eq(courses.id, courseId), eq(courses.status, course.status)))
+      .returning({ id: courses.id });
+    if (updated.length === 0) throw errors.invalidState('The course status changed, try again');
     return courseDetail(tx, courseId);
   });
 }

@@ -12,6 +12,7 @@ export type MailData = {
   account_refused: { comment: string };
   course_published: { courseTitle: string; courseUrl: string };
   course_refused: { courseTitle: string; comment: string };
+  course_unpublished: { courseTitle: string; comment: string };
   opportunity_published: { title: string; url: string };
   opportunity_refused: { title: string; comment: string };
   admin_invite: { url: string; permissions: Permission[] };

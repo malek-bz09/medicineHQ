@@ -13,6 +13,7 @@ const samples: { [K in MailKind]: MailData[K] } = {
   account_refused: { comment: `Carte illisible\n${EVIL}` },
   course_published: { courseTitle: `Cardiologie ${EVIL}`, courseUrl: URL_WITH_QUERY },
   course_refused: { courseTitle: `Cardiologie ${EVIL}`, comment: `Trop court ${EVIL}` },
+  course_unpublished: { courseTitle: `Cardiologie ${EVIL}`, comment: `Erreur ${EVIL}` },
   opportunity_published: { title: `Stage ${EVIL}`, url: URL_WITH_QUERY },
   opportunity_refused: { title: `Stage ${EVIL}`, comment: `Hors sujet ${EVIL}` },
   admin_invite: { url: URL_WITH_QUERY, permissions: ['review_accounts', 'review_courses'] },

@@ -135,6 +135,10 @@ export async function getLessonContent(
     case 'qcm':
       // Questions and the best previous score are added by #19.
       return { ...base, type: 'qcm' };
+    // Content for uploaded video and link lessons is #71.
+    case 'video':
+    case 'link':
+      throw errors.notFound('Lesson content not available yet');
   }
 }
 

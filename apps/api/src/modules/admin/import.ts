@@ -5,6 +5,7 @@ import { db } from '../../db/client';
 import { courses, fields, lessons, modules } from '../../db/schema';
 import { SYSTEM_TEACHER_ID } from '../../db/system-teacher';
 import { AppError, errors } from '../../errors';
+import { slugify } from '../../lib/slug';
 import {
   parsePlaylistId,
   youtubeClient,
@@ -28,18 +29,8 @@ export function isUnavailable(video: PlaylistVideo): boolean {
 
 /** `Anatomie générale` → `anatomie-generale-k3x9p2`; a title with no Latin letters gives `playlist-…`. */
 export function makeCourseSlug(title: string): string {
-  const base = title
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/œ/g, 'oe')
-    .replace(/æ/g, 'ae')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-    .replace(/-+$/, '');
   const suffix = randomBytes(4).toString('hex').slice(0, 6);
-  return `${base || 'playlist'}-${suffix}`;
+  return `${slugify(title) || 'playlist'}-${suffix}`;
 }
 
 function isPlaylistIdConflict(error: unknown): boolean {

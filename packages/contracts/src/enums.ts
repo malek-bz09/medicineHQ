@@ -24,7 +24,19 @@ export type CourseStatus = z.infer<typeof courseStatusSchema>;
 export const courseSourceSchema = z.enum(['teacher', 'youtube_playlist']);
 export type CourseSource = z.infer<typeof courseSourceSchema>;
 
-export const lessonTypeSchema = z.enum(['youtube', 'slides', 'article', 'file', 'qcm']);
+/**
+ * Lesson types (spec §5, D-28). `youtube` lessons only come from the admin
+ * playlist import; teachers create the others.
+ */
+export const lessonTypeSchema = z.enum([
+  'youtube',
+  'video',
+  'slides',
+  'article',
+  'file',
+  'link',
+  'qcm',
+]);
 export type LessonType = z.infer<typeof lessonTypeSchema>;
 
 export const qcmKindSchema = z.enum(['single', 'multiple']);

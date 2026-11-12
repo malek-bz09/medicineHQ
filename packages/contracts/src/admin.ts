@@ -242,6 +242,23 @@ export type CourseAccessGrant = z.infer<typeof courseAccessGrantSchema>;
 export const courseAccessGrantListSchema = z.array(courseAccessGrantSchema);
 export type CourseAccessGrantList = z.infer<typeof courseAccessGrantListSchema>;
 
+// Dashboard stats (spec §6 Admin): plain counts, no charts or history.
+
+/**
+ * GET /admin/stats response (no envelope, C-18). Each count is the number of
+ * items waiting in that queue, with the queue's own "pending" filter: accounts
+ * `pending` (students and teachers), courses `pending_review`, opportunities
+ * `pending`. A key is present only when the admin holds the queue's
+ * permission (`review_accounts`, `review_courses`, `review_opportunities`);
+ * the super admin gets all three.
+ */
+export const adminStatsSchema = z.object({
+  pendingAccounts: z.number().int().min(0).optional(),
+  pendingCourses: z.number().int().min(0).optional(),
+  pendingOpportunities: z.number().int().min(0).optional(),
+});
+export type AdminStats = z.infer<typeof adminStatsSchema>;
+
 // Typed fixtures so the web app can build screens before the API is live.
 
 const fixtureGrant: CourseAccessGrant = {
@@ -302,6 +319,8 @@ const fixtureCourseDetail: AdminCourseDetail = {
 };
 
 export const adminFixtures = {
+  /** Super admin view; an admin with only `review_courses` gets `{ pendingCourses }`. */
+  stats: { pendingAccounts: 12, pendingCourses: 3, pendingOpportunities: 5 } satisfies AdminStats,
   courseList: {
     items: [fixturePendingCourse],
     total: 1,

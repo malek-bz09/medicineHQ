@@ -5,6 +5,7 @@ import { requirePermission } from '../../middleware/require-permission';
 import type { AppEnv } from '../../types';
 import { accountReviewRoutes } from './accounts-routes';
 import { courseReviewRoutes } from './courses-routes';
+import { grantRoutes } from './grants-routes';
 import { importPlaylist } from './import';
 import { opportunityModerationRoutes } from './opportunities-routes';
 
@@ -22,4 +23,5 @@ export const adminRoutes = new Hono<AppEnv>()
   )
   .route('/', accountReviewRoutes)
   .route('/', courseReviewRoutes)
-  .route('/', opportunityModerationRoutes);
+  .route('/', opportunityModerationRoutes)
+  .route('/', grantRoutes);

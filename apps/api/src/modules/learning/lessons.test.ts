@@ -23,6 +23,7 @@ import { SYSTEM_TEACHER_ID } from '../../db/system-teacher';
 import { app } from '../../index';
 import { setStorageForTests, type SignDownloadInput, type Storage } from '../../services/storage';
 import { hasTestDatabase } from '../../test/db';
+import { createFakeStorage } from '../../test/storage';
 import { createTestUser, TEST_ORIGIN, TEST_PASSWORD, type TestUser } from '../../test/users';
 import { reachesVideoCompletion } from './lessons';
 
@@ -137,6 +138,7 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
     await runSeed(db, { superAdminEmail: 'super@example.com', superAdminPassword: TEST_PASSWORD });
     await removeFixtures();
     previousStorage = setStorageForTests({
+      ...createFakeStorage(),
       signDownload: (input) => {
         signed.push(input);
         return Promise.resolve(

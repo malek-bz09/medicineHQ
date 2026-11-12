@@ -26,10 +26,6 @@ import type { SessionUser } from '../../types';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 
-function invalidUpload(message: string): AppError {
-  return new AppError('INVALID_UPLOAD', 422, message);
-}
-
 /** Key prefix for a purpose, e.g. `documents/<userId>/`. */
 function prefixFor(purpose: UploadPurpose, userId: string, courseId: string | undefined): string {
   if (purpose === 'document') return `documents/${userId}/`;
@@ -123,16 +119,16 @@ export async function assertUploadedObject(
   const prefix = prefixFor(purpose, user.id, opts.courseId);
   const extensions = [...new Set(Object.values(rule.contentTypes))].join('|');
   const shape = new RegExp(`^${escapeRegExp(prefix)}${UUID}\\.(?:${extensions})$`);
-  if (!shape.test(key)) throw invalidUpload('File key does not belong to this upload');
+  if (!shape.test(key)) throw errors.invalidUpload('File key does not belong to this upload');
 
   const object = await headUploadedObject(key, { bucket: bucketFor(purpose) });
-  if (!object) throw invalidUpload('Uploaded file not found');
+  if (!object) throw errors.invalidUpload('Uploaded file not found');
   if (object.size <= 0 || object.size > rule.maxBytes) {
-    throw invalidUpload('Uploaded file size is not allowed');
+    throw errors.invalidUpload('Uploaded file size is not allowed');
   }
   const contentType = object.contentType?.split(';')[0]?.trim().toLowerCase() ?? '';
   if (!Object.hasOwn(rule.contentTypes, contentType)) {
-    throw invalidUpload('Uploaded file type is not allowed');
+    throw errors.invalidUpload('Uploaded file type is not allowed');
   }
 }
 

@@ -28,5 +28,5 @@ export const errors = {
   forbidden: () => new AppError('FORBIDDEN', 403),
   notFound: (message?: string) => new AppError('NOT_FOUND', 404, message),
   invalidState: (message?: string) => new AppError('INVALID_STATE', 409, message),
-  invalidUpload: (message?: string) => new AppError('INVALID_UPLOAD', 400, message),
+  invalidUpload: (message?: string) => new AppError('INVALID_UPLOAD', 422, message),
 } as const;

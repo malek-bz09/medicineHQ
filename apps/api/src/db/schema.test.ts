@@ -5,6 +5,7 @@ import { hasTestDatabase } from '../test/db';
 import { db } from './client';
 import { courses, fields, opportunities, opportunityLabels, qcmQuestions, user } from './schema';
 import { runSeed } from './seed';
+import { SAMPLE_COURSE } from './seed-data';
 import { SYSTEM_TEACHER_ID } from './system-teacher';
 
 const seedOptions = {
@@ -26,6 +27,7 @@ const tablesInSpec = [
   'fields',
   'courses',
   'course_reviews',
+  'course_access_grants',
   'modules',
   'lessons',
   'qcm_questions',
@@ -109,7 +111,7 @@ describe.skipIf(!hasTestDatabase)('database schema and seed (spec §5)', () => {
   });
 
   it('seeds a published sample course with an article and a 5-question QCM', async () => {
-    const [course] = await db.select().from(courses).where(eq(courses.authorId, SYSTEM_TEACHER_ID));
+    const [course] = await db.select().from(courses).where(eq(courses.slug, SAMPLE_COURSE.slug));
     expect(course).toMatchObject({ status: 'published', category: 'theoretical' });
     expect(await db.$count(qcmQuestions)).toBe(5);
   });
@@ -132,6 +134,7 @@ describe.skipIf(!hasTestDatabase)('database schema and seed (spec §5)', () => {
       description: '-',
       fieldId: field!.id,
       category: 'practical',
+      priceDzd: 1500,
       format: 'mixed',
       authorId: SYSTEM_TEACHER_ID,
     });
@@ -151,6 +154,7 @@ describe.skipIf(!hasTestDatabase)('database schema and seed (spec §5)', () => {
         description: '-',
         fieldId: field!.id,
         category: 'practical',
+        priceDzd: 1500,
         academicYear: 3,
         format: 'mixed',
         authorId: SYSTEM_TEACHER_ID,

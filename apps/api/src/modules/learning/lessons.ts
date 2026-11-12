@@ -13,6 +13,7 @@ import { AppError, errors } from '../../errors';
 import { isAdminRole } from '../../middleware/access';
 import { signedDownloadUrl } from '../../services/storage';
 import type { SessionUser } from '../../types';
+import { loadCourseAccessContext } from './access-context';
 import { touchEnrollment } from './service';
 
 /**
@@ -47,8 +48,9 @@ type AccessibleLesson = {
 /**
  * The single access check for lesson content and progress: the lesson must
  * belong to a published course (else 404 `NOT_FOUND`), the viewer must pass
- * `assertCourseAccess` (status, year rule; D-25) and, unless an admin, be
- * enrolled in the course (else 403 `NOT_ENROLLED`).
+ * `assertCourseAccess` (status, year rule, paid rule; D-25, D-27) and, unless
+ * an admin or the course author, be enrolled in the course (else 403
+ * `NOT_ENROLLED`).
  */
 async function assertLessonAccess(
   executor: Executor,
@@ -79,9 +81,11 @@ async function assertLessonAccess(
     .limit(1);
   if (!row) throw errors.notFound('Lesson not found');
 
-  assertCourseAccess(viewer, row.course);
+  const ctx = await loadCourseAccessContext(executor, viewer.id, row.course);
+  assertCourseAccess(viewer, row.course, ctx);
 
-  if (!isAdminRole(viewer.role)) {
+  // Admins and the course author open lessons without enrolling (spec §7 Video IDs and files).
+  if (!isAdminRole(viewer.role) && !ctx.isAuthor) {
     const enrolled = await executor.$count(
       enrollments,
       and(eq(enrollments.userId, viewer.id), eq(enrollments.courseId, row.course.id)),

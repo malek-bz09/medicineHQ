@@ -91,6 +91,7 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
       description: '-',
       fieldId,
       category: 'practical' as const,
+      priceDzd: 1500,
       format: 'video' as const,
       authorId: SYSTEM_TEACHER_ID,
       status: 'published' as const,
@@ -208,7 +209,8 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
     const year3 = courseDetailSchema.parse(
       (await send('GET', `/api/courses/${COURSE_SLUGS[0]}`, student.cookie)).body,
     );
-    expect(year3).toMatchObject({ canAccess: true, lockedReason: null });
+    // The year rule passes; practical courses are paid, so the paid rule answers (D-27).
+    expect(year3).toMatchObject({ canAccess: false, lockedReason: 'PAYMENT_REQUIRED' });
     const year4 = courseDetailSchema.parse(
       (await send('GET', `/api/courses/${COURSE_SLUGS[1]}`, student.cookie)).body,
     );

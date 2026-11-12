@@ -20,10 +20,12 @@ import { assertCourseAccess } from '../../domain/course-access';
 import { errors } from '../../errors';
 import type { SessionUser } from '../../types';
 import { cardColumns, toCard } from '../catalog/service';
+import { loadCourseAccessContext } from './access-context';
 
 /**
  * Enrollment, "My learning" and "Continue learning" (spec §6 Learning, §7).
- * Access goes through `assertCourseAccess` (year rule, onboarding, roles).
+ * Access goes through `assertCourseAccess` (status, year rule, paid rule) with
+ * the author/grant context from `loadCourseAccessContext`.
  * Course progress is computed from `lesson_progress.completed_at` on every
  * read and never stored.
  */
@@ -35,6 +37,8 @@ export type EnrollableCourse = {
   id: string;
   category: CourseCategory;
   academicYear: number | null;
+  priceDzd: number;
+  authorId: string;
 };
 
 const isPublished = eq(courses.status, 'published');
@@ -42,7 +46,13 @@ const isPublished = eq(courses.status, 'published');
 /** A published course's access fields, or 404 `NOT_FOUND` (missing or not published). */
 export async function getEnrollableCourse(courseId: string): Promise<EnrollableCourse> {
   const [course] = await db
-    .select({ id: courses.id, category: courses.category, academicYear: courses.academicYear })
+    .select({
+      id: courses.id,
+      category: courses.category,
+      academicYear: courses.academicYear,
+      priceDzd: courses.priceDzd,
+      authorId: courses.authorId,
+    })
     .from(courses)
     .where(and(eq(courses.id, courseId), isPublished))
     .limit(1);
@@ -69,7 +79,7 @@ export async function touchEnrollment(
 /** Idempotent: a second call returns the original `enrolledAt`. */
 export async function enroll(viewer: SessionUser, courseId: string): Promise<EnrollmentResult> {
   const course = await getEnrollableCourse(courseId);
-  assertCourseAccess(viewer, course);
+  assertCourseAccess(viewer, course, await loadCourseAccessContext(db, viewer.id, course));
 
   await db
     .insert(enrollments)

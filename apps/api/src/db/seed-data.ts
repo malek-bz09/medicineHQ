@@ -109,3 +109,20 @@ export const SAMPLE_COURSE = {
     },
   ],
 };
+
+/**
+ * Paid practical demo course (spec §7 Paid courses, D-27): Year 3 and above,
+ * opened per learner by an admin grant.
+ */
+export const SAMPLE_PAID_COURSE = {
+  slug: 'exemple-lecture-ecg-pratique',
+  title: 'Lecture de l’ECG en pratique',
+  description: 'Cours pratique payant d’exemple (3e année et plus) : un article.',
+  fieldSlug: 'cardiologie',
+  academicYear: 3,
+  priceDzd: 2500,
+  article: {
+    title: 'Méthode de lecture d’un ECG',
+    body: '# Méthode de lecture d’un ECG\n\nRythme, fréquence, axe, onde P, espace PR, QRS, segment ST, onde T, QT.',
+  },
+};

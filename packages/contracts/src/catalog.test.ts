@@ -48,7 +48,6 @@ describe('catalog contracts', () => {
     const lesson = module.lessons[0]!;
     const parsed = courseDetailSchema.parse({
       ...catalogFixtures.courseDetail,
-      priceDzd: 0,
       modules: [
         {
           ...module,
@@ -56,6 +55,34 @@ describe('catalog contracts', () => {
         },
       ],
     });
-    expect(JSON.stringify(parsed)).not.toMatch(/youtubeVideoId|fileKey|articleBody|priceDzd/);
+    expect(JSON.stringify(parsed)).not.toMatch(/youtubeVideoId|fileKey|articleBody/);
+  });
+
+  it.each([
+    ['true', true],
+    ['false', false],
+  ])('parses paid=%s as a boolean', (paid, expected) => {
+    expect(courseListQuerySchema.parse({ paid }).paid).toBe(expected);
+  });
+
+  it.each(['yes', '1', ''])('rejects paid=%s', (paid) => {
+    expect(courseListQuerySchema.safeParse({ paid }).success).toBe(false);
+  });
+
+  it('requires a non-negative integer price on cards and accepts PAYMENT_REQUIRED', () => {
+    const card = catalogFixtures.courseList.items[0]!;
+    expect(
+      courseListSchema.safeParse({
+        ...catalogFixtures.courseList,
+        items: [{ ...card, priceDzd: -1 }],
+      }).success,
+    ).toBe(false);
+    const { priceDzd: _omitted, ...withoutPrice } = card;
+    expect(
+      courseListSchema.safeParse({ ...catalogFixtures.courseList, items: [withoutPrice] }).success,
+    ).toBe(false);
+    expect(courseDetailSchema.parse(catalogFixtures.courseDetail).lockedReason).toBe(
+      'PAYMENT_REQUIRED',
+    );
   });
 });

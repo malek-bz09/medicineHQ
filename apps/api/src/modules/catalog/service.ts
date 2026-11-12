@@ -9,7 +9,7 @@ import type {
   TeacherProfile,
   University,
 } from '@mhq/contracts';
-import { and, asc, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../db/client';
 import {
   courses,
@@ -23,11 +23,13 @@ import {
 } from '../../db/schema';
 import { getCourseAccess, type CourseAccessViewer } from '../../domain/course-access';
 import { errors } from '../../errors';
+import { loadCourseAccessContext } from '../learning/access-context';
 
 /**
  * Public catalogue (spec §6 Catalogue). Only published courses are visible.
  * Every response is built by explicit column selection, so lesson content,
- * file keys, QCM content and prices can never leak (spec §7).
+ * file keys and QCM content can never leak (spec §7). Cards carry `priceDzd`
+ * so the web app can show the "Paid" / "Free" badge (D-27).
  */
 
 const lessonCount = sql<number>`(
@@ -46,6 +48,7 @@ export const cardColumns = {
   academicYear: courses.academicYear,
   format: courses.format,
   source: courses.source,
+  priceDzd: courses.priceDzd,
   publishedAt: courses.publishedAt,
   createdAt: courses.createdAt,
   fieldId: fields.id,
@@ -85,6 +88,7 @@ export function toCard(row: CardRow): CourseCard {
     academicYear: row.academicYear,
     format: row.format,
     source: row.source,
+    priceDzd: row.priceDzd,
     field: {
       id: row.fieldId,
       slug: row.fieldSlug,
@@ -114,6 +118,11 @@ export async function listCourses(query: CourseListQuery): Promise<CourseList> {
   const filters: (SQL | undefined)[] = [
     isPublished,
     query.category ? eq(courses.category, query.category) : undefined,
+    query.paid === undefined
+      ? undefined
+      : query.paid
+        ? gt(courses.priceDzd, 0)
+        : eq(courses.priceDzd, 0),
     query.fieldId ? eq(courses.fieldId, query.fieldId) : undefined,
     query.format ? eq(courses.format, query.format) : undefined,
     query.academicYear ? eq(courses.academicYear, query.academicYear) : undefined,
@@ -140,14 +149,15 @@ export async function listCourses(query: CourseListQuery): Promise<CourseList> {
   return { items: rows.map(toCard), total, page: query.page, pageSize: query.pageSize };
 }
 
+/** The catalogue needs the viewer's id to look up authorship and grants. */
+export type CatalogViewer = (NonNullable<CourseAccessViewer> & { id: string }) | null;
+
 /**
  * Course detail with its curriculum. `canAccess` / `lockedReason` are added
- * only for a signed-in viewer (spec §6).
+ * only for a signed-in viewer (spec §6), including `PAYMENT_REQUIRED` for a
+ * paid course without a grant (spec §7 Paid courses).
  */
-export async function getCourseDetail(
-  slug: string,
-  viewer: CourseAccessViewer,
-): Promise<CourseDetail> {
+export async function getCourseDetail(slug: string, viewer: CatalogViewer): Promise<CourseDetail> {
   const [row] = await selectCards()
     .where(and(isPublished, eq(courses.slug, slug)))
     .limit(1);
@@ -192,7 +202,8 @@ export async function getCourseDetail(
   const detail: CourseDetail = { ...toCard(row), modules: curriculum };
   if (!viewer) return detail;
 
-  const { canAccess, lockedReason } = getCourseAccess(viewer, row);
+  const ctx = await loadCourseAccessContext(db, viewer.id, { id: row.id, authorId: row.authorId });
+  const { canAccess, lockedReason } = getCourseAccess(viewer, row, ctx);
   return { ...detail, canAccess, lockedReason };
 }
 

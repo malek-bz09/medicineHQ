@@ -133,6 +133,47 @@ export type TeacherProfile = z.infer<typeof teacherProfileSchema>;
 
 export const teacherIdParamSchema = z.object({ id: z.string().min(1).max(200) });
 
+/**
+ * GET /qcms query (spec §7 QCM bank). Same filter semantics as GET /courses:
+ * `fieldId`, `category` and `academicYear` filter the parent course; `q`
+ * matches the QCM title or the course title (ILIKE, case-insensitive).
+ */
+export const qcmBankQuerySchema = paginationQuerySchema.extend({
+  fieldId: z.string().uuid().optional(),
+  category: courseCategorySchema.optional(),
+  academicYear: z.coerce.number().pipe(academicYearSchema).optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+});
+export type QcmBankQuery = z.infer<typeof qcmBankQuerySchema>;
+
+/** Parent course of a bank QCM. `id` is what `POST /courses/:id/enroll` takes (D-23). */
+export const qcmBankCourseSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  title: z.string(),
+  category: courseCategorySchema,
+  academicYear: academicYearSchema.nullable(),
+  priceDzd: priceDzdSchema,
+  field: fieldSchema,
+});
+export type QcmBankCourse = z.infer<typeof qcmBankCourseSchema>;
+
+/**
+ * One QCM lesson of a published course. Never carries questions, options,
+ * answers or explanations (spec §7 QCM bank).
+ */
+export const qcmBankItemSchema = z.object({
+  lessonId: z.string().uuid(),
+  title: z.string(),
+  questionCount: z.number().int().min(1),
+  course: qcmBankCourseSchema,
+});
+export type QcmBankItem = z.infer<typeof qcmBankItemSchema>;
+
+/** GET /qcms response. */
+export const qcmBankListSchema = paginatedSchema(qcmBankItemSchema);
+export type QcmBankList = Paginated<QcmBankItem>;
+
 // Typed fixtures so the web app can build screens before the API is live.
 
 const fixtureField: Field = {
@@ -210,6 +251,27 @@ export const catalogFixtures = {
     pageSize: 20,
   } satisfies CourseList,
   courseDetail: fixtureCourseDetail,
+  qcmBank: {
+    items: [
+      {
+        lessonId: '4e5f6a7b-8c9d-4e0f-9a1b-c2d3e4f5a6b7',
+        title: 'QCM — Insuffisance cardiaque',
+        questionCount: 20,
+        course: {
+          id: fixturePracticalCard.id,
+          slug: fixturePracticalCard.slug,
+          title: fixturePracticalCard.title,
+          category: fixturePracticalCard.category,
+          academicYear: fixturePracticalCard.academicYear,
+          priceDzd: fixturePracticalCard.priceDzd,
+          field: fixtureField,
+        },
+      },
+    ],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  } satisfies QcmBankList,
   teacherProfile: {
     id: fixtureAuthor.id,
     name: fixtureAuthor.name,

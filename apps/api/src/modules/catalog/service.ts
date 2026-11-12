@@ -102,8 +102,8 @@ export function toCard(row: CardRow): CourseCard {
   };
 }
 
-/** Escapes LIKE wildcards so `q` matches literally. */
-function likePattern(text: string): string {
+/** Escapes LIKE wildcards so `q` matches literally (also used by the QCM bank). */
+export function likePattern(text: string): string {
   return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 

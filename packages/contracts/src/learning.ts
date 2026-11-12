@@ -66,7 +66,10 @@ const lessonContentBase = z.object({
  * fields are null when the lesson has no content stored. A QCM lesson carries
  * its questions and options in order, never `isCorrect` or explanations
  * (spec §7 QCMs), plus the viewer's best previous score (null before any
- * attempt). Uploaded `video` and `link` lessons are added by #71.
+ * attempt). An uploaded `video` lesson returns its mp4 as `fileUrl` (same
+ * 5-minute signed URL as slides and files); a `link` lesson returns its
+ * `externalUrl` (http or https; open in a new tab with
+ * `rel="noopener noreferrer"`). Both carry the lesson's optional `description`.
  */
 export const lessonContentSchema = z.discriminatedUnion('type', [
   lessonContentBase.extend({
@@ -78,6 +81,19 @@ export const lessonContentSchema = z.discriminatedUnion('type', [
   lessonContentBase.extend({ type: z.literal('article'), articleBody: z.string().nullable() }),
   lessonContentBase.extend({ type: z.literal('slides'), fileUrl: z.url().nullable() }),
   lessonContentBase.extend({ type: z.literal('file'), fileUrl: z.url().nullable() }),
+  lessonContentBase.extend({
+    type: z.literal('video'),
+    description: z.string().nullable(),
+    /** Signed GET URL (5 min) of the uploaded mp4; null when no file is stored. */
+    fileUrl: z.url().nullable(),
+    /** Set by the teacher; null when unknown (then only `completed: true` completes it). */
+    durationSec: z.number().int().min(0).nullable(),
+  }),
+  lessonContentBase.extend({
+    type: z.literal('link'),
+    description: z.string().nullable(),
+    externalUrl: z.url().nullable(),
+  }),
   lessonContentBase.extend({
     type: z.literal('qcm'),
     questions: z.array(qcmQuestionForStudentSchema),
@@ -169,6 +185,27 @@ export const learningFixtures = {
     bestScore: { score: 1, total: 2 },
     positionSec: 0,
     completed: true,
+  } satisfies LessonContent,
+  videoLesson: {
+    id: '3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f',
+    courseId: fixtureCourse.id,
+    title: 'Auscultation cardiaque',
+    type: 'video',
+    description: 'Démonstration sur patient.',
+    fileUrl: 'https://example.r2.cloudflarestorage.com/lessons/video.mp4?X-Amz-Expires=300',
+    durationSec: 600,
+    positionSec: 120,
+    completed: false,
+  } satisfies LessonContent,
+  linkLesson: {
+    id: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b',
+    courseId: fixtureCourse.id,
+    title: 'Recommandations ESC',
+    type: 'link',
+    description: null,
+    externalUrl: 'https://www.escardio.org/Guidelines',
+    positionSec: 0,
+    completed: false,
   } satisfies LessonContent,
   lessonProgress: {
     lessonId: fixtureCourse.modules[0]!.lessons[0]!.id,

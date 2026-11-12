@@ -11,6 +11,7 @@ import {
   type TeacherCourseDetail,
   type TeacherCourseList,
   type TeacherLesson,
+  type TeacherLessonDetail,
   type TeacherModule,
   type UpdateTeacherCourse,
   type UpdateTeacherLesson,
@@ -24,6 +25,7 @@ import { courseReviews, courses, fields, lessons, modules } from '../../db/schem
 import { AppError, errors } from '../../errors';
 import { slugify } from '../../lib/slug';
 import type { SessionUser } from '../../types';
+import { loadQcmQuestions } from '../qcm/questions';
 import { assertUploadedObject } from '../uploads/service';
 
 /**
@@ -157,7 +159,11 @@ async function loadOwnedCourse(
  * `pending_review`, moves a `refused` course back to `draft`, and bumps
  * `updated_at`. Returns the course as it was before the edit.
  */
-async function beginEdit(tx: Transaction, user: SessionUser, courseId: string): Promise<CourseRow> {
+export async function beginEdit(
+  tx: Transaction,
+  user: SessionUser,
+  courseId: string,
+): Promise<CourseRow> {
   const course = await loadOwnedCourse(tx, user, courseId, { lock: true });
   if (course.status === 'pending_review') {
     throw errors.invalidState('The course cannot be edited while it is pending review');
@@ -191,7 +197,7 @@ async function loadOwnedModule(executor: Executor, user: SessionUser, moduleId: 
 }
 
 /** Loads a lesson (with its course id) and checks its course's authorship. */
-async function loadOwnedLesson(
+export async function loadOwnedLesson(
   executor: Executor,
   user: SessionUser,
   lessonId: string,
@@ -625,12 +631,34 @@ export async function createTeacherLesson(
   });
 }
 
-/** GET /teacher/lessons/:id (the QCM questions are added by #29). */
+/**
+ * GET /teacher/lessons/:id: the lesson, plus the full question set with
+ * correct answers and explanations for a QCM lesson (`QcmForAuthor`, author
+ * only; spec §10). `qcm` is null for other lesson types.
+ */
 export async function getTeacherLesson(
   user: SessionUser,
   lessonId: string,
-): Promise<TeacherLesson> {
-  return loadOwnedLesson(db, user, lessonId);
+): Promise<TeacherLessonDetail> {
+  const lesson = await loadOwnedLesson(db, user, lessonId);
+  if (lesson.type !== 'qcm') return { ...lesson, qcm: null };
+  const questions = await loadQcmQuestions(db, lesson.id);
+  return {
+    ...lesson,
+    qcm: {
+      questions: questions.map((question) => ({
+        id: question.id,
+        text: question.text,
+        kind: question.kind,
+        explanation: question.explanation,
+        options: question.options.map((option) => ({
+          id: option.id,
+          text: option.text,
+          isCorrect: option.isCorrect,
+        })),
+      })),
+    },
+  };
 }
 
 /**

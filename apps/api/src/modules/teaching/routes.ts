@@ -14,6 +14,7 @@ import { validate } from '../../lib/validate';
 import { requireUser } from '../../middleware/access';
 import { requireOnboarded } from '../../middleware/require-onboarded';
 import { requireRole } from '../../middleware/require-role';
+import { requireValidated } from '../../middleware/require-validated';
 import type { AppEnv } from '../../types';
 import { saveLessonQcm } from '../qcm/builder';
 import {
@@ -27,6 +28,7 @@ import {
   getTeacherLesson,
   listTeacherCourses,
   saveCourseOrder,
+  submitTeacherCourse,
   updateTeacherCourse,
   updateTeacherLesson,
   updateTeacherModule,
@@ -65,6 +67,10 @@ export const teachingRoutes = new Hono<AppEnv>()
     await deleteTeacherCourse(requireUser(c.get('user')), c.req.valid('param').id);
     return c.body(null, 204);
   })
+  // Submitting needs a validated teacher (spec §7): pending → 403 `ACCOUNT_PENDING`.
+  .post('/courses/:id/submit', requireValidated, validate('param', idParamSchema), async (c) =>
+    c.json(await submitTeacherCourse(requireUser(c.get('user')), c.req.valid('param').id)),
+  )
   .put(
     '/courses/:id/order',
     validate('param', idParamSchema),

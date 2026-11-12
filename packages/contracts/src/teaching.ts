@@ -303,6 +303,46 @@ export const teacherCourseDetailSchema = teacherCourseSchema.extend({
 });
 export type TeacherCourseDetail = z.infer<typeof teacherCourseDetailSchema>;
 
+// Submitting for review.
+
+/**
+ * Why a course cannot be submitted yet (`details.reason` of the 409
+ * `INVALID_STATE` from POST /teacher/courses/:id/submit):
+ * - `no_lessons`: the course has no lesson;
+ * - `qcm_without_questions`: a QCM lesson has no question;
+ * - `missing_file`: a video, slides or file lesson has no uploaded file;
+ * - `missing_url`: a link lesson has no URL.
+ */
+export const courseSubmitIssueReasonSchema = z.enum([
+  'no_lessons',
+  'qcm_without_questions',
+  'missing_file',
+  'missing_url',
+]);
+export type CourseSubmitIssueReason = z.infer<typeof courseSubmitIssueReasonSchema>;
+
+/**
+ * `details` of a 409 `INVALID_STATE` refusing a submit because of the
+ * course content. `lessonId` and `lessonTitle` name the first lesson at
+ * fault in display order (absent for `no_lessons`). A wrong status (only
+ * `draft` and `refused` can be submitted) is a 409 without `details`.
+ */
+export const courseSubmitIssueSchema = z.object({
+  reason: courseSubmitIssueReasonSchema,
+  lessonId: z.string().uuid().optional(),
+  lessonTitle: z.string().optional(),
+});
+export type CourseSubmitIssue = z.infer<typeof courseSubmitIssueSchema>;
+
+/**
+ * POST /teacher/courses/:id/submit (no body) response: the course, now
+ * `pending_review`, with its modules and lessons (`teacherCourseDetailSchema`).
+ * Validated teachers only (403 `ACCOUNT_PENDING` / `ACCOUNT_REFUSED`), author
+ * only (403 `FORBIDDEN`). It stays locked for edits until an admin decides.
+ */
+export const submitTeacherCourseResponseSchema = teacherCourseDetailSchema;
+export type SubmitTeacherCourseResponse = TeacherCourseDetail;
+
 // Typed fixtures so the web app can build screens before the API is live.
 
 const fixtureCourseId = '4e5f6a7b-8c9d-4eaf-9b0c-1d2e3f4a5b6c';
@@ -408,6 +448,26 @@ export const teachingFixtures = {
   } satisfies CourseOrder,
   lesson: fixtureVideoLesson,
   lessonDetail: { ...fixtureVideoLesson, qcm: null } satisfies TeacherLessonDetail,
+  submittedCourse: {
+    ...fixtureCourse,
+    status: 'pending_review',
+    updatedAt: '2026-11-15T08:30:00.000Z',
+    modules: [
+      {
+        id: fixtureModuleId,
+        courseId: fixtureCourseId,
+        title: 'Chapitre 1 : ECG',
+        description: null,
+        position: 0,
+        lessons: [fixtureVideoLesson, fixtureLinkLesson],
+      },
+    ],
+  } satisfies SubmitTeacherCourseResponse,
+  submitIssue: {
+    reason: 'qcm_without_questions',
+    lessonId: fixtureQcmLesson.id,
+    lessonTitle: fixtureQcmLesson.title,
+  } satisfies CourseSubmitIssue,
   qcmLessonDetail: {
     ...fixtureQcmLesson,
     qcm: qcmFixtures.forAuthor,

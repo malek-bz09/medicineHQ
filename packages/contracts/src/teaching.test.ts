@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   courseCategoryRuleIssues,
   courseOrderSchema,
+  courseSubmitIssueSchema,
   createTeacherCourseSchema,
   createTeacherLessonSchema,
   teacherCourseDetailSchema,
   teacherCourseListSchema,
   teacherLessonDetailSchema,
   teacherLessonSchema,
+  submitTeacherCourseResponseSchema,
   teachingFixtures,
   updateTeacherCourseSchema,
   updateTeacherLessonSchema,
@@ -37,6 +39,12 @@ describe('teaching contracts', () => {
     );
     expect(teacherLessonDetailSchema.parse(teachingFixtures.qcmLessonDetail)).toEqual(
       teachingFixtures.qcmLessonDetail,
+    );
+    expect(submitTeacherCourseResponseSchema.parse(teachingFixtures.submittedCourse)).toEqual(
+      teachingFixtures.submittedCourse,
+    );
+    expect(courseSubmitIssueSchema.parse(teachingFixtures.submitIssue)).toEqual(
+      teachingFixtures.submitIssue,
     );
   });
 

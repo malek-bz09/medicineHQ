@@ -3,9 +3,13 @@ import {
   adminAccountDetailSchema,
   adminAccountListQuerySchema,
   adminAccountListSchema,
+  adminCourseDetailSchema,
+  adminCourseListQuerySchema,
+  adminCourseListSchema,
   adminFixtures,
   courseAccessGrantListSchema,
   courseAccessGrantParamSchema,
+  courseReviewCommentBodySchema,
   createCourseAccessGrantBodySchema,
   importPlaylistBodySchema,
   importPlaylistResultSchema,
@@ -78,5 +82,31 @@ describe('admin contracts', () => {
     expect(courseAccessGrantParamSchema.safeParse({ id: 'user-1', courseId: 'x' }).success).toBe(
       false,
     );
+  });
+
+  it('validates the course review queue (#33)', () => {
+    expect(adminCourseListSchema.parse(adminFixtures.courseList)).toEqual(adminFixtures.courseList);
+    expect(adminCourseDetailSchema.parse(adminFixtures.courseDetail)).toEqual(
+      adminFixtures.courseDetail,
+    );
+    expect(adminCourseDetailSchema.parse(adminFixtures.publishedCourse)).toEqual(
+      adminFixtures.publishedCourse,
+    );
+    expect(adminCourseListQuerySchema.parse({})).toEqual({
+      page: 1,
+      pageSize: 20,
+      status: 'pending_review',
+    });
+    expect(adminCourseListQuerySchema.parse({ status: 'published', page: '2' })).toEqual({
+      status: 'published',
+      page: 2,
+      pageSize: 20,
+    });
+    expect(adminCourseListQuerySchema.safeParse({ status: 'removed' }).success).toBe(false);
+    expect(courseReviewCommentBodySchema.parse({ comment: '  Trop court  ' })).toEqual({
+      comment: 'Trop court',
+    });
+    expect(courseReviewCommentBodySchema.safeParse({ comment: '  ' }).success).toBe(false);
+    expect(courseReviewCommentBodySchema.safeParse({}).success).toBe(false);
   });
 });

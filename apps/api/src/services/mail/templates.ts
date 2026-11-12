@@ -78,6 +78,16 @@ const fr: Templates = {
       p('Vous pouvez le modifier et le soumettre à nouveau.'),
     ],
   }),
+  course_unpublished: ({ courseTitle, comment }) => ({
+    subject: `Votre cours « ${courseTitle} » a été retiré du catalogue – ${BRAND}`,
+    blocks: [
+      p(
+        `Votre cours « ${courseTitle} » a été retiré du catalogue et repassé en brouillon. Commentaire de l'équipe :`,
+      ),
+      quote(comment),
+      p('Vous pouvez le modifier et le soumettre à nouveau.'),
+    ],
+  }),
   opportunity_published: ({ title, url }) => ({
     subject: `Votre annonce « ${title} » est publiée – ${BRAND}`,
     blocks: [p(`Votre annonce « ${title} » a été publiée.`), action("Voir l'annonce", url)],
@@ -140,6 +150,14 @@ const ar: Templates = {
     subject: `لم يتم نشر درسك «${courseTitle}» – ${BRAND}`,
     blocks: [
       p(`لم يتم نشر درسك «${courseTitle}». تعليق الفريق:`),
+      quote(comment),
+      p('يمكنك تعديله وإرساله من جديد.'),
+    ],
+  }),
+  course_unpublished: ({ courseTitle, comment }) => ({
+    subject: `تم سحب درسك «${courseTitle}» من الفهرس – ${BRAND}`,
+    blocks: [
+      p(`تم سحب درسك «${courseTitle}» من الفهرس وإعادته إلى المسودة. تعليق الفريق:`),
       quote(comment),
       p('يمكنك تعديله وإرساله من جديد.'),
     ],

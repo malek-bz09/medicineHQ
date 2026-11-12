@@ -26,7 +26,7 @@ import { courseReviews, courses, fields, lessons, modules, qcmQuestions } from '
 import { AppError, errors } from '../../errors';
 import { slugify } from '../../lib/slug';
 import type { SessionUser } from '../../types';
-import { loadQcmQuestions } from '../qcm/questions';
+import { loadQcmQuestions, toQcmForAuthor } from '../qcm/questions';
 import { assertUploadedObject } from '../uploads/service';
 
 /**
@@ -47,7 +47,8 @@ import { assertUploadedObject } from '../uploads/service';
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Transaction;
 
-const courseColumns = {
+/** Course columns of the author's view; shared with the admin review queue (#33). */
+export const courseColumns = {
   id: courses.id,
   slug: courses.slug,
   title: courses.title,
@@ -66,7 +67,7 @@ const courseColumns = {
   updatedAt: courses.updatedAt,
 };
 
-type CourseRow = {
+export type CourseRow = {
   id: string;
   slug: string;
   title: string;
@@ -216,7 +217,10 @@ export async function loadOwnedLesson(
 
 // Reading courses.
 
-async function lessonCounts(executor: Executor, courseIds: string[]): Promise<Map<string, number>> {
+export async function lessonCounts(
+  executor: Executor,
+  courseIds: string[],
+): Promise<Map<string, number>> {
   if (courseIds.length === 0) return new Map();
   const rows = await executor
     .select({ courseId: modules.courseId, lessons: count(lessons.id) })
@@ -228,7 +232,7 @@ async function lessonCounts(executor: Executor, courseIds: string[]): Promise<Ma
 }
 
 /** The latest `course_reviews` row per course. */
-async function latestReviews(
+export async function latestReviews(
   executor: Executor,
   courseIds: string[],
 ): Promise<Map<string, CourseReviewSummary>> {
@@ -251,7 +255,7 @@ async function latestReviews(
   );
 }
 
-function toTeacherCourse(
+export function toTeacherCourse(
   row: CourseRow,
   lessonCount: number,
   latestReview: CourseReviewSummary | null,
@@ -295,7 +299,11 @@ async function loadModules(executor: Executor, courseId: string): Promise<Teache
   }));
 }
 
-async function courseDetail(executor: Executor, courseId: string): Promise<TeacherCourseDetail> {
+/** The author's view of any course (404 when missing); also the base of the admin detail. */
+export async function courseDetail(
+  executor: Executor,
+  courseId: string,
+): Promise<TeacherCourseDetail> {
   const [row] = await executor.select(courseColumns).from(courses).where(eq(courses.id, courseId));
   if (!row) throw errors.notFound('Course not found');
   const moduleList = await loadModules(executor, courseId);
@@ -739,23 +747,7 @@ export async function getTeacherLesson(
 ): Promise<TeacherLessonDetail> {
   const lesson = await loadOwnedLesson(db, user, lessonId);
   if (lesson.type !== 'qcm') return { ...lesson, qcm: null };
-  const questions = await loadQcmQuestions(db, lesson.id);
-  return {
-    ...lesson,
-    qcm: {
-      questions: questions.map((question) => ({
-        id: question.id,
-        text: question.text,
-        kind: question.kind,
-        explanation: question.explanation,
-        options: question.options.map((option) => ({
-          id: option.id,
-          text: option.text,
-          isCorrect: option.isCorrect,
-        })),
-      })),
-    },
-  };
+  return { ...lesson, qcm: toQcmForAuthor(await loadQcmQuestions(db, lesson.id)) };
 }
 
 /**

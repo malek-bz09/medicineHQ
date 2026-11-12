@@ -6,8 +6,18 @@ import {
   academicYearSchema,
   accountDecisionSchema,
   accountStatusSchema,
+  courseDecisionSchema,
+  courseSourceSchema,
+  courseStatusSchema,
   localeSchema,
 } from './enums';
+import { qcmFixtures, qcmForAuthorSchema } from './qcm';
+import {
+  teacherCourseSchema,
+  teacherLessonSchema,
+  teacherModuleSchema,
+  teachingFixtures,
+} from './teaching';
 
 /**
  * Admin review queues, stats, playlist import and super admin contracts.
@@ -111,6 +121,87 @@ export const refuseAccountBodySchema = z.object({
 });
 export type RefuseAccountBody = z.infer<typeof refuseAccountBodySchema>;
 
+// Course review queue (spec §6 Admin courses, §7 Course lifecycle, Review queues).
+
+/**
+ * GET /admin/courses query. `status` defaults to `pending_review`. Oldest
+ * first for every status (by `updatedAt`, which is the submission time while
+ * a course is pending: edits are blocked then), ties by id.
+ */
+export const adminCourseListQuerySchema = paginationQuerySchema.extend({
+  status: courseStatusSchema.default('pending_review'),
+});
+export type AdminCourseListQuery = z.infer<typeof adminCourseListQuerySchema>;
+
+/** The course author as a reviewer sees it (the system teacher for playlist imports). */
+export const adminCourseAuthorSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.email(),
+});
+export type AdminCourseAuthor = z.infer<typeof adminCourseAuthorSchema>;
+
+/**
+ * A row of the course queue: the teacher's view of the course plus its
+ * source and author. `submittedAt` is the submission time for
+ * `pending_review` courses, else null.
+ */
+export const adminCourseListItemSchema = teacherCourseSchema.extend({
+  source: courseSourceSchema,
+  author: adminCourseAuthorSchema,
+  submittedAt: z.iso.datetime().nullable(),
+});
+export type AdminCourseListItem = z.infer<typeof adminCourseListItemSchema>;
+
+export const adminCourseListSchema = paginatedSchema(adminCourseListItemSchema);
+export type AdminCourseList = z.infer<typeof adminCourseListSchema>;
+
+/**
+ * A lesson as a reviewer sees it: the author's view, plus `fileUrl` (a signed
+ * GET URL valid 5 minutes for `video`, `slides` and `file` lessons with an
+ * upload, else null) and, for `qcm` lessons, the full question set with
+ * correct answers and explanations (`QcmForAuthor`; null for other types).
+ */
+export const adminCourseLessonSchema = teacherLessonSchema.extend({
+  fileUrl: z.url().nullable(),
+  qcm: qcmForAuthorSchema.nullable(),
+});
+export type AdminCourseLesson = z.infer<typeof adminCourseLessonSchema>;
+
+export const adminCourseModuleSchema = teacherModuleSchema.extend({
+  lessons: z.array(adminCourseLessonSchema),
+});
+export type AdminCourseModule = z.infer<typeof adminCourseModuleSchema>;
+
+/** One past decision on the course, with the reviewing admin. */
+export const adminCourseReviewSchema = z.object({
+  decision: courseDecisionSchema,
+  comment: z.string().nullable(),
+  reviewedBy: z.object({ id: z.string(), name: z.string() }),
+  createdAt: z.iso.datetime(),
+});
+export type AdminCourseReview = z.infer<typeof adminCourseReviewSchema>;
+
+/**
+ * GET /admin/courses/:id, and the response of every course action: the full
+ * course with modules and lessons in display order, and the review history
+ * (`reviews`, newest first).
+ */
+export const adminCourseDetailSchema = adminCourseListItemSchema.extend({
+  modules: z.array(adminCourseModuleSchema),
+  reviews: z.array(adminCourseReviewSchema),
+});
+export type AdminCourseDetail = z.infer<typeof adminCourseDetailSchema>;
+
+/**
+ * POST /admin/courses/:id/refuse and /unpublish body: the comment is required
+ * and sent to the teacher. Publish takes no body.
+ */
+export const courseReviewCommentBodySchema = z.object({
+  comment: z.string().trim().min(1).max(2000),
+});
+export type CourseReviewCommentBody = z.infer<typeof courseReviewCommentBodySchema>;
+
 // Paid course access grants (spec §6 Admin, §7 Paid courses, D-27): review_accounts.
 
 /** `:id` and `:courseId` of DELETE /admin/accounts/:id/grants/:courseId. */
@@ -165,7 +256,80 @@ const fixtureGrant: CourseAccessGrant = {
   createdAt: '2026-11-12T10:00:00.000Z',
 };
 
+const fixtureAuthor: AdminCourseAuthor = {
+  id: 'fixture-teacher',
+  name: 'Dr Karim Haddad',
+  email: 'karim@example.com',
+};
+
+const fixturePendingCourse: AdminCourseListItem = {
+  ...teachingFixtures.courseList[0]!,
+  status: 'pending_review',
+  updatedAt: '2026-11-15T08:30:00.000Z',
+  source: 'teacher',
+  author: fixtureAuthor,
+  submittedAt: '2026-11-15T08:30:00.000Z',
+};
+
+const [fixtureVideoLesson, fixtureLinkLesson] = teachingFixtures.courseDetail.modules[0]!.lessons;
+const fixtureCourseModule = teachingFixtures.courseDetail.modules[0]!;
+
+const fixtureCourseDetail: AdminCourseDetail = {
+  ...fixturePendingCourse,
+  lessonCount: 3,
+  modules: [
+    {
+      ...fixtureCourseModule,
+      lessons: [
+        {
+          ...fixtureVideoLesson!,
+          fileUrl: `https://example.r2.cloudflarestorage.com/medicine-hq-private/${fixtureVideoLesson!.fileKey}?X-Amz-Expires=300`,
+          qcm: null,
+        },
+        { ...fixtureLinkLesson!, fileUrl: null, qcm: null },
+        { ...teachingFixtures.qcmLessonDetail, fileUrl: null, qcm: qcmFixtures.forAuthor },
+      ],
+    },
+  ],
+  reviews: [
+    {
+      decision: 'refused',
+      comment: 'Ajoutez une vidéo sur l’auscultation.',
+      reviewedBy: { id: 'fixture-admin', name: 'Admin Cours' },
+      createdAt: '2026-11-14T16:00:00.000Z',
+    },
+  ],
+};
+
 export const adminFixtures = {
+  courseList: {
+    items: [fixturePendingCourse],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  } satisfies AdminCourseList,
+  courseDetail: fixtureCourseDetail,
+  publishedCourse: {
+    ...fixtureCourseDetail,
+    status: 'published',
+    submittedAt: null,
+    publishedAt: '2026-11-27T09:00:00.000Z',
+    updatedAt: '2026-11-27T09:00:00.000Z',
+    latestReview: {
+      decision: 'published',
+      comment: null,
+      createdAt: '2026-11-27T09:00:00.000Z',
+    },
+    reviews: [
+      {
+        decision: 'published',
+        comment: null,
+        reviewedBy: { id: 'fixture-admin', name: 'Admin Cours' },
+        createdAt: '2026-11-27T09:00:00.000Z',
+      },
+      ...fixtureCourseDetail.reviews,
+    ],
+  } satisfies AdminCourseDetail,
   courseAccessGrant: fixtureGrant,
   courseAccessGrantList: [fixtureGrant] satisfies CourseAccessGrantList,
   importPlaylistResult: {

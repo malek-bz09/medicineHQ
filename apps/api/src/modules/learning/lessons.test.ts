@@ -417,7 +417,7 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
       expect(signed).toHaveLength(2);
     });
 
-    it('returns the basic fields of a QCM lesson', async () => {
+    it('returns the basic fields of a QCM lesson (questions are covered in qcm.test.ts)', async () => {
       const student = await enrolledStudent();
       expect(await content(lessonIds.qcm, student.cookie)).toEqual({
         id: lessonIds.qcm,
@@ -426,6 +426,8 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
         type: 'qcm',
         positionSec: 0,
         completed: false,
+        questions: [],
+        bestScore: null,
       });
     });
   });

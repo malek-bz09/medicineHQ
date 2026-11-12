@@ -13,6 +13,7 @@ import { AppError, errors } from '../../errors';
 import { isAdminRole } from '../../middleware/access';
 import { signedDownloadUrl } from '../../services/storage';
 import type { SessionUser } from '../../types';
+import { getBestScore, loadQcmQuestions, toStudentQuestions } from '../qcm/questions';
 import { loadCourseAccessContext } from './access-context';
 import { touchEnrollment } from './service';
 
@@ -28,7 +29,7 @@ type Executor = typeof db | Transaction;
 /** Share of a video's duration after which a position counts as complete (spec §7 Progress). */
 export const VIDEO_COMPLETION_RATIO = 0.9;
 
-type AccessibleLesson = {
+export type AccessibleLesson = {
   id: string;
   title: string;
   type: LessonType;
@@ -50,9 +51,9 @@ type AccessibleLesson = {
  * belong to a published course (else 404 `NOT_FOUND`), the viewer must pass
  * `assertCourseAccess` (status, year rule, paid rule; D-25, D-27) and, unless
  * an admin or the course author, be enrolled in the course (else 403
- * `NOT_ENROLLED`).
+ * `NOT_ENROLLED`). Also used by QCM attempts (`modules/qcm/service.ts`).
  */
-async function assertLessonAccess(
+export async function assertLessonAccess(
   executor: Executor,
   viewer: SessionUser,
   lessonId: string,
@@ -133,8 +134,13 @@ export async function getLessonContent(
     case 'file':
       return { ...base, type: 'file', fileUrl: await fileUrl(lesson.fileKey) };
     case 'qcm':
-      // Questions and the best previous score are added by #19.
-      return { ...base, type: 'qcm' };
+      // Never isCorrect or explanations before an attempt (spec §7 QCMs).
+      return {
+        ...base,
+        type: 'qcm',
+        questions: toStudentQuestions(await loadQcmQuestions(db, lesson.id)),
+        bestScore: await getBestScore(db, viewer.id, lesson.id),
+      };
     // Content for uploaded video and link lessons is #71.
     case 'video':
     case 'link':

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { catalogFixtures, courseCardSchema } from './catalog';
+import { qcmFixtures, qcmQuestionForStudentSchema, qcmScoreSchema } from './qcm';
 
 /**
  * Learning contracts (spec §6 Learning, §7 year rule and Progress).
@@ -62,8 +63,10 @@ const lessonContentBase = z.object({
  * needs for one lesson, by `type`. Only this endpoint returns video IDs and
  * file URLs. `fileUrl` is a signed GET URL valid 5 minutes: a bearer secret
  * that must never be logged; refetch the lesson when it expires. Content
- * fields are null when the lesson has no content stored. QCM questions are
- * added by #19; uploaded `video` and `link` lessons by #71.
+ * fields are null when the lesson has no content stored. A QCM lesson carries
+ * its questions and options in order, never `isCorrect` or explanations
+ * (spec §7 QCMs), plus the viewer's best previous score (null before any
+ * attempt). Uploaded `video` and `link` lessons are added by #71.
  */
 export const lessonContentSchema = z.discriminatedUnion('type', [
   lessonContentBase.extend({
@@ -75,7 +78,12 @@ export const lessonContentSchema = z.discriminatedUnion('type', [
   lessonContentBase.extend({ type: z.literal('article'), articleBody: z.string().nullable() }),
   lessonContentBase.extend({ type: z.literal('slides'), fileUrl: z.url().nullable() }),
   lessonContentBase.extend({ type: z.literal('file'), fileUrl: z.url().nullable() }),
-  lessonContentBase.extend({ type: z.literal('qcm') }),
+  lessonContentBase.extend({
+    type: z.literal('qcm'),
+    questions: z.array(qcmQuestionForStudentSchema),
+    /** Highest-scoring previous attempt of the viewer, or null. */
+    bestScore: qcmScoreSchema.nullable(),
+  }),
 ]);
 export type LessonContent = z.infer<typeof lessonContentSchema>;
 
@@ -149,6 +157,16 @@ export const learningFixtures = {
     title: 'Résumé du chapitre',
     type: 'article',
     articleBody: 'Le cœur est un muscle creux…',
+    positionSec: 0,
+    completed: true,
+  } satisfies LessonContent,
+  qcmLesson: {
+    id: '5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d',
+    courseId: fixtureCourse.id,
+    title: 'QCM — Bruits du cœur',
+    type: 'qcm',
+    questions: qcmFixtures.questions,
+    bestScore: { score: 1, total: 2 },
     positionSec: 0,
     completed: true,
   } satisfies LessonContent,

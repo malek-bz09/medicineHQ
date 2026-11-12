@@ -45,6 +45,8 @@ const SLUGS = {
 };
 const FAKE_SIGNATURE = 'fake-lesson-signature-0000';
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
+const VIDEO_KEY = 'lessons/test/demo-video.mp4';
+const EXTERNAL_URL = 'https://guidelines.example.org/cardio?section=2';
 
 type LessonValues = {
   title: string;
@@ -53,6 +55,8 @@ type LessonValues = {
   durationSec?: number | null;
   fileKey?: string;
   articleBody?: string;
+  externalUrl?: string;
+  description?: string;
 };
 
 describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
@@ -65,6 +69,9 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
     file: '',
     fileWithoutKey: '',
     qcm: '',
+    video: '',
+    videoNoDuration: '',
+    link: '',
     practical: '',
     draft: '',
   };
@@ -172,6 +179,9 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
       lessonIds.file,
       lessonIds.fileWithoutKey,
       lessonIds.qcm,
+      lessonIds.video,
+      lessonIds.videoNoDuration,
+      lessonIds.link,
     ] = (await insertLessons(courseIds.theoretical, [
       { title: 'Cardiac cycle', type: 'youtube', youtubeVideoId: 'vid-1260', durationSec: 1260 },
       { title: 'No duration', type: 'youtube', youtubeVideoId: 'vid-unknown', durationSec: null },
@@ -180,7 +190,16 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
       { title: 'Handout', type: 'file', fileKey: 'courses/test/handout.docx' },
       { title: 'File not uploaded', type: 'file' },
       { title: 'Quiz', type: 'qcm' },
-    ])) as [string, string, string, string, string, string, string];
+      {
+        title: 'Uploaded video',
+        type: 'video',
+        fileKey: VIDEO_KEY,
+        durationSec: 600,
+        description: 'Watch the demo',
+      },
+      { title: 'Video without duration', type: 'video', fileKey: VIDEO_KEY, durationSec: null },
+      { title: 'Guidelines', type: 'link', externalUrl: EXTERNAL_URL, description: 'Read §2' },
+    ])) as [string, string, string, string, string, string, string, string, string, string];
     [lessonIds.practical] = (await insertLessons(courseIds.practical, [
       { title: 'Practical', type: 'article', articleBody: 'Body' },
     ])) as [string];
@@ -246,7 +265,12 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
     it('answers 403 NOT_ENROLLED to a validated student who is not enrolled', async () => {
       const student = await newUser({ academicYear: 3 });
       const signedBefore = signed.length;
-      for (const lessonId of [lessonIds.youtube, lessonIds.slides]) {
+      for (const lessonId of [
+        lessonIds.youtube,
+        lessonIds.slides,
+        lessonIds.video,
+        lessonIds.link,
+      ]) {
         const response = await getLesson(lessonId, student.cookie);
         expect(response.status).toBe(403);
         expect(await codeOf(response)).toBe('NOT_ENROLLED');
@@ -417,6 +441,68 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
       expect(signed).toHaveLength(2);
     });
 
+    it('returns a 5-minute signed URL, duration and description for an uploaded video', async () => {
+      const student = await enrolledStudent();
+      signed.length = 0;
+      expect(await content(lessonIds.video, student.cookie)).toEqual({
+        id: lessonIds.video,
+        courseId: courseIds.theoretical,
+        title: 'Uploaded video',
+        type: 'video',
+        description: 'Watch the demo',
+        fileUrl: expect.stringContaining(VIDEO_KEY) as unknown as string,
+        durationSec: 600,
+        positionSec: 0,
+        completed: false,
+      });
+      expect(signed.map(({ key, expiresInSec }) => ({ key, expiresInSec }))).toEqual([
+        { key: VIDEO_KEY, expiresInSec: 300 },
+      ]);
+      expect(await content(lessonIds.videoNoDuration, student.cookie)).toMatchObject({
+        type: 'video',
+        description: null,
+        durationSec: null,
+      });
+    });
+
+    it('returns the external URL and description of a link lesson, signing nothing', async () => {
+      const student = await enrolledStudent();
+      signed.length = 0;
+      expect(await content(lessonIds.link, student.cookie)).toEqual({
+        id: lessonIds.link,
+        courseId: courseIds.theoretical,
+        title: 'Guidelines',
+        type: 'link',
+        description: 'Read §2',
+        externalUrl: EXTERNAL_URL,
+        positionSec: 0,
+        completed: false,
+      });
+      expect(signed).toEqual([]);
+    });
+
+    it('never returns external URLs or file keys from the catalogue course detail', async () => {
+      const student = await newUser({ academicYear: 3 });
+      const response = await app.request(`/api/courses/${SLUGS.theoretical}`, {
+        headers: { cookie: student.cookie },
+      });
+      expect(response.status).toBe(200);
+      const raw = await response.text();
+      expect(raw).toContain('Uploaded video');
+      for (const secret of [
+        VIDEO_KEY,
+        EXTERNAL_URL,
+        'guidelines.example.org',
+        'courses/test/',
+        'externalUrl',
+        'fileKey',
+        'fileUrl',
+        'signed.test',
+      ]) {
+        expect(raw).not.toContain(secret);
+      }
+    });
+
     it('returns the basic fields of a QCM lesson (questions are covered in qcm.test.ts)', async () => {
       const student = await enrolledStudent();
       expect(await content(lessonIds.qcm, student.cookie)).toEqual({
@@ -493,6 +579,46 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
         positionSec: 600,
         completed: true,
       });
+    });
+
+    it('completes a 600 s uploaded video at position 540 (≥ 90 %), not at 539', async () => {
+      const student = await enrolledStudent();
+      expect(await progress(lessonIds.video, { positionSec: 539 }, student.cookie)).toMatchObject({
+        positionSec: 539,
+        completed: false,
+      });
+      const saved = await progress(lessonIds.video, { positionSec: 540 }, student.cookie);
+      expect(saved).toMatchObject({ positionSec: 540, completed: true });
+      expect(saved.completedAt).not.toBeNull();
+
+      // Rewinding keeps the completion and its first time.
+      const rewound = await progress(lessonIds.video, { positionSec: 10 }, student.cookie);
+      expect(rewound).toEqual({ ...saved, positionSec: 10 });
+      expect(await content(lessonIds.video, student.cookie)).toMatchObject({
+        positionSec: 10,
+        completed: true,
+      });
+    });
+
+    it('completes an uploaded video without a known duration only with completed: true', async () => {
+      const student = await enrolledStudent();
+      expect(
+        (await progress(lessonIds.videoNoDuration, { positionSec: 50_000 }, student.cookie))
+          .completed,
+      ).toBe(false);
+      expect(
+        (await progress(lessonIds.videoNoDuration, { completed: true }, student.cookie)).completed,
+      ).toBe(true);
+    });
+
+    it('completes a link lesson with { completed: true } and keeps the first completion time', async () => {
+      const student = await enrolledStudent();
+      const first = await progress(lessonIds.link, { completed: true }, student.cookie);
+      expect(first).toMatchObject({ lessonId: lessonIds.link, completed: true });
+      expect(first.completedAt).not.toBeNull();
+      const again = await progress(lessonIds.link, { completed: true }, student.cookie);
+      expect(again.completedAt).toBe(first.completedAt);
+      expect(await content(lessonIds.link, student.cookie)).toMatchObject({ completed: true });
     });
 
     it('answers 409 INVALID_STATE for a QCM lesson and saves nothing', async () => {

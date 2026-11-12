@@ -40,6 +40,11 @@ describe('/me contracts', () => {
     { ...meFixtures.teacherOnboarding, credential: { type: 'professional_number' } },
     { ...meFixtures.teacherOnboarding, credential: undefined },
     { ...meFixtures.teacherOnboarding, specialty: '  ' },
+    // Document keys are required once uploads ship (#24).
+    { ...meFixtures.studentOnboarding, documentKey: undefined },
+    { ...meFixtures.studentOnboarding, documentKey: null },
+    { ...meFixtures.teacherOnboarding, credential: { type: 'diploma' } },
+    { ...meFixtures.teacherOnboarding, credential: { type: 'diploma', diplomaKey: null } },
     { role: 'admin' },
   ])('rejects onboarding body %o', (body) => {
     expect(onboardingBodySchema.safeParse(body).success).toBe(false);

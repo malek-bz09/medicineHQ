@@ -59,21 +59,21 @@ export type ResetPasswordBody = z.infer<typeof resetPasswordBodySchema>;
 // /me: onboarding, account and document (spec §6)
 // ---------------------------------------------------------------------------
 
-/** Storage key of an uploaded file (spec §8). Phase 1 stores it unverified; #24 adds HeadObject. */
+/** Storage key returned by `POST /uploads` (spec §8); the API checks the object before saving it. */
 export const uploadKeySchema = z.string().trim().min(1).max(500);
 
 export const specialtySchema = z.string().trim().min(1).max(200);
 export const bioSchema = z.string().trim().max(2000);
 export const professionalNumberSchema = z.string().trim().min(1).max(100);
 
-/** Student part of `POST /me/onboarding`. `documentKey` is optional until uploads ship (#24). */
+/** Student part of `POST /me/onboarding`. `documentKey` is the uploaded enrollment card (purpose `document`). */
 export const studentOnboardingSchema = z
   .object({
     role: z.literal('student'),
     universityId: z.string().uuid(),
     majorId: z.string().uuid(),
     academicYear: academicYearSchema,
-    documentKey: uploadKeySchema.nullable().optional(),
+    documentKey: uploadKeySchema,
   })
   .strict();
 export type StudentOnboarding = z.infer<typeof studentOnboardingSchema>;
@@ -83,8 +83,8 @@ export const teacherCredentialSchema = z.discriminatedUnion('type', [
   z
     .object({
       type: z.literal('diploma'),
-      // Optional until uploads ship (#24).
-      diplomaKey: uploadKeySchema.nullable().optional(),
+      // The uploaded diploma (purpose `document`).
+      diplomaKey: uploadKeySchema,
     })
     .strict(),
   z
@@ -288,7 +288,7 @@ export const meFixtures = {
     universityId: fixtureUniversity.id,
     majorId: fixtureMajor.id,
     academicYear: 3,
-    documentKey: null,
+    documentKey: 'documents/fixture-student-incomplete/7c1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6.jpg',
   } satisfies OnboardingBody,
   teacherOnboarding: {
     role: 'teacher',

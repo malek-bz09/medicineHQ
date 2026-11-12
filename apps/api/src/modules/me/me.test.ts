@@ -5,8 +5,10 @@ import {
   meSchema,
   meStatusResponseSchema,
   universityListSchema,
+  UPLOAD_RULES,
   type Me,
 } from '@mhq/contracts';
+import { randomUUID } from 'node:crypto';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../db/client';
@@ -23,7 +25,9 @@ import {
 import { runSeed } from '../../db/seed';
 import { SYSTEM_TEACHER_ID } from '../../db/system-teacher';
 import { app } from '../../index';
+import { setStorageForTests, type Storage } from '../../services/storage';
 import { hasTestDatabase } from '../../test/db';
+import { createFakeStorage } from '../../test/storage';
 import { createTestUser, TEST_ORIGIN, TEST_PASSWORD, type TestUser } from '../../test/users';
 
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
@@ -34,6 +38,19 @@ let universityId = '';
 let majorId = '';
 let fieldId = '';
 let superAdmin: TestUser;
+const fakeStorage = createFakeStorage();
+let previousStorage: Storage;
+
+/** Pretends the user uploaded a document through POST /uploads; returns its key. */
+function uploaded(
+  userId: string,
+  object: { size: number; contentType: string } = { size: 200_000, contentType: 'application/pdf' },
+): string {
+  const extension = UPLOAD_RULES.document.contentTypes[object.contentType] ?? 'pdf';
+  const key = `documents/${userId}/${randomUUID()}.${extension}`;
+  fakeStorage.put(key, object);
+  return key;
+}
 
 async function newUser(options: Parameters<typeof createTestUser>[0]): Promise<TestUser> {
   const created = await createTestUser(options);
@@ -78,6 +95,7 @@ const teacherOnboarding = {
 
 describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
   beforeAll(async () => {
+    previousStorage = setStorageForTests(fakeStorage);
     await runSeed(db, { superAdminEmail: 'super@example.com', superAdminPassword: TEST_PASSWORD });
     const [university] = await db.select({ id: universities.id }).from(universities).limit(1);
     const [major] = await db.select({ id: majors.id }).from(majors).limit(1);
@@ -104,6 +122,7 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
   });
 
   afterAll(async () => {
+    setStorageForTests(previousStorage);
     await db.delete(courses).where(inArray(courses.slug, COURSE_SLUGS));
     // account_reviews.reviewed_by does not cascade: remove reviews first.
     await db.delete(accountReviews).where(inArray(accountReviews.userId, createdUserIds));
@@ -160,17 +179,18 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
     }
     expect((await getMe(student.cookie)).status).toBe('incomplete');
 
+    const documentKey = uploaded(student.id);
     const submitted = await send(
       'POST',
       '/api/me/onboarding',
       student.cookie,
-      studentOnboarding({ documentKey: `documents/${student.id}/card.pdf` }),
+      studentOnboarding({ documentKey }),
     );
     expect(submitted.status).toBe(200);
     expect(meStatusResponseSchema.parse(submitted.body)).toEqual({ status: 'pending' });
 
     const me = await send('GET', '/api/me', student.cookie);
-    expect(me.text).not.toContain('card.pdf');
+    expect(me.text).not.toContain(documentKey);
     expect(meSchema.parse(me.body)).toMatchObject({
       status: 'pending',
       profile: {
@@ -183,7 +203,12 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
     });
 
     expect(
-      await errorCode('POST', '/api/me/onboarding', student.cookie, studentOnboarding()),
+      await errorCode(
+        'POST',
+        '/api/me/onboarding',
+        student.cookie,
+        studentOnboarding({ documentKey }),
+      ),
     ).toEqual({ status: 409, code: 'INVALID_STATE' });
   });
 
@@ -195,7 +220,12 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
       code: 'ONBOARDING_REQUIRED',
     });
 
-    const submitted = await send('POST', '/api/me/onboarding', student.cookie, studentOnboarding());
+    const submitted = await send(
+      'POST',
+      '/api/me/onboarding',
+      student.cookie,
+      studentOnboarding({ documentKey: uploaded(student.id) }),
+    );
     expect(submitted.status).toBe(200);
 
     // Pending users browse but cannot learn (D-25).
@@ -224,7 +254,9 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
       { ...teacherOnboarding, credential: undefined },
       { ...teacherOnboarding, credential: { type: 'professional_number' } },
       { ...teacherOnboarding, specialty: '' },
-      studentOnboarding(),
+      { ...teacherOnboarding, credential: { type: 'diploma' } },
+      { ...teacherOnboarding, credential: { type: 'diploma', diplomaKey: null } },
+      studentOnboarding({ documentKey: uploaded(teacher.id) }),
     ]) {
       expect(await errorCode('POST', '/api/me/onboarding', teacher.cookie, body)).toEqual({
         status: 400,
@@ -247,10 +279,11 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
     });
 
     const diplomaTeacher = await newUser({ role: 'teacher', status: 'incomplete' });
+    const diplomaKey = uploaded(diplomaTeacher.id, { size: 90_000, contentType: 'image/png' });
     const diploma = await send('POST', '/api/me/onboarding', diplomaTeacher.cookie, {
       role: 'teacher',
       specialty: 'Pédiatrie',
-      credential: { type: 'diploma', diplomaKey: null },
+      credential: { type: 'diploma', diplomaKey },
     });
     expect(diploma.status).toBe(200);
     expect((await getMe(diplomaTeacher.cookie)).profile).toMatchObject({
@@ -258,14 +291,24 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
       credentialType: 'diploma',
       bio: null,
       professionalNumber: null,
-      hasDocument: false,
+      hasDocument: true,
     });
+    const [stored] = await db
+      .select({ key: teacherProfiles.diplomaKey })
+      .from(teacherProfiles)
+      .where(eq(teacherProfiles.userId, diplomaTeacher.id));
+    expect(stored!.key).toBe(diplomaKey);
   });
 
   it('refuses onboarding to admins', async () => {
     const admin = await newUser({ role: 'admin', status: 'incomplete' });
     expect(
-      await errorCode('POST', '/api/me/onboarding', admin.cookie, studentOnboarding()),
+      await errorCode(
+        'POST',
+        '/api/me/onboarding',
+        admin.cookie,
+        studentOnboarding({ documentKey: uploaded(admin.id) }),
+      ),
     ).toEqual({ status: 403, code: 'FORBIDDEN' });
     expect(
       await errorCode('POST', '/api/me/onboarding', superAdmin.cookie, teacherOnboarding),
@@ -350,7 +393,7 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
       code: 'VALIDATION',
     });
 
-    const key = `documents/${student.id}/new-card.pdf`;
+    const key = uploaded(student.id, { size: 300_000, contentType: 'image/jpeg' });
     const resubmitted = await send('POST', '/api/me/document', student.cookie, {
       documentKey: key,
     });
@@ -358,7 +401,7 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
     expect(meStatusResponseSchema.parse(resubmitted.body)).toEqual({ status: 'pending' });
 
     const me = await send('GET', '/api/me', student.cookie);
-    expect(me.text).not.toContain('new-card.pdf');
+    expect(me.text).not.toContain(key);
     expect(meSchema.parse(me.body)).toMatchObject({
       status: 'pending',
       profile: { kind: 'student', hasDocument: true, academicYear: 2 },
@@ -395,12 +438,11 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
       await errorCode('POST', '/api/me/document', teacher.cookie, { documentKey: 'k' }),
     ).toEqual({ status: 400, code: 'VALIDATION' });
 
-    const resubmitted = await send('POST', '/api/me/document', teacher.cookie, {
-      diplomaKey: `documents/${teacher.id}/diploma.pdf`,
-    });
+    const diplomaKey = uploaded(teacher.id);
+    const resubmitted = await send('POST', '/api/me/document', teacher.cookie, { diplomaKey });
     expect(resubmitted.status).toBe(200);
     const me = await send('GET', '/api/me', teacher.cookie);
-    expect(me.text).not.toContain('diploma.pdf');
+    expect(me.text).not.toContain(diplomaKey);
     expect(meSchema.parse(me.body)).toMatchObject({
       status: 'pending',
       profile: {
@@ -420,5 +462,70 @@ describe.skipIf(!hasTestDatabase)('/me and onboarding (#9)', () => {
     expect(
       await errorCode('POST', '/api/me/document', superAdmin.cookie, { documentKey: 'k' }),
     ).toEqual({ status: 403, code: 'FORBIDDEN' });
+  });
+
+  it('verifies document keys with HeadObject: 422 INVALID_UPLOAD changes nothing (#24)', async () => {
+    const student = await newUser({ role: 'student', status: 'incomplete' });
+    const other = await newUser({ role: 'student', status: 'incomplete' });
+    const MB = 1024 * 1024;
+
+    const missingKey = `documents/${student.id}/${randomUUID()}.pdf`;
+    for (const documentKey of [
+      // Under another user's prefix, even though the object exists.
+      uploaded(other.id),
+      // Never uploaded.
+      missingKey,
+      // Too big or the wrong type (the browser lied to POST /uploads).
+      uploaded(student.id, { size: 6 * MB, contentType: 'application/pdf' }),
+      uploaded(student.id, { size: 0, contentType: 'application/pdf' }),
+      uploaded(student.id, { size: 1000, contentType: 'text/html' }),
+      // Not a key POST /uploads would generate.
+      `documents/${student.id}/card.pdf`,
+      `documents/${student.id}/../${other.id}/${randomUUID()}.pdf`,
+      `courses/${randomUUID()}/${randomUUID()}.pdf`,
+    ]) {
+      expect(
+        await errorCode(
+          'POST',
+          '/api/me/onboarding',
+          student.cookie,
+          studentOnboarding({ documentKey }),
+        ),
+      ).toEqual({ status: 422, code: 'INVALID_UPLOAD' });
+    }
+
+    const teacher = await newUser({ role: 'teacher', status: 'incomplete' });
+    expect(
+      await errorCode('POST', '/api/me/onboarding', teacher.cookie, {
+        ...teacherOnboarding,
+        credential: { type: 'diploma', diplomaKey: uploaded(other.id) },
+      }),
+    ).toEqual({ status: 422, code: 'INVALID_UPLOAD' });
+
+    for (const id of [student.id, teacher.id]) {
+      const [row] = await db.select({ status: user.status }).from(user).where(eq(user.id, id));
+      expect(row!.status).toBe('incomplete');
+    }
+    const profiles = await db
+      .select({ userId: studentProfiles.userId })
+      .from(studentProfiles)
+      .where(eq(studentProfiles.userId, student.id));
+    expect(profiles).toEqual([]);
+
+    // HeadObject ran on the private bucket for the well-formed key.
+    expect(fakeStorage.heads).toContainEqual({ bucket: 'test-private', key: missingKey });
+
+    // Resubmission checks the key too.
+    const refused = await newUser({ role: 'student', status: 'refused', academicYear: 2 });
+    expect(
+      await errorCode('POST', '/api/me/document', refused.cookie, {
+        documentKey: uploaded(other.id),
+      }),
+    ).toEqual({ status: 422, code: 'INVALID_UPLOAD' });
+    const [refusedRow] = await db
+      .select({ status: user.status })
+      .from(user)
+      .where(eq(user.id, refused.id));
+    expect(refusedRow!.status).toBe('refused');
   });
 });

@@ -24,6 +24,7 @@ import {
 import { AppError, errors } from '../../errors';
 import { isAdminRole } from '../../middleware/access';
 import type { SessionUser } from '../../types';
+import { assertUploadedObject } from '../uploads/service';
 
 /**
  * The signed-in user's own account (spec §4 sign-up flow, §6 "Auth, onboarding
@@ -42,6 +43,11 @@ function assertProfileRole(viewer: SessionUser): 'student' | 'teacher' {
   return viewer.role as 'student' | 'teacher';
 }
 
+const WRONG_STATE_MESSAGE = {
+  incomplete: 'Onboarding already submitted',
+  refused: 'Only a refused account can resubmit',
+} as const;
+
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Moves the user from `from` to `pending`, or answers 409 INVALID_STATE. */
@@ -56,17 +62,23 @@ async function moveToPending(
     .where(and(eq(user.id, userId), eq(user.status, from)))
     .returning({ id: user.id });
   if (updated.length === 0) {
-    throw errors.invalidState(
-      from === 'incomplete'
-        ? 'Onboarding already submitted'
-        : 'Only a refused account can resubmit',
-    );
+    throw errors.invalidState(WRONG_STATE_MESSAGE[from]);
   }
 }
 
 /**
- * POST /me/onboarding: writes the profile and sets status `pending` in one
- * transaction. Document keys are stored as sent; uploads (#24) will verify them.
+ * Fails fast with 409 INVALID_STATE before any storage call; the guarded
+ * update in `moveToPending` still decides under concurrency.
+ */
+function assertStatus(viewer: SessionUser, expected: 'incomplete' | 'refused'): void {
+  if (viewer.status === expected) return;
+  throw errors.invalidState(WRONG_STATE_MESSAGE[expected]);
+}
+
+/**
+ * POST /me/onboarding: checks the uploaded document (student enrollment card
+ * or teacher diploma, purpose `document`, 422 INVALID_UPLOAD), then writes the
+ * profile and sets status `pending` in one transaction.
  */
 export async function submitOnboarding(
   viewer: SessionUser,
@@ -74,6 +86,13 @@ export async function submitOnboarding(
 ): Promise<MeStatusResponse> {
   const role = assertProfileRole(viewer);
   if (body.role !== role) throw validationError(`Onboarding role must be ${role}`);
+  assertStatus(viewer, 'incomplete');
+
+  if (body.role === 'student') {
+    await assertUploadedObject(body.documentKey, 'document', viewer);
+  } else if (body.credential.type === 'diploma') {
+    await assertUploadedObject(body.credential.diplomaKey, 'document', viewer);
+  }
 
   await db.transaction(async (tx) => {
     await moveToPending(tx, viewer.id, 'incomplete');
@@ -94,7 +113,7 @@ export async function submitOnboarding(
         universityId: body.universityId,
         majorId: body.majorId,
         academicYear: body.academicYear,
-        enrollmentCardKey: body.documentKey ?? null,
+        enrollmentCardKey: body.documentKey,
       };
       await tx
         .insert(studentProfiles)
@@ -108,7 +127,7 @@ export async function submitOnboarding(
       specialty: body.specialty,
       bio: body.bio || null,
       credentialType: credential.type,
-      diplomaKey: credential.type === 'diploma' ? (credential.diplomaKey ?? null) : null,
+      diplomaKey: credential.type === 'diploma' ? credential.diplomaKey : null,
       professionalNumber:
         credential.type === 'professional_number' ? credential.professionalNumber : null,
     };
@@ -136,6 +155,13 @@ export async function resubmitDocument(
   }
   if (role === 'teacher' && 'documentKey' in body) {
     throw validationError('Teachers send diplomaKey or professionalNumber');
+  }
+  assertStatus(viewer, 'refused');
+
+  if ('documentKey' in body) {
+    await assertUploadedObject(body.documentKey, 'document', viewer);
+  } else if ('diplomaKey' in body) {
+    await assertUploadedObject(body.diplomaKey, 'document', viewer);
   }
 
   await db.transaction(async (tx) => {

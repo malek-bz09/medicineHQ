@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   adminAccountDetailSchema,
   adminAccountListSchema,
@@ -12,11 +13,10 @@ import { accountReviews, session, studentProfiles, teacherProfiles, user } from 
 import { runSeed } from '../../db/seed';
 import { app } from '../../index';
 import { testOutbox } from '../../services/mail';
-import { setStorageForTests, type SignDownloadInput, type Storage } from '../../services/storage';
+import { setStorageForTests, type Storage } from '../../services/storage';
 import { hasTestDatabase } from '../../test/db';
+import { createFakeStorage, FAKE_SIGNATURE } from '../../test/storage';
 import { createTestUser, TEST_ORIGIN, TEST_PASSWORD, type TestUser } from '../../test/users';
-
-const FAKE_SIGNATURE = 'fake-signature-never-logged';
 
 // Each test signs up several users (password hashing): allow 30 s.
 describe.skipIf(!hasTestDatabase)('admin account review queue', { timeout: 30_000 }, () => {
@@ -25,7 +25,8 @@ describe.skipIf(!hasTestDatabase)('admin account review queue', { timeout: 30_00
   let superAdmin: TestUser;
   let otherStudent: TestUser;
   const createdUsers: string[] = [];
-  const signed: SignDownloadInput[] = [];
+  const fakeStorage = createFakeStorage();
+  const signed = fakeStorage.signedDownloads;
   let previousStorage: Storage;
   let logSpies: MockInstance[] = [];
 
@@ -110,14 +111,7 @@ describe.skipIf(!hasTestDatabase)('admin account review queue', { timeout: 30_00
 
   beforeAll(async () => {
     await runSeed(db, { superAdminEmail: 'super@example.com', superAdminPassword: TEST_PASSWORD });
-    previousStorage = setStorageForTests({
-      signDownload: (input) => {
-        signed.push(input);
-        return Promise.resolve(
-          `https://signed.test/${input.bucket}/${input.key}?ttl=${input.expiresInSec}&sig=${FAKE_SIGNATURE}`,
-        );
-      },
-    });
+    previousStorage = setStorageForTests(fakeStorage);
     logSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
       vi.spyOn(console, level),
     );
@@ -354,8 +348,10 @@ describe.skipIf(!hasTestDatabase)('admin account review queue', { timeout: 30_00
     });
 
     // The refused user sends a new document: back to the pending queue.
+    const clearerKey = `documents/${student.id}/${randomUUID()}.pdf`;
+    fakeStorage.put(clearerKey, { size: 1024, contentType: 'application/pdf' });
     const resubmitted = await request('POST', '/api/me/document', student.cookie, {
-      documentKey: `documents/${student.id}/clearer.pdf`,
+      documentKey: clearerKey,
     });
     expect(resubmitted.status).toBe(200);
     const queue = adminAccountListSchema.parse(

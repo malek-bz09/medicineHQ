@@ -8,3 +8,4 @@ export * from './learning';
 export * from './opportunities';
 export * from './admin';
 export * from './super';
+export * from './uploads';

@@ -4,6 +4,7 @@ import {
   createTeacherLessonSchema,
   createTeacherModuleSchema,
   idParamSchema,
+  qcmBuilderSchema,
   updateTeacherCourseSchema,
   updateTeacherLessonSchema,
   updateTeacherModuleSchema,
@@ -14,6 +15,7 @@ import { requireUser } from '../../middleware/access';
 import { requireOnboarded } from '../../middleware/require-onboarded';
 import { requireRole } from '../../middleware/require-role';
 import type { AppEnv } from '../../types';
+import { saveLessonQcm } from '../qcm/builder';
 import {
   createTeacherCourse,
   createTeacherLesson,
@@ -140,4 +142,17 @@ export const teachingRoutes = new Hono<AppEnv>()
   .delete('/lessons/:id', validate('param', idParamSchema), async (c) => {
     await deleteTeacherLesson(requireUser(c.get('user')), c.req.valid('param').id);
     return c.body(null, 204);
-  });
+  })
+  .put(
+    '/lessons/:id/qcm',
+    validate('param', idParamSchema),
+    validate('json', qcmBuilderSchema),
+    async (c) =>
+      c.json(
+        await saveLessonQcm(
+          requireUser(c.get('user')),
+          c.req.valid('param').id,
+          c.req.valid('json'),
+        ),
+      ),
+  );

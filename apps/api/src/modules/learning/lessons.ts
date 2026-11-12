@@ -37,6 +37,8 @@ export type AccessibleLesson = {
   durationSec: number | null;
   fileKey: string | null;
   articleBody: string | null;
+  externalUrl: string | null;
+  description: string | null;
   course: {
     id: string;
     category: CourseCategory;
@@ -67,6 +69,8 @@ export async function assertLessonAccess(
       durationSec: lessons.durationSec,
       fileKey: lessons.fileKey,
       articleBody: lessons.articleBody,
+      externalUrl: lessons.externalUrl,
+      description: lessons.description,
       course: {
         id: courses.id,
         category: courses.category,
@@ -141,10 +145,22 @@ export async function getLessonContent(
         questions: toStudentQuestions(await loadQcmQuestions(db, lesson.id)),
         bestScore: await getBestScore(db, viewer.id, lesson.id),
       };
-    // Content for uploaded video and link lessons is #71.
     case 'video':
+      // Uploaded mp4 in R2, played by an HTML5 <video> from a 5-minute signed URL (D-29).
+      return {
+        ...base,
+        type: 'video',
+        description: lesson.description,
+        fileUrl: await fileUrl(lesson.fileKey),
+        durationSec: lesson.durationSec,
+      };
     case 'link':
-      throw errors.notFound('Lesson content not available yet');
+      return {
+        ...base,
+        type: 'link',
+        description: lesson.description,
+        externalUrl: lesson.externalUrl,
+      };
   }
 }
 
@@ -158,7 +174,8 @@ export function reachesVideoCompletion(positionSec: number, durationSec: number 
 /**
  * PUT /lessons/:id/progress: saves the position and/or marks the lesson
  * complete (never un-completes; the first completion time is kept). A YouTube
- * position at ≥ 90 % of the known duration completes the lesson. QCM lessons
+ * or uploaded video position at ≥ 90 % of the known duration completes the
+ * lesson; other lessons (link included) complete with `{ completed: true }`. QCM lessons
  * complete through attempts only (409 `INVALID_STATE`). Updates the
  * enrollment's last lesson in the same transaction (C-27).
  */
@@ -175,7 +192,7 @@ export async function saveLessonProgress(
 
     const complete =
       input.completed === true ||
-      (lesson.type === 'youtube' &&
+      ((lesson.type === 'youtube' || lesson.type === 'video') &&
         input.positionSec !== undefined &&
         reachesVideoCompletion(input.positionSec, lesson.durationSec));
     const now = new Date();

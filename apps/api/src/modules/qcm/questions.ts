@@ -1,4 +1,4 @@
-import type { QcmKind, QcmQuestionForStudent, QcmScore } from '@mhq/contracts';
+import type { QcmForAuthor, QcmKind, QcmQuestionForStudent, QcmScore } from '@mhq/contracts';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { db } from '../../db/client';
 import { qcmAttempts, qcmOptions, qcmQuestions } from '../../db/schema';
@@ -59,6 +59,26 @@ export async function loadQcmQuestions(
       .filter((option) => option.questionId === question.id)
       .map(({ id, text, isCorrect }) => ({ id, text, isCorrect })),
   }));
+}
+
+/**
+ * The full set with answers and explanations (`QcmForAuthor`): only for the
+ * course author (`GET /teacher/lessons/:id`) and reviewers (`GET /admin/courses/:id`).
+ */
+export function toQcmForAuthor(rows: QcmQuestionRow[]): QcmForAuthor {
+  return {
+    questions: rows.map((question) => ({
+      id: question.id,
+      text: question.text,
+      kind: question.kind,
+      explanation: question.explanation,
+      options: question.options.map((option) => ({
+        id: option.id,
+        text: option.text,
+        isCorrect: option.isCorrect,
+      })),
+    })),
+  };
 }
 
 /** Student-safe copy: drops `isCorrect` and `explanation` (spec §7 QCMs). */

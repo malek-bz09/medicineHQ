@@ -141,6 +141,10 @@ export async function getLessonContent(
         questions: toStudentQuestions(await loadQcmQuestions(db, lesson.id)),
         bestScore: await getBestScore(db, viewer.id, lesson.id),
       };
+    // Content for uploaded video and link lessons is #71.
+    case 'video':
+    case 'link':
+      throw errors.notFound('Lesson content not available yet');
   }
 }
 

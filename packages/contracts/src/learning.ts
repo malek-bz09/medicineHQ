@@ -3,8 +3,9 @@ import { catalogFixtures, courseCardSchema } from './catalog';
 
 /**
  * Learning contracts (spec §6 Learning, §7 year rule and Progress).
- * Enrollment, "My learning" and "Continue learning". Course progress is
- * computed from lesson progress on every read, never stored.
+ * Enrollment, "My learning", "Continue learning", lesson content and lesson
+ * progress. Course progress is computed from lesson progress on every read,
+ * never stored.
  */
 
 /** POST /courses/:id/enroll response (200, idempotent). */
@@ -46,6 +47,63 @@ export const continueLearningSchema = z
   .nullable();
 export type ContinueLearning = z.infer<typeof continueLearningSchema>;
 
+/** Fields every lesson shares in GET /lessons/:id, with the viewer's saved progress. */
+const lessonContentBase = z.object({
+  id: z.string().uuid(),
+  courseId: z.string().uuid(),
+  title: z.string(),
+  /** Saved player position in seconds (0 when nothing was saved). */
+  positionSec: z.number().int().min(0),
+  completed: z.boolean(),
+});
+
+/**
+ * GET /lessons/:id (spec §6 Learning, §7 Video IDs and files): what the player
+ * needs for one lesson, by `type`. Only this endpoint returns video IDs and
+ * file URLs. `fileUrl` is a signed GET URL valid 5 minutes: a bearer secret
+ * that must never be logged; refetch the lesson when it expires. Content
+ * fields are null when the lesson has no content stored. QCM questions are
+ * added by #19; uploaded `video` and `link` lessons by #71.
+ */
+export const lessonContentSchema = z.discriminatedUnion('type', [
+  lessonContentBase.extend({
+    type: z.literal('youtube'),
+    youtubeVideoId: z.string().nullable(),
+    /** Known for imported videos; null when YouTube reported none. */
+    durationSec: z.number().int().min(0).nullable(),
+  }),
+  lessonContentBase.extend({ type: z.literal('article'), articleBody: z.string().nullable() }),
+  lessonContentBase.extend({ type: z.literal('slides'), fileUrl: z.url().nullable() }),
+  lessonContentBase.extend({ type: z.literal('file'), fileUrl: z.url().nullable() }),
+  lessonContentBase.extend({ type: z.literal('qcm') }),
+]);
+export type LessonContent = z.infer<typeof lessonContentSchema>;
+
+/**
+ * PUT /lessons/:id/progress body (spec §7 Progress): the video player sends
+ * `{ positionSec }` every 15 s and on pause, and `{ completed: true }` at the
+ * end; other lessons send `{ completed: true }`. Completion cannot be undone.
+ */
+export const lessonProgressInputSchema = z
+  .strictObject({
+    positionSec: z.number().int().min(0).max(86_400).optional(),
+    completed: z.literal(true).optional(),
+  })
+  .refine((input) => input.positionSec !== undefined || input.completed !== undefined, {
+    message: 'Send positionSec or completed',
+  });
+export type LessonProgressInput = z.infer<typeof lessonProgressInputSchema>;
+
+/** PUT /lessons/:id/progress response: the saved progress of that lesson. */
+export const lessonProgressSchema = z.object({
+  lessonId: z.string().uuid(),
+  positionSec: z.number().int().min(0),
+  completed: z.boolean(),
+  /** When the lesson was first completed, or null. */
+  completedAt: z.iso.datetime().nullable(),
+});
+export type LessonProgress = z.infer<typeof lessonProgressSchema>;
+
 // Typed fixtures so the web app can build screens before the API is live.
 
 const fixtureCourse = catalogFixtures.courseDetail;
@@ -75,4 +133,29 @@ export const learningFixtures = {
     lessonId: fixtureCourse.modules[0]!.lessons[0]!.id,
     lessonTitle: fixtureCourse.modules[0]!.lessons[0]!.title,
   } satisfies ContinueLearning,
+  lessonContent: {
+    id: fixtureCourse.modules[0]!.lessons[0]!.id,
+    courseId: fixtureCourse.id,
+    title: fixtureCourse.modules[0]!.lessons[0]!.title,
+    type: 'youtube',
+    youtubeVideoId: 'dQw4w9WgXcQ',
+    durationSec: 1260,
+    positionSec: 315,
+    completed: false,
+  } satisfies LessonContent,
+  articleLesson: {
+    id: '7d3c1f5e-2a4b-4c6d-8e9f-0a1b2c3d4e5f',
+    courseId: fixtureCourse.id,
+    title: 'Résumé du chapitre',
+    type: 'article',
+    articleBody: 'Le cœur est un muscle creux…',
+    positionSec: 0,
+    completed: true,
+  } satisfies LessonContent,
+  lessonProgress: {
+    lessonId: fixtureCourse.modules[0]!.lessons[0]!.id,
+    positionSec: 1140,
+    completed: true,
+    completedAt: '2026-11-15T10:30:00.000Z',
+  } satisfies LessonProgress,
 };

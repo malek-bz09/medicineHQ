@@ -9,6 +9,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { db } from '../../db/client';
 import {
+  courseAccessGrants,
   courses,
   enrollments,
   fields,
@@ -39,6 +40,7 @@ const SLUGS = {
   theoretical: 'lessons-theoretical',
   practical: 'lessons-practical-y3',
   draft: 'lessons-draft',
+  authored: 'lessons-authored-paid',
 };
 const FAKE_SIGNATURE = 'fake-lesson-signature-0000';
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
@@ -78,7 +80,12 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
 
   async function insertCourse(
     slug: string,
-    values: { category: 'theoretical' | 'practical'; academicYear: number | null },
+    values: {
+      category: 'theoretical' | 'practical';
+      academicYear: number | null;
+      priceDzd?: number;
+      authorId?: string;
+    },
     status: 'published' | 'draft' = 'published',
   ) {
     const [field] = await db.select({ id: fields.id }).from(fields).limit(1);
@@ -89,9 +96,11 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
         title: `Title ${slug}`,
         description: '-',
         fieldId: field!.id,
-        ...values,
+        category: values.category,
+        academicYear: values.academicYear,
+        priceDzd: values.priceDzd ?? 0,
         format: 'mixed',
-        authorId: SYSTEM_TEACHER_ID,
+        authorId: values.authorId ?? SYSTEM_TEACHER_ID,
         status,
         publishedAt: status === 'published' ? new Date() : null,
       })
@@ -146,6 +155,7 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
     courseIds.practical = await insertCourse(SLUGS.practical, {
       category: 'practical',
       academicYear: 3,
+      priceDzd: 2500,
     });
     courseIds.draft = await insertCourse(
       SLUGS.draft,
@@ -300,8 +310,48 @@ describe.skipIf(!hasTestDatabase)('lesson content and progress', () => {
 
     it('lets an enrolled validated teacher follow a practical course (D-26)', async () => {
       const teacher = await newUser({ role: 'teacher' });
+      await db
+        .insert(courseAccessGrants)
+        .values({ userId: teacher.id, courseId: courseIds.practical });
       await db.insert(enrollments).values({ userId: teacher.id, courseId: courseIds.practical });
       expect((await content(lessonIds.practical, teacher.cookie)).type).toBe('article');
+    });
+
+    it('answers 403 PAYMENT_REQUIRED on a paid lesson once the grant is revoked (D-27)', async () => {
+      const student = await enrolledStudent(3, courseIds.practical);
+      await db
+        .insert(courseAccessGrants)
+        .values({ userId: student.id, courseId: courseIds.practical });
+      expect((await content(lessonIds.practical, student.cookie)).type).toBe('article');
+
+      await db
+        .delete(courseAccessGrants)
+        .where(
+          and(
+            eq(courseAccessGrants.userId, student.id),
+            eq(courseAccessGrants.courseId, courseIds.practical),
+          ),
+        );
+      const read = await getLesson(lessonIds.practical, student.cookie);
+      expect(read.status).toBe(403);
+      expect(await codeOf(read)).toBe('PAYMENT_REQUIRED');
+      const write = await putProgress(lessonIds.practical, { completed: true }, student.cookie);
+      expect(write.status).toBe(403);
+      expect(await codeOf(write)).toBe('PAYMENT_REQUIRED');
+    });
+
+    it('lets the author open their own paid lesson without a grant or an enrollment', async () => {
+      const author = await newUser({ role: 'teacher' });
+      const courseId = await insertCourse(SLUGS.authored, {
+        category: 'practical',
+        academicYear: 6,
+        priceDzd: 1000,
+        authorId: author.id,
+      });
+      const [lessonId] = (await insertLessons(courseId, [
+        { title: 'Own lesson', type: 'article', articleBody: 'Mine' },
+      ])) as [string];
+      expect(await content(lessonId, author.cookie)).toMatchObject({ articleBody: 'Mine' });
     });
 
     it('answers 404 for a lesson of an unpublished course or a missing lesson, 400 for a bad id', async () => {

@@ -4,6 +4,9 @@ import {
   adminAccountListQuerySchema,
   adminAccountListSchema,
   adminFixtures,
+  courseAccessGrantListSchema,
+  courseAccessGrantParamSchema,
+  createCourseAccessGrantBodySchema,
   importPlaylistBodySchema,
   importPlaylistResultSchema,
   refuseAccountBodySchema,
@@ -55,5 +58,25 @@ describe('admin contracts', () => {
       importPlaylistBodySchema.safeParse({ playlistUrl: 'x', fieldId, academicYear: 8 }).success,
     ).toBe(false);
     expect(importPlaylistBodySchema.safeParse({ playlistUrl: '', fieldId }).success).toBe(false);
+  });
+
+  it('validates course access grants (D-27)', () => {
+    expect(courseAccessGrantListSchema.parse(adminFixtures.courseAccessGrantList)).toEqual(
+      adminFixtures.courseAccessGrantList,
+    );
+    const courseId = '1b2c3d4e-5f6a-4b7c-9d8e-9fa0b1c2d3e4';
+    expect(createCourseAccessGrantBodySchema.parse({ courseId, note: '  Reçu 42  ' })).toEqual({
+      courseId,
+      note: 'Reçu 42',
+    });
+    expect(createCourseAccessGrantBodySchema.parse({ courseId })).toEqual({ courseId });
+    expect(createCourseAccessGrantBodySchema.safeParse({ courseId: 'nope' }).success).toBe(false);
+    expect(createCourseAccessGrantBodySchema.safeParse({ courseId, note: '  ' }).success).toBe(
+      false,
+    );
+    expect(courseAccessGrantParamSchema.safeParse({ id: 'user-1', courseId }).success).toBe(true);
+    expect(courseAccessGrantParamSchema.safeParse({ id: 'user-1', courseId: 'x' }).success).toBe(
+      false,
+    );
   });
 });

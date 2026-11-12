@@ -9,9 +9,9 @@ import {
 } from './enums';
 
 /**
- * Public catalogue contracts (spec §6 Catalogue, §7 year rule).
- * Catalogue responses never carry video IDs, file keys, article bodies,
- * QCM content or prices (spec §7 "Video IDs and files").
+ * Public catalogue contracts (spec §6 Catalogue, §7 year rule, §7 Paid courses).
+ * Catalogue responses never carry video IDs, file keys, article bodies or
+ * QCM content (spec §7 "Video IDs and files"). Cards show `priceDzd` (D-27).
  */
 
 export const fieldSchema = z.object({
@@ -29,9 +29,19 @@ export type FieldList = z.infer<typeof fieldListSchema>;
 export const courseSortSchema = z.enum(['newest']);
 export type CourseSort = z.infer<typeof courseSortSchema>;
 
-/** GET /courses query. Only published courses are ever listed. */
+/** Price in Algerian dinars; 0 means free, > 0 means paid (spec §7 Paid courses). */
+export const priceDzdSchema = z.number().int().min(0);
+
+/**
+ * GET /courses query. Only published courses are ever listed. `paid=true`
+ * keeps courses with `priceDzd > 0`, `paid=false` the free ones.
+ */
 export const courseListQuerySchema = paginationQuerySchema.extend({
   category: courseCategorySchema.optional(),
+  paid: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
   fieldId: z.string().uuid().optional(),
   format: courseFormatSchema.optional(),
   academicYear: z.coerce.number().pipe(academicYearSchema).optional(),
@@ -57,6 +67,8 @@ export const courseCardSchema = z.object({
   academicYear: academicYearSchema.nullable(),
   format: courseFormatSchema,
   source: courseSourceSchema,
+  /** 0 for free courses; practical courses are always paid, imports always free. */
+  priceDzd: priceDzdSchema,
   field: fieldSchema,
   author: courseAuthorSchema,
   lessonCount: z.number().int().min(0),
@@ -76,6 +88,7 @@ export const courseLockedReasonSchema = z.enum([
   'ACCOUNT_PENDING',
   'ACCOUNT_REFUSED',
   'FORBIDDEN',
+  'PAYMENT_REQUIRED',
 ]);
 export type CourseLockedReason = z.infer<typeof courseLockedReasonSchema>;
 
@@ -143,6 +156,7 @@ const fixtureTheoreticalCard: CourseCard = {
   academicYear: null,
   format: 'mixed',
   source: 'teacher',
+  priceDzd: 0,
   field: fixtureField,
   author: fixtureAuthor,
   lessonCount: 2,
@@ -157,7 +171,8 @@ const fixturePracticalCard: CourseCard = {
   category: 'practical',
   academicYear: 3,
   format: 'video',
-  source: 'youtube_playlist',
+  source: 'teacher',
+  priceDzd: 2500,
   field: fixtureField,
   author: fixtureAuthor,
   lessonCount: 1,
@@ -175,7 +190,7 @@ const fixtureCourseDetail: CourseDetail = {
         {
           id: '3d4e5f6a-7b8c-4d9e-8fa0-b1c2d3e4f5a6',
           title: 'Lire un ECG',
-          type: 'youtube',
+          type: 'article',
           position: 0,
           durationSec: 840,
         },
@@ -183,7 +198,7 @@ const fixtureCourseDetail: CourseDetail = {
     },
   ],
   canAccess: false,
-  lockedReason: 'YEAR_REQUIRED',
+  lockedReason: 'PAYMENT_REQUIRED',
 };
 
 export const catalogFixtures = {

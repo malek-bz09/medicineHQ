@@ -5,12 +5,15 @@ import { qcmKindSchema } from './enums';
  * QCM player contracts (spec §6 Learning, §7 QCMs). Answers stay on the
  * server: the student-facing schemas below never carry `isCorrect` or
  * `explanation`; those appear only in the result of a submitted attempt.
- * Builder (author) schemas come with the QCM builder (#29).
+ * The builder schemas (`qcmBuilderSchema`, `QcmForAuthor`) carry the answers
+ * and are for the course author only (spec §9 QCM builder).
  */
 
 /** Builder limits (spec §7 QCMs), also used to bound submitted answers. */
 export const QCM_MAX_QUESTIONS = 100;
 export const QCM_MAX_OPTIONS = 6;
+export const QCM_MIN_QUESTIONS = 1;
+export const QCM_MIN_OPTIONS = 2;
 
 /** An option as the student sees it before submitting: no `isCorrect`. */
 export const qcmOptionForStudentSchema = z.strictObject({
@@ -90,6 +93,92 @@ export type QcmAttemptSummary = z.infer<typeof qcmAttemptSummarySchema>;
 export const qcmAttemptListSchema = z.array(qcmAttemptSummarySchema);
 export type QcmAttemptList = z.infer<typeof qcmAttemptListSchema>;
 
+// Builder (author only).
+
+const questionTextSchema = z.string().trim().min(1).max(2000);
+const optionTextSchema = z.string().trim().min(1).max(1000);
+/** Optional; an empty explanation is saved as null. */
+const explanationSchema = z.string().trim().max(5000).nullable().optional();
+
+/** One option in the builder form. */
+export const qcmBuilderOptionSchema = z.strictObject({
+  text: optionTextSchema,
+  isCorrect: z.boolean(),
+});
+export type QcmBuilderOption = z.infer<typeof qcmBuilderOptionSchema>;
+
+/**
+ * One question in the builder form: 2–6 options; a `single` question has
+ * exactly one correct option, a `multiple` question at least one.
+ */
+export const qcmBuilderQuestionSchema = z
+  .strictObject({
+    text: questionTextSchema,
+    kind: qcmKindSchema,
+    explanation: explanationSchema,
+    options: z.array(qcmBuilderOptionSchema).min(QCM_MIN_OPTIONS).max(QCM_MAX_OPTIONS),
+  })
+  .superRefine((question, ctx) => {
+    const correct = question.options.filter((option) => option.isCorrect).length;
+    if (question.kind === 'single' && correct !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'A single-answer question needs exactly one correct option',
+      });
+    }
+    if (question.kind === 'multiple' && correct < 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'A multiple-answer question needs at least one correct option',
+      });
+    }
+  });
+export type QcmBuilderQuestion = z.infer<typeof qcmBuilderQuestionSchema>;
+
+/**
+ * PUT /teacher/lessons/:id/qcm body: the whole question set, 1–100 questions
+ * in display order (options too). The shared builder schema: the web form
+ * and the API validate with it (400 `VALIDATION`). The set replaces the
+ * previous one; past attempts are kept.
+ */
+export const qcmBuilderSchema = z.strictObject({
+  questions: z.array(qcmBuilderQuestionSchema).min(QCM_MIN_QUESTIONS).max(QCM_MAX_QUESTIONS),
+});
+export type QcmBuilder = z.infer<typeof qcmBuilderSchema>;
+export type QcmBuilderInput = z.input<typeof qcmBuilderSchema>;
+
+/** PUT /teacher/lessons/:id/qcm response (200): the number of questions saved. */
+export const qcmSaveResultSchema = z.object({ questions: z.number().int().min(0) });
+export type QcmSaveResult = z.infer<typeof qcmSaveResultSchema>;
+
+/** An option as the author sees it, with `isCorrect`. */
+export const qcmOptionForAuthorSchema = qcmOptionForStudentSchema.extend({
+  isCorrect: z.boolean(),
+});
+export type QcmOptionForAuthor = z.infer<typeof qcmOptionForAuthorSchema>;
+
+/** A question as the author sees it, with its explanation. Options are in order. */
+export const qcmQuestionForAuthorSchema = z.strictObject({
+  id: z.string().uuid(),
+  text: z.string(),
+  kind: qcmKindSchema,
+  explanation: z.string().nullable(),
+  options: z.array(qcmOptionForAuthorSchema),
+});
+export type QcmQuestionForAuthor = z.infer<typeof qcmQuestionForAuthorSchema>;
+
+/**
+ * The full QCM with answers (`QcmForAuthor`, spec §10), in `GET
+ * /teacher/lessons/:id`. Never sent to anyone but the author or a reviewer.
+ * `questions` is empty until the first save.
+ */
+export const qcmForAuthorSchema = z.strictObject({
+  questions: z.array(qcmQuestionForAuthorSchema),
+});
+export type QcmForAuthor = z.infer<typeof qcmForAuthorSchema>;
+
 // Typed fixtures so the web app can build screens before the API is live.
 
 const Q1 = '3b0f1c52-6a1e-4c1b-9a51-1d2e3f4a5b61';
@@ -153,4 +242,53 @@ export const qcmFixtures = {
       submittedAt: '2026-11-15T10:40:00.000Z',
     },
   ] satisfies QcmAttemptList,
+  builderInput: {
+    questions: [
+      {
+        text: 'B1 correspond à la fermeture de quelles valves ?',
+        kind: 'single',
+        explanation: 'B1 marque la fermeture des valves mitrale et tricuspide.',
+        options: [
+          { text: 'Mitrale et tricuspide', isCorrect: true },
+          { text: 'Aortique et pulmonaire', isCorrect: false },
+        ],
+      },
+      {
+        text: 'Quels foyers d’auscultation sont classiques ?',
+        kind: 'multiple',
+        explanation: null,
+        options: [
+          { text: 'Aortique', isCorrect: true },
+          { text: 'Mitral', isCorrect: true },
+          { text: 'Hépatique', isCorrect: false },
+        ],
+      },
+    ],
+  } satisfies QcmBuilderInput,
+  saveResult: { questions: 2 } satisfies QcmSaveResult,
+  forAuthor: {
+    questions: [
+      {
+        id: Q1,
+        text: 'B1 correspond à la fermeture de quelles valves ?',
+        kind: 'single',
+        explanation: 'B1 marque la fermeture des valves mitrale et tricuspide.',
+        options: [
+          { id: O1A, text: 'Mitrale et tricuspide', isCorrect: true },
+          { id: O1B, text: 'Aortique et pulmonaire', isCorrect: false },
+        ],
+      },
+      {
+        id: Q2,
+        text: 'Quels foyers d’auscultation sont classiques ?',
+        kind: 'multiple',
+        explanation: null,
+        options: [
+          { id: O2A, text: 'Aortique', isCorrect: true },
+          { id: O2B, text: 'Mitral', isCorrect: true },
+          { id: O2C, text: 'Hépatique', isCorrect: false },
+        ],
+      },
+    ],
+  } satisfies QcmForAuthor,
 };

@@ -6,6 +6,7 @@ import {
   createTeacherLessonSchema,
   teacherCourseDetailSchema,
   teacherCourseListSchema,
+  teacherLessonDetailSchema,
   teacherLessonSchema,
   teachingFixtures,
   updateTeacherCourseSchema,
@@ -31,6 +32,12 @@ describe('teaching contracts', () => {
     );
     expect(courseOrderSchema.parse(teachingFixtures.order)).toEqual(teachingFixtures.order);
     expect(teacherLessonSchema.parse(teachingFixtures.lesson)).toEqual(teachingFixtures.lesson);
+    expect(teacherLessonDetailSchema.parse(teachingFixtures.lessonDetail)).toEqual(
+      teachingFixtures.lessonDetail,
+    );
+    expect(teacherLessonDetailSchema.parse(teachingFixtures.qcmLessonDetail)).toEqual(
+      teachingFixtures.qcmLessonDetail,
+    );
   });
 
   it('requires a year and a price for practical courses', () => {

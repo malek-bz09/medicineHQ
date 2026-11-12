@@ -9,6 +9,7 @@ import {
   lessonTypeSchema,
   type CourseCategory,
 } from './enums';
+import { qcmFixtures, qcmForAuthorSchema } from './qcm';
 
 /**
  * Teacher course builder contracts (spec §6 Teacher, §7 Course lifecycle,
@@ -237,6 +238,18 @@ export const teacherLessonSchema = z.object({
 });
 export type TeacherLesson = z.infer<typeof teacherLessonSchema>;
 
+/**
+ * GET /teacher/lessons/:id response: the lesson plus, for a `qcm` lesson, the
+ * full question set with correct answers and explanations (`QcmForAuthor`;
+ * empty `questions` before the first save). `qcm` is null for other types.
+ * The question set is saved with `PUT /teacher/lessons/:id/qcm`
+ * (`qcmBuilderSchema`).
+ */
+export const teacherLessonDetailSchema = teacherLessonSchema.extend({
+  qcm: qcmForAuthorSchema.nullable(),
+});
+export type TeacherLessonDetail = z.infer<typeof teacherLessonDetailSchema>;
+
 export const teacherModuleSchema = z.object({
   id: z.string().uuid(),
   courseId: z.string().uuid(),
@@ -323,6 +336,21 @@ const fixtureLinkLesson: TeacherLesson = {
   externalUrl: 'https://www.escardio.org/Guidelines',
 };
 
+/** A QCM lesson of the same course (not in `courseDetail`, which shows two lessons). */
+const fixtureQcmLesson: TeacherLesson = {
+  id: '9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a',
+  moduleId: fixtureModuleId,
+  courseId: fixtureCourseId,
+  title: 'QCM : bruits du cœur',
+  description: null,
+  type: 'qcm',
+  position: 2,
+  durationSec: null,
+  fileKey: null,
+  articleBody: null,
+  externalUrl: null,
+};
+
 const fixtureCourse: TeacherCourse = {
   id: fixtureCourseId,
   slug: 'semiologie-cardiaque',
@@ -379,4 +407,9 @@ export const teachingFixtures = {
     modules: [{ id: fixtureModuleId, lessonIds: [fixtureLinkLesson.id, fixtureVideoLesson.id] }],
   } satisfies CourseOrder,
   lesson: fixtureVideoLesson,
+  lessonDetail: { ...fixtureVideoLesson, qcm: null } satisfies TeacherLessonDetail,
+  qcmLessonDetail: {
+    ...fixtureQcmLesson,
+    qcm: qcmFixtures.forAuthor,
+  } satisfies TeacherLessonDetail,
 };

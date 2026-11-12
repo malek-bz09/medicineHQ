@@ -6,7 +6,7 @@ import type {
   AdminAccountListQuery,
   RefuseAccountBody,
 } from '@mhq/contracts';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../../db/client';
 import { accountReviews, session, studentProfiles, teacherProfiles, user } from '../../db/schema';
@@ -49,12 +49,17 @@ function submittedAt(status: AccountStatus, updatedAt: Date): string | null {
   return status === 'pending' ? updatedAt.toISOString() : null;
 }
 
+/** The account queue filter: reviewable roles (or one of them) in one status. Reused by stats. */
+export function accountQueueWhere(status: AccountStatus, role?: ReviewableRole): SQL | undefined {
+  return and(
+    role ? eq(user.role, role) : inArray(user.role, [...REVIEWABLE_ROLES]),
+    eq(user.status, status),
+  );
+}
+
 /** GET /admin/accounts: oldest first (last change for pending accounts, then creation). */
 export async function listAccounts(query: AdminAccountListQuery): Promise<AdminAccountList> {
-  const where = and(
-    query.role ? eq(user.role, query.role) : inArray(user.role, [...REVIEWABLE_ROLES]),
-    eq(user.status, query.status),
-  );
+  const where = accountQueueWhere(query.status, query.role);
   const [rows, total] = await Promise.all([
     db
       .select({

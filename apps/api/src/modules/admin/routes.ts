@@ -1,6 +1,7 @@
 import { importPlaylistBodySchema } from '@mhq/contracts';
 import { Hono } from 'hono';
 import { validate } from '../../lib/validate';
+import { requireUser } from '../../middleware/access';
 import { requirePermission } from '../../middleware/require-permission';
 import type { AppEnv } from '../../types';
 import { accountReviewRoutes } from './accounts-routes';
@@ -8,6 +9,7 @@ import { courseReviewRoutes } from './courses-routes';
 import { grantRoutes } from './grants-routes';
 import { importPlaylist } from './import';
 import { opportunityModerationRoutes } from './opportunities-routes';
+import { getAdminStats } from './stats';
 
 /**
  * Admin routes (spec §6 Admin), mounted at /api/admin.
@@ -15,6 +17,10 @@ import { opportunityModerationRoutes } from './opportunities-routes';
  * parallel without touching this file. Validation only; logic in service files.
  */
 export const adminRoutes = new Hono<AppEnv>()
+  // Any admin (no permission listed): the service keeps only the permitted queues.
+  .get('/stats', requirePermission(), async (c) =>
+    c.json(await getAdminStats(requireUser(c.get('user')))),
+  )
   .post(
     '/courses/import-playlist',
     requirePermission('review_courses'),

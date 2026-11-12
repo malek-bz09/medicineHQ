@@ -9,9 +9,10 @@ import {
   type OpportunityLabel,
   type OpportunityList,
   type OpportunityListQuery,
+  type OpportunityStatus,
   type UpdateOpportunityInput,
 } from '@mhq/contracts';
-import { and, asc, count, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../db/client';
 import { opportunities, opportunityLabels, user } from '../../db/schema';
 import { env } from '../../env';
@@ -337,11 +338,16 @@ async function getModerationRow(executor: Executor, id: string): Promise<Moderat
   return row;
 }
 
+/** The moderation queue filter: one status. Reused by stats (`pending`). */
+export function moderationQueueWhere(status: OpportunityStatus): SQL {
+  return eq(opportunities.status, status);
+}
+
 /** Moderation queue: one status (default `pending`), oldest `created_at` first. */
 export async function listForModeration(
   query: AdminOpportunityListQuery,
 ): Promise<AdminOpportunityList> {
-  const where = eq(opportunities.status, query.status);
+  const where = moderationQueueWhere(query.status);
   const [rows, total] = await Promise.all([
     selectForModeration(db)
       .where(where)

@@ -1,9 +1,9 @@
 import { eq, sql as drizzleSql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { auth } from '../lib/auth';
 import { hasTestDatabase } from '../test/db';
 import { db } from './client';
-import { courses, fields, opportunityLabels, qcmQuestions, user } from './schema';
+import { courses, fields, opportunities, opportunityLabels, qcmQuestions, user } from './schema';
 import { runSeed } from './seed';
 import { SAMPLE_COURSE } from './seed-data';
 import { SYSTEM_TEACHER_ID } from './system-teacher';
@@ -62,15 +62,52 @@ describe.skipIf(!hasTestDatabase)('database schema and seed (spec §5)', () => {
     const secondCounts = await Promise.all(tablesInSpec.map(countRows));
 
     expect(secondCounts).toEqual(firstCounts);
-    expect(await countRows('opportunity_labels')).toBe(6);
+    expect(await countRows('opportunity_labels')).toBe(5);
     expect((await db.select().from(opportunityLabels)).map((l) => l.slug).sort()).toEqual([
-      'conference',
       'freelance',
       'internship',
       'job',
+      'other',
       'seminar',
-      'volunteering',
     ]);
+  });
+
+  it('retires the v2 labels unless an opportunity still uses them (D-30)', async () => {
+    await db
+      .insert(opportunityLabels)
+      .values({ slug: 'conference', nameFr: 'Conférence', nameAr: 'مؤتمر' });
+    const [used] = await db
+      .insert(opportunityLabels)
+      .values({ slug: 'volunteering', nameFr: 'Bénévolat', nameAr: 'تطوع' })
+      .returning({ id: opportunityLabels.id });
+    const [author] = await db.select({ id: user.id }).from(user).limit(1);
+    const [post] = await db
+      .insert(opportunities)
+      .values({
+        authorId: author!.id,
+        labelId: used!.id,
+        title: 'Retired label fixture',
+        description: 'Uses a retired label.',
+      })
+      .returning({ id: opportunities.id });
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await runSeed(db, seedOptions);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('volunteering'));
+    } finally {
+      warn.mockRestore();
+    }
+
+    const slugs = (await db.select().from(opportunityLabels)).map((l) => l.slug);
+    expect(slugs).toContain('volunteering');
+    expect(slugs).not.toContain('conference');
+
+    await db.delete(opportunities).where(eq(opportunities.id, post!.id));
+    await runSeed(db, seedOptions);
+    expect((await db.select().from(opportunityLabels)).map((l) => l.slug)).not.toContain(
+      'volunteering',
+    );
   });
 
   it('seeds a published sample course with an article and a 5-question QCM', async () => {

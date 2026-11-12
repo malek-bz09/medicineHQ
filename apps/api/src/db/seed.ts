@@ -1,4 +1,4 @@
-import { eq, sql as drizzleSql } from 'drizzle-orm';
+import { and, eq, inArray, notExists, sql as drizzleSql } from 'drizzle-orm';
 import { pathToFileURL } from 'node:url';
 import { env } from '../env';
 import { auth } from '../lib/auth';
@@ -9,6 +9,7 @@ import {
   lessons,
   majors,
   modules,
+  opportunities,
   opportunityLabels,
   qcmOptions,
   qcmQuestions,
@@ -17,6 +18,7 @@ import {
   user,
 } from './schema';
 import {
+  RETIRED_OPPORTUNITY_LABEL_SLUGS,
   SAMPLE_COURSE,
   SAMPLE_PAID_COURSE,
   SEED_FIELDS,
@@ -54,6 +56,36 @@ async function seedReferenceData(database: Database) {
         target: table.slug,
         set: { nameFr: drizzleSql`excluded.name_fr`, nameAr: drizzleSql`excluded.name_ar` },
       });
+  }
+  await retireOpportunityLabels(database);
+}
+
+/**
+ * Deletes the labels spec v3 dropped (D-30) unless an opportunity still uses
+ * them: those are kept, and reported so an admin can relabel the posts.
+ */
+async function retireOpportunityLabels(database: Database) {
+  const retired = inArray(opportunityLabels.slug, [...RETIRED_OPPORTUNITY_LABEL_SLUGS]);
+  await database
+    .delete(opportunityLabels)
+    .where(
+      and(
+        retired,
+        notExists(
+          database
+            .select({ id: opportunities.id })
+            .from(opportunities)
+            .where(eq(opportunities.labelId, opportunityLabels.id)),
+        ),
+      ),
+    );
+
+  const kept = await database
+    .select({ slug: opportunityLabels.slug })
+    .from(opportunityLabels)
+    .where(retired);
+  for (const { slug } of kept) {
+    console.warn(`Seed: kept retired opportunity label "${slug}": opportunities still use it.`);
   }
 }
 

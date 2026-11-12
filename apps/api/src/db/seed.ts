@@ -18,6 +18,7 @@ import {
 } from './schema';
 import {
   SAMPLE_COURSE,
+  SAMPLE_PAID_COURSE,
   SEED_FIELDS,
   SEED_MAJORS,
   SEED_OPPORTUNITY_LABELS,
@@ -36,6 +37,7 @@ export async function runSeed(database: Database, options: SeedOptions): Promise
   await seedSuperAdmin(database, options);
   await seedSystemTeacher(database);
   await seedSampleCourse(database);
+  await seedSamplePaidCourse(database);
 }
 
 async function seedReferenceData(database: Database) {
@@ -168,6 +170,55 @@ async function seedSampleCourse(database: Database) {
         })),
       );
     }
+  });
+}
+
+/** Paid practical demo course (D-27), created only if absent. */
+async function seedSamplePaidCourse(database: Database) {
+  const sample = SAMPLE_PAID_COURSE;
+  const [existing] = await database
+    .select({ id: courses.id })
+    .from(courses)
+    .where(eq(courses.slug, sample.slug));
+  if (existing) return;
+
+  const [field] = await database
+    .select({ id: fields.id })
+    .from(fields)
+    .where(eq(fields.slug, sample.fieldSlug));
+  if (!field) throw new Error(`Seed field ${sample.fieldSlug} is missing`);
+
+  await database.transaction(async (tx) => {
+    const [course] = await tx
+      .insert(courses)
+      .values({
+        slug: sample.slug,
+        title: sample.title,
+        description: sample.description,
+        fieldId: field.id,
+        category: 'practical',
+        academicYear: sample.academicYear,
+        priceDzd: sample.priceDzd,
+        format: 'mixed',
+        authorId: SYSTEM_TEACHER_ID,
+        source: 'teacher',
+        status: 'published',
+        publishedAt: new Date(),
+      })
+      .returning({ id: courses.id });
+
+    const [module] = await tx
+      .insert(modules)
+      .values({ courseId: course!.id, title: 'Module 1', position: 0 })
+      .returning({ id: modules.id });
+
+    await tx.insert(lessons).values({
+      moduleId: module!.id,
+      title: sample.article.title,
+      type: 'article',
+      position: 0,
+      articleBody: sample.article.body,
+    });
   });
 }
 

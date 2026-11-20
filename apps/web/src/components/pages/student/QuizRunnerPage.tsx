@@ -22,7 +22,7 @@ import {
 } from '@/lib/api';
 
 export const QuizRunnerPage: React.FC = () => {
-  const { quizId } = useParams<{ quizId: string }>();
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
   const [quiz, setQuiz] = useState<Quiz | null>(null);
@@ -35,14 +35,14 @@ export const QuizRunnerPage: React.FC = () => {
   const [result, setResult] = useState<QuizResult | null>(null);
 
   const loadQuiz = useCallback(async () => {
-    if (!quizId) return;
+    if (!id) return;
     setIsLoading(true);
     setError(null);
     setResult(null);
     setCurrentIndex(0);
     setAnswers({});
     try {
-      const q = await getQuizById(quizId);
+      const q = await getQuizById(id);
       setQuiz(q);
     } catch (err) {
       setError(
@@ -51,7 +51,7 @@ export const QuizRunnerPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [quizId]);
+  }, [id]);
 
   useEffect(() => {
     void loadQuiz();

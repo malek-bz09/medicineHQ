@@ -1,10 +1,10 @@
 'use client';
 
-import { getTranslations } from 'next-intl/server';
+import { useTranslations } from 'next-intl';
 
 /** Route placeholder so the whole app tree builds before features land. */
-export async function ScaffoldPage() {
-  const t = await getTranslations('common');
+export function ScaffoldPage() {
+  const t = useTranslations('common');
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col justify-center gap-3 px-6 py-16">

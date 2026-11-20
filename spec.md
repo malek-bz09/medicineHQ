@@ -358,7 +358,7 @@ These routes require `requireOnboarded` (any status except `incomplete`); a visi
 ### QCM bank
 
 - Every QCM lesson of a published course is listed in the bank (`GET /qcms`, page `/qcm`). The list never contains questions or options.
-- Opening a bank QCM (`/qcm/[lessonId]`) enrolls the student in the parent course first (web calls `POST /courses/:id/enroll`), then renders the QCM player; the API does not auto-enroll. Access rules (enrollment + year rule) are unchanged, so attempts count for the parent course's progress.
+- Opening a bank QCM (`/qcm/[id]`) enrolls the student in the parent course first (web calls `POST /courses/:id/enroll`), then renders the QCM player; the API does not auto-enroll. Access rules (enrollment + year rule) are unchanged, so attempts count for the parent course's progress.
 - Random mixed quizzes across QCMs are out of scope.
 
 ### Course lifecycle
@@ -467,7 +467,7 @@ Slides display in the browser's PDF viewer (iframe on the signed URL). Images (j
 | Area | Routes |
 |---|---|
 | Public | `/` (landing: what the platform offers, sign-up and sign-in; no course or opportunity data) · `/login` · `/register` · `/verify-email` · `/forgot-password` · `/reset-password` |
-| Signed in (onboarded) | `/courses` (Theoretical / Practical tabs, "Year N+", "Paid · N DZD" and "Free" badges) · `/courses/[slug]` (enroll button, or the locked reason: pending validation, year, "Contact the admin to unlock") · `/teachers/[id]` · `/qcm` · `/qcm/[lessonId]` · `/opportunities` |
+| Signed in (onboarded) | `/courses` (Theoretical / Practical tabs, "Year N+", "Paid · N DZD" and "Free" badges) · `/courses/[slug]` (enroll button, or the locked reason: pending validation, year, "Contact the admin to unlock") · `/teachers/[id]` · `/qcm` · `/qcm/[id]` · `/qcm/lesson/[lessonId]` · `/opportunities` |
 | Onboarding | `/onboarding` (role-specific form + document upload) |
 | Learner (validated student or teacher) | `/learn` (Continue learning + my courses) · `/learn/[courseSlug]/[lessonId]` (player: YouTube, uploaded video, slides, image or file, article, external link; QCM lessons render the QCM player and results) · `/opportunities/new` · `/me/opportunities` |
 | Profile (every onboarded user) | `/account`: status, review comment, re-upload, language; students: my courses with progress and my opportunity posts; teachers: courses I authored (with status), courses I follow (with progress) and my opportunity posts |

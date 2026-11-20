@@ -1,3 +1,5 @@
-import { ScaffoldPage } from '@/components/scaffold-page';
+import { OnboardingPage } from '@/components/pages/onboarding/OnboardingPage';
 
-export default ScaffoldPage;
+export default function Page() {
+  return <OnboardingPage />;
+}

@@ -1,5 +1,3 @@
-import { CourseDetailPage } from '@/components/pages/student/CourseDetailPage';
+import { ScaffoldPage } from '@/components/scaffold-page';
 
-export default function Page() {
-  return <CourseDetailPage />;
-}
+export default ScaffoldPage;

@@ -1,88 +1,40 @@
-'use client';
+import { Slot } from '@radix-ui/react-slot';
+import { cva, type VariantProps } from 'class-variance-authority';
+import type { ComponentProps } from 'react';
+import { cn } from '@/lib/utils';
 
-import React from 'react';
-import { Spinner } from './Spinner';
-
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'inverse' | 'danger';
-export type ButtonSize = 'sm' | 'md' | 'lg';
-
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  isLoading?: boolean;
-  leftIcon?: React.ReactNode;
-  rightIcon?: React.ReactNode;
-  fullWidth?: boolean;
-}
-
-const variantClasses: Record<ButtonVariant, string> = {
-  primary:
-    'origami-grad-deep text-ink-inverse border border-transparent hover:opacity-95 shadow-[var(--shadow-layer)]',
-  secondary:
-    'bg-surface-secondary text-ink-primary border border-line-default hover:bg-surface-tertiary hover:border-line-strong',
-  outline:
-    'bg-surface-primary text-ink-primary border border-line-default hover:bg-surface-secondary hover:border-brand-azure',
-  ghost:
-    'bg-transparent text-ink-secondary border border-transparent hover:bg-surface-secondary hover:text-ink-primary',
-  inverse:
-    'bg-surface-primary text-brand-navy border border-transparent hover:bg-surface-secondary shadow-[var(--shadow-layer)]',
-  danger:
-    'bg-[var(--color-semantic-danger-bg)] text-[var(--color-semantic-danger-text)] border border-[var(--color-semantic-danger-border)] hover:opacity-90',
-};
-
-const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'min-h-[40px] px-[var(--space-4)] py-[var(--space-2)] text-sm gap-[var(--space-2)]',
-  md: 'min-h-[44px] px-[var(--space-5)] py-[var(--space-2)] text-sm gap-[var(--space-2)]',
-  lg: 'min-h-[48px] px-[var(--space-6)] py-[var(--space-3)] text-base gap-[var(--space-3)]',
-};
-
-export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  (
-    {
-      variant = 'primary',
-      size = 'md',
-      isLoading = false,
-      leftIcon,
-      rightIcon,
-      fullWidth = false,
-      disabled,
-      className = '',
-      children,
-      type = 'button',
-      ...props
+const buttonVariants = cva(
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  {
+    variants: {
+      variant: {
+        default: 'bg-primary text-white hover:bg-primary-deep',
+        outline: 'border border-border bg-surface text-foreground hover:bg-primary-light',
+        ghost: 'text-foreground hover:bg-primary-light',
+        destructive: 'bg-error text-white hover:opacity-90',
+      },
+      size: {
+        default: 'h-10 px-4 py-2',
+        sm: 'h-9 px-3',
+        lg: 'h-11 px-6',
+        icon: 'size-10',
+      },
     },
-    ref
-  ) => {
-    const isDisabled = disabled || isLoading;
-
-    return (
-      <button
-        ref={ref}
-        type={type}
-        disabled={isDisabled}
-        className={[
-          'inline-flex items-center justify-center font-semibold font-[var(--font-display)]',
-          'rounded-[var(--radius-sm)] whitespace-nowrap shrink-0 origami-transition cursor-pointer',
-          'disabled:opacity-55 disabled:cursor-not-allowed active:scale-[0.99]',
-          variantClasses[variant],
-          sizeClasses[size],
-          fullWidth ? 'w-full' : '',
-          className,
-        ]
-          .filter(Boolean)
-          .join(' ')}
-        {...props}
-      >
-        {isLoading ? (
-          <Spinner size="sm" tone="current" label="Traitement" />
-        ) : (
-          leftIcon && <span className="inline-flex shrink-0">{leftIcon}</span>
-        )}
-        <span className="truncate">{children}</span>
-        {!isLoading && rightIcon && <span className="inline-flex shrink-0">{rightIcon}</span>}
-      </button>
-    );
-  }
+    defaultVariants: {
+      variant: 'default',
+      size: 'default',
+    },
+  },
 );
 
-Button.displayName = 'Button';
+export type ButtonProps = ComponentProps<'button'> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean;
+  };
+
+export function Button({ className, variant, size, asChild = false, ...props }: ButtonProps) {
+  const Comp = asChild ? Slot : 'button';
+  return <Comp className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+}
+
+export { buttonVariants };

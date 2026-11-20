@@ -38,6 +38,3 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
   return (await response.json()) as T;
 }
-
-export * from './api/index';
-

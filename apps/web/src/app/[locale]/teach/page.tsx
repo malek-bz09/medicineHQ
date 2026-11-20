@@ -1,5 +1,3 @@
-import { CreatorDashboardPage } from '@/components/pages/creator/CreatorDashboardPage';
+import { ScaffoldPage } from '@/components/scaffold-page';
 
-export default function Page() {
-  return <CreatorDashboardPage />;
-}
+export default ScaffoldPage;

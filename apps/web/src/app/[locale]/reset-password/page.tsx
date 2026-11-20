@@ -1,5 +1,3 @@
-import { ResetPasswordPage } from '@/components/pages/auth/ResetPasswordPage';
+import { ScaffoldPage } from '@/components/scaffold-page';
 
-export default function Page() {
-  return <ResetPasswordPage />;
-}
+export default ScaffoldPage;

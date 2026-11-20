@@ -1,5 +1,3 @@
-import { AdminDashboardPage } from '@/components/admin/AdminDashboardPage';
+import { ScaffoldPage } from '@/components/scaffold-page';
 
-export default function Page() {
-  return <AdminDashboardPage />;
-}
+export default ScaffoldPage;

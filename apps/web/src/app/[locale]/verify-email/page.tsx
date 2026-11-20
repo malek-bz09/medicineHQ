@@ -1,5 +1,3 @@
-import { VerifyEmailPage } from '@/components/pages/auth/VerifyEmailPage';
+import { ScaffoldPage } from '@/components/scaffold-page';
 
-export default function Page() {
-  return <VerifyEmailPage />;
-}
+export default ScaffoldPage;

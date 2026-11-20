@@ -101,17 +101,5 @@ docker compose down -v           # stop and drop the Postgres volume
 
 ## Status
 
-The admin and super-admin dashboard UI is available under `/fr/admin` and `/ar/admin`.
-Its review queues and operations currently use demo data because the API admin modules are
-still stubs. In mock-auth mode, admins created by a super admin can sign in with the created
-credentials; those demo accounts are stored in the browser. The production admin-creation,
-review, and permission APIs still need to be implemented before these mock actions can manage
-real accounts or content. Admin route visibility is also enforced in the UI; sensitive API
-operations must continue to enforce permissions server-side.
-
-For a local mock-mode preview, sign in with `superadmin@medhq.demo` and `DemoAdmin123!`.
-This demo-only super-admin account is not valid when mock auth is disabled and must not be used
-for production access.
-
-Other routes and services may still be scaffolded with TODOs that point at the matching
-section of `spec.md`. Features land feature by feature, contract first.
+Scaffold only: routes, modules, middleware and services are stubbed with TODOs that point at
+the matching section of `spec.md`. Features land feature by feature, contract first.

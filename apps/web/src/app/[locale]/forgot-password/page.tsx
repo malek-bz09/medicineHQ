@@ -1,5 +1,3 @@
-import { ForgotPasswordPage } from '@/components/pages/auth/ForgotPasswordPage';
+import { ScaffoldPage } from '@/components/scaffold-page';
 
-export default function Page() {
-  return <ForgotPasswordPage />;
-}
+export default ScaffoldPage;

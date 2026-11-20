@@ -1,3 +1,5 @@
-import { ScaffoldPage } from '@/components/scaffold-page';
+import { QuizBankPage } from '@/components/pages/student/QuizBankPage';
 
-export default ScaffoldPage;
+export default function Page() {
+  return <QuizBankPage />;
+}

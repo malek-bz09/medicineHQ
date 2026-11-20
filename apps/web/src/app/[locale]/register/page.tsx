@@ -1,3 +1,5 @@
-import { ScaffoldPage } from '@/components/scaffold-page';
+import { SignUpPage } from '@/components/pages/auth/SignUpPage';
 
-export default ScaffoldPage;
+export default function Page() {
+  return <SignUpPage />;
+}

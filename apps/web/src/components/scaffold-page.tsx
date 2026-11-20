@@ -1,3 +1,5 @@
+'use client';
+
 import { getTranslations } from 'next-intl/server';
 
 /** Route placeholder so the whole app tree builds before features land. */

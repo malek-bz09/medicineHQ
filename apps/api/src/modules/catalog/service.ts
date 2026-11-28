@@ -163,7 +163,7 @@ export async function getCourseDetail(slug: string, viewer: CatalogViewer): Prom
     .limit(1);
   if (!row) throw errors.notFound('Course not found');
 
-  const [moduleRows, lessonRows] = await Promise.all([
+  const [moduleRows, lessonRows, courseContent] = await Promise.all([
     db
       .select({ id: modules.id, title: modules.title, position: modules.position })
       .from(modules)
@@ -182,6 +182,11 @@ export async function getCourseDetail(slug: string, viewer: CatalogViewer): Prom
       .innerJoin(modules, eq(modules.id, lessons.moduleId))
       .where(eq(modules.courseId, row.id))
       .orderBy(asc(lessons.position), asc(lessons.id)),
+    db
+      .select({ objectives: courses.objectives })
+      .from(courses)
+      .where(eq(courses.id, row.id))
+      .limit(1),
   ]);
 
   const curriculum: CurriculumModule[] = moduleRows.map((module) => ({
@@ -199,7 +204,11 @@ export async function getCourseDetail(slug: string, viewer: CatalogViewer): Prom
       })),
   }));
 
-  const detail: CourseDetail = { ...toCard(row), modules: curriculum };
+  const detail: CourseDetail = {
+    ...toCard(row),
+    modules: curriculum,
+    objectives: courseContent[0]?.objectives ?? [],
+  };
   if (!viewer) return detail;
 
   const ctx = await loadCourseAccessContext(db, viewer.id, { id: row.id, authorId: row.authorId });

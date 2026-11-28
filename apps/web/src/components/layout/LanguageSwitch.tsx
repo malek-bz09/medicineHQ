@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Languages } from 'lucide-react';
+import { TranslateIcon } from '@phosphor-icons/react';
 import { useLocale } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/navigation';
 
@@ -23,7 +23,7 @@ export function LanguageSwitch({ className = '' }: { className?: string }) {
       aria-label={locale === 'fr' ? 'Passer en arabe' : 'Passer en français'}
       title={locale === 'fr' ? 'العربية' : 'Français'}
     >
-      <Languages className="h-5 w-5" strokeWidth={1.75} />
+      <TranslateIcon className="h-5 w-5" />
     </button>
   );
 }

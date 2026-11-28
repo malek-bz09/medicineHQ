@@ -3,7 +3,7 @@
 import React from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeftIcon } from '@phosphor-icons/react';
 import { Card, MedHQLogo } from '@/components/ui';
 import { LanguageSwitch } from './LanguageSwitch';
 import { PageContainer } from './PageContainer';
@@ -47,7 +47,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
                 to="/"
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-brand-azure origami-transition whitespace-nowrap shrink-0"
               >
-                <ArrowLeft className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
+                <ArrowLeftIcon className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
                 <span>{isAr ? 'العودة للرئيسية' : 'Retour à l’accueil'}</span>
               </Link>
             </div>

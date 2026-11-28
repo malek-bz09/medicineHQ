@@ -2,7 +2,12 @@
 
 import React from 'react';
 import { useNavigate } from '@/i18n/navigation';
-import { BookOpen, CheckCircle2, GraduationCap, Stethoscope } from 'lucide-react';
+import {
+  BookOpenIcon,
+  CheckCircleIcon,
+  GraduationCapIcon,
+  StethoscopeIcon,
+} from '@phosphor-icons/react';
 import { DashboardLayout } from '@/components/layout';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
@@ -24,7 +29,7 @@ export const ApprovedSpacePage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3 mb-[var(--space-4)]">
               <Badge
                 variant="info"
-                icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                icon={<CheckCircleIcon className="h-3.5 w-3.5" />}
                 className="!bg-surface-primary !text-brand-navy"
               >
                 Compte approuvé
@@ -55,9 +60,9 @@ export const ApprovedSpacePage: React.FC = () => {
           <div>
             <div className="text-brand-azure mb-[var(--space-3)]">
               {isTeacher ? (
-                <Stethoscope className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+                <StethoscopeIcon className="h-7 w-7" aria-hidden="true" />
               ) : (
-                <GraduationCap className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+                <GraduationCapIcon className="h-7 w-7" aria-hidden="true" />
               )}
             </div>
             <h3 className="text-lg font-bold text-ink-primary">
@@ -87,7 +92,7 @@ export const ApprovedSpacePage: React.FC = () => {
 
           <Alert variant="info" className="!p-[var(--space-3)]">
             <span className="inline-flex items-center gap-1.5 text-xs">
-              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <BookOpenIcon className="h-3.5 w-3.5 shrink-0" />
               Phase 1 active : Authentification, Onboarding & Gardes de routes.
             </span>
           </Alert>

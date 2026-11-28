@@ -7,15 +7,15 @@ import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
-  ArrowRight,
-  Clock,
-  Eye,
-  EyeOff,
-  GraduationCap,
-  Lock,
-  Mail,
-  Stethoscope,
-} from 'lucide-react';
+  ArrowRightIcon,
+  ClockIcon,
+  EnvelopeSimpleIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  GraduationCapIcon,
+  LockIcon,
+  StethoscopeIcon,
+} from '@phosphor-icons/react';
 import {
   SignupStatusCard,
   SignupStatusOverlay,
@@ -35,30 +35,13 @@ import {
 import type { UploadedFileItem } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiError, USE_MOCKS } from '@/services/apiClient';
-import { authService } from '@/services/authService';
+import { authService, getDestinationForAccountStatus } from '@/services/authService';
 import {
   ACADEMIC_LEVELS_STUDENT,
   MEDICAL_MAJORS,
   MEDICAL_UNIVERSITIES,
 } from '@/services/mocks/mockData';
-import type { AccountStatus, UploadedDocumentMeta, User } from '@/types';
-
-export function getDestinationForAccountStatus(status: AccountStatus): string {
-  switch (status) {
-    case 'unverified':
-      return '/verify-email';
-    case 'onboarding_required':
-      return '/onboarding';
-    case 'pending':
-      return '/onboarding/pending';
-    case 'refused':
-      return '/onboarding/refused';
-    case 'suspended':
-      return '/onboarding/suspended';
-    case 'approved':
-      return '/learn';
-  }
-}
+import type { UploadedDocumentMeta, User } from '@/types';
 
 /* ============================================================================
  * PENDING REGISTRATION CONFIRMATION CARD
@@ -164,9 +147,8 @@ export const SignInForm: React.FC<SignInFormProps> = ({
       {pendingApprovalNotice && (
         <Card variant="layered" padding="md">
           <div className="flex items-start gap-[var(--space-3)]">
-            <Clock
+            <ClockIcon
               className="h-5 w-5 text-brand-azure shrink-0 mt-0.5"
-              strokeWidth={1.75}
               aria-hidden="true"
             />
             <div className="flex flex-col gap-[var(--space-2)]">
@@ -194,7 +176,7 @@ export const SignInForm: React.FC<SignInFormProps> = ({
         placeholder={isAr ? 'name@example.com' : 'prenom.nom@faculte-medecine.edu'}
         autoComplete="email"
         required
-        leftIcon={<Mail className="h-4 w-4" strokeWidth={1.75} />}
+        leftIcon={<EnvelopeSimpleIcon className="h-4 w-4" />}
         error={errors.email?.message}
         {...register('email')}
       />
@@ -206,7 +188,7 @@ export const SignInForm: React.FC<SignInFormProps> = ({
           placeholder={isAr ? 'أدخل كلمة المرور' : 'Votre mot de passe'}
           autoComplete="current-password"
           required
-          leftIcon={<Lock className="h-4 w-4" strokeWidth={1.75} />}
+          leftIcon={<LockIcon className="h-4 w-4" />}
           error={errors.password?.message}
           rightSlot={
             <Button
@@ -226,9 +208,9 @@ export const SignInForm: React.FC<SignInFormProps> = ({
               onClick={() => setShowPassword((prev) => !prev)}
             >
               {showPassword ? (
-                <EyeOff className="h-4 w-4" strokeWidth={1.75} />
+                <EyeSlashIcon className="h-4 w-4" />
               ) : (
-                <Eye className="h-4 w-4" strokeWidth={1.75} />
+                <EyeIcon className="h-4 w-4" />
               )}
             </Button>
           }
@@ -567,12 +549,12 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
             {
               id: 'student',
               label: 'Étudiant(e)',
-              icon: <GraduationCap className="h-4 w-4" strokeWidth={1.75} />,
+              icon: <GraduationCapIcon className="h-4 w-4" />,
             },
             {
               id: 'teacher',
               label: 'Enseignant(e)',
-              icon: <Stethoscope className="h-4 w-4" strokeWidth={1.75} />,
+              icon: <StethoscopeIcon className="h-4 w-4" />,
             },
           ]}
         />
@@ -632,9 +614,9 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
               onClick={() => setShowPassword((prev) => !prev)}
             >
               {showPassword ? (
-                <EyeOff className="h-4 w-4" strokeWidth={1.75} />
+                <EyeSlashIcon className="h-4 w-4" />
               ) : (
-                <Eye className="h-4 w-4" strokeWidth={1.75} />
+                <EyeIcon className="h-4 w-4" />
               )}
             </Button>
           }
@@ -848,7 +830,7 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({
                 className="inline-flex items-center gap-1 font-semibold text-brand-azure hover:underline"
               >
                 <span>Ouvrir le lien de réinitialisation (Mock)</span>
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <ArrowRightIcon className="h-3.5 w-3.5" />
               </Link>
             </p>
           )}
@@ -861,7 +843,7 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({
         placeholder="prenom.nom@faculte-medecine.edu"
         autoComplete="email"
         required
-        leftIcon={<Mail className="h-4 w-4" strokeWidth={1.75} />}
+        leftIcon={<EnvelopeSimpleIcon className="h-4 w-4" />}
         error={errors.email?.message}
         {...register('email')}
       />

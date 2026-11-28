@@ -1,7 +1,12 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowDownToLine, CreditCard, TrendingUp, Wallet } from 'lucide-react';
+import {
+  CreditCardIcon,
+  DownloadSimpleIcon,
+  TrendUpIcon,
+  WalletIcon,
+} from '@phosphor-icons/react';
 import { Alert, Badge, Button, Card, Input, Select } from '@/components/ui';
 import {
   Dialog,
@@ -84,7 +89,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <span className="block text-xs font-semibold text-ink-muted">Revenu brut cumulé</span>
-              <TrendingUp className="mt-2 h-5 w-5 text-brand-azure" strokeWidth={1.85} />
+              <TrendUpIcon className="mt-2 h-5 w-5 text-brand-azure" />
             </div>
             <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-navy leading-none">
               {revenue.grossRevenue.toLocaleString('fr-FR')} €
@@ -104,7 +109,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
               <span className="block text-xs font-semibold text-ink-muted">
                 Net enseignant (85 %)
               </span>
-              <Wallet className="mt-2 h-5 w-5 text-brand-azure" strokeWidth={1.85} />
+              <WalletIcon className="mt-2 h-5 w-5 text-brand-azure" />
             </div>
             <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-navy leading-none">
               {revenue.netRevenue.toLocaleString('fr-FR')} €
@@ -126,7 +131,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <span className="block text-xs font-semibold text-ink-muted">Solde disponible</span>
-              <CreditCard className="mt-2 h-5 w-5 text-brand-azure" strokeWidth={1.85} />
+              <CreditCardIcon className="mt-2 h-5 w-5 text-brand-azure" />
             </div>
             <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-azure leading-none">
               {revenue.availableBalance.toLocaleString('fr-FR')} €
@@ -139,7 +144,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
               fullWidth
               className="!min-h-[34px] !px-3 text-xs"
               disabled={revenue.availableBalance <= 0}
-              leftIcon={<ArrowDownToLine className="h-3.5 w-3.5" />}
+              leftIcon={<DownloadSimpleIcon className="h-3.5 w-3.5" />}
               onClick={() => {
                 setPayoutError(null);
                 setPayoutAmount(String(revenue.availableBalance));
@@ -155,7 +160,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <span className="block text-xs font-semibold text-ink-muted">En validation</span>
-              <Wallet className="mt-2 h-5 w-5 text-ink-muted" strokeWidth={1.85} />
+              <WalletIcon className="mt-2 h-5 w-5 text-ink-muted" />
             </div>
             <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-ink-primary leading-none">
               {revenue.pendingBalance.toLocaleString('fr-FR')} €

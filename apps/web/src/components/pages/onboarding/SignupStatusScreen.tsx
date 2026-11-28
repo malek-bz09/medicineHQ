@@ -2,7 +2,12 @@
 
 import React from 'react';
 import { useSearchParams } from '@/i18n/navigation';
-import { Check, Clock, X } from 'lucide-react';
+import {
+  CheckIcon,
+  ClockIcon,
+  XIcon,
+  type IconWeight,
+} from '@phosphor-icons/react';
 import type { AccountStatus } from '@/types';
 
 export type SignupStatusVariant = 'pending' | 'success' | 'failed';
@@ -16,26 +21,26 @@ export function mapAccountStatusToSignupStatus(status?: AccountStatus): SignupSt
 const STATUS_CONFIG: Record<
   SignupStatusVariant,
   {
-    icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>;
+    icon: React.ComponentType<{ className?: string; weight?: IconWeight; 'aria-hidden'?: boolean }>;
     circleClass: string;
     title: string;
     message: string;
   }
 > = {
   pending: {
-    icon: Clock,
+    icon: ClockIcon,
     circleClass: 'bg-amber-100 text-amber-600',
     title: 'Inscription en attente',
     message: 'Votre demande est en cours de validation par notre équipe.',
   },
   success: {
-    icon: Check,
+    icon: CheckIcon,
     circleClass: 'bg-emerald-100 text-emerald-600',
     title: 'Inscription validée',
     message: 'Votre compte a été approuvé avec succès.',
   },
   failed: {
-    icon: X,
+    icon: XIcon,
     circleClass: 'bg-red-100 text-red-600',
     title: 'Inscription refusée',
     message: 'Votre demande d’inscription n’a pas été acceptée.',
@@ -55,7 +60,7 @@ export const SignupStatusCard: React.FC<SignupStatusCardProps> = ({ status }) =>
       <div
         className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${config.circleClass}`}
       >
-        <Icon className="h-6 w-6" strokeWidth={2} aria-hidden />
+        <Icon className="h-6 w-6" aria-hidden />
       </div>
 
       <h1 className="mt-4 text-lg font-bold text-ink-primary leading-snug">

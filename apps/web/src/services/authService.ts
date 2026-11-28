@@ -21,6 +21,23 @@ const MOCK_REGISTERED_ACCOUNTS_KEY = 'medhq_mock_registered_accounts';
 const DEMO_SUPER_ADMIN_EMAIL = 'superadmin@medhq.demo';
 const DEMO_SUPER_ADMIN_PASSWORD = 'DemoAdmin123!';
 
+export function getDestinationForAccountStatus(status: AccountStatus) {
+  switch (status) {
+    case 'unverified':
+      return '/verify-email';
+    case 'onboarding_required':
+      return '/onboarding';
+    case 'pending':
+      return '/onboarding/pending';
+    case 'refused':
+      return '/onboarding/refused';
+    case 'suspended':
+      return '/onboarding/suspended';
+    case 'approved':
+      return '/learn';
+  }
+}
+
 interface StoredMockAccount {
   password: string;
   user: User;

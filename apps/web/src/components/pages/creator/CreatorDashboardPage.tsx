@@ -139,7 +139,7 @@ export const CreatorDashboardPage: React.FC = () => {
         revenueData,
       ] = await Promise.all([
         getCreatorOverview(teacher.id),
-        getCreatorCourses(teacher.id),
+        getCreatorCourses(teacher.id, teacher),
         getCreatorLiveSessions(teacher.id),
         getCreatorQuestions(teacher.id),
         getCreatorBooks(teacher.id),

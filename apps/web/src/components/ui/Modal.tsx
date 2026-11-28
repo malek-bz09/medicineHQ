@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId } from 'react';
-import { X } from 'lucide-react';
+import { XIcon } from '@phosphor-icons/react';
 import { Button } from './button';
 
 export interface ModalProps {
@@ -96,7 +96,7 @@ export const Modal: React.FC<ModalProps> = ({
             aria-label="Fermer la fenêtre"
             className="!px-2.5"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <XIcon className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
 

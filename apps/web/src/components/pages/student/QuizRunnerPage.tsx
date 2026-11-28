@@ -1,15 +1,21 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from '@/i18n/navigation';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from '@/i18n/navigation';
 import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  RefreshCw,
-  RotateCcw,
-  XCircle,
-} from 'lucide-react';
+  ArrowCounterClockwiseIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowsClockwiseIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  ExamIcon,
+  HourglassIcon,
+  PlayIcon,
+  TimerIcon,
+  WarningIcon,
+  XCircleIcon,
+} from '@phosphor-icons/react';
 import { StudentShell } from '@/components/layout';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { Progress } from '@/components/ui/shadcn/progress';
@@ -21,18 +27,49 @@ import {
   type QuizResult,
 } from '@/lib/api';
 
-export const QuizRunnerPage: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+const DIFFICULTY_VARIANTS: Record<Quiz['difficulty'], 'neutral' | 'info' | 'warning'> = {
+  Fondamental: 'neutral',
+  Intermédiaire: 'info',
+  'Clinique avancé': 'warning',
+};
+
+export interface QuizRunnerPageProps {
+  embedded?: boolean;
+  quizIdProp?: string;
+  onClose?: () => void;
+  autoStart?: boolean;
+}
+
+export const QuizRunnerPage: React.FC<QuizRunnerPageProps> = ({
+  embedded = false,
+  quizIdProp,
+  onClose,
+  autoStart = false,
+}) => {
+  const params = useParams<{ id?: string }>();
+  const id = quizIdProp || params.id;
+  const [searchParams] = useSearchParams();
+  const shouldAutoStart = autoStart || searchParams.get('start') === '1';
   const navigate = useNavigate();
 
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Exam and timer states
+  const [isStarted, setIsStarted] = useState(false);
+  const [secondsRemaining, setSecondsRemaining] = useState<number>(600);
+  const [hasTimeExpired, setHasTimeExpired] = useState(false);
+  const [timeSpentSeconds, setTimeSpentSeconds] = useState<number>(0);
+  const [startTime, setStartTime] = useState<number | null>(null);
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<QuizResult | null>(null);
+
+  const durationMinutes = quiz?.timeLimitMinutes || quiz?.estimatedMinutes || 10;
+  const totalDurationSeconds = durationMinutes * 60;
 
   const loadQuiz = useCallback(async () => {
     if (!id) return;
@@ -41,9 +78,21 @@ export const QuizRunnerPage: React.FC = () => {
     setResult(null);
     setCurrentIndex(0);
     setAnswers({});
+    setIsStarted(false);
+    setHasTimeExpired(false);
+    setTimeSpentSeconds(0);
+    setStartTime(null);
+
     try {
       const q = await getQuizById(id);
       setQuiz(q);
+      const mins = q.timeLimitMinutes || q.estimatedMinutes || 10;
+      setSecondsRemaining(mins * 60);
+
+      if (shouldAutoStart) {
+        setIsStarted(true);
+        setStartTime(Date.now());
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Impossible de charger ce QCM.'
@@ -51,21 +100,62 @@ export const QuizRunnerPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [id]);
+  }, [id, shouldAutoStart]);
 
   useEffect(() => {
     void loadQuiz();
   }, [loadQuiz]);
 
+  // Actual countdown timer: ticks every second when quiz is actively running
+  useEffect(() => {
+    if (!isStarted || result || isSubmitting) return;
+
+    const timerId = setInterval(() => {
+      setSecondsRemaining((prev) => {
+        if (prev <= 1) {
+          clearInterval(timerId);
+          setHasTimeExpired(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timerId);
+  }, [isStarted, result, isSubmitting]);
+
+  // When time expires: automatic submission
+  useEffect(() => {
+    if (hasTimeExpired && isStarted && !result && !isSubmitting && quiz) {
+      void handleSubmitQuiz(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasTimeExpired, isStarted, result, isSubmitting, quiz]);
+
+  const handleStartQuiz = () => {
+    setIsStarted(true);
+    setStartTime(Date.now());
+    setSecondsRemaining(totalDurationSeconds);
+    setHasTimeExpired(false);
+    setCurrentIndex(0);
+  };
+
   const handleSelectOption = (questionId: string, optionId: string) => {
     setAnswers((prev) => ({ ...prev, [questionId]: optionId }));
   };
 
-  const handleSubmitQuiz = async () => {
-    if (!quiz) return;
+  const handleSubmitQuiz = async (autoSubmitted = false) => {
+    if (!quiz || isSubmitting) return;
     setIsSubmitting(true);
+
+    const elapsed = startTime
+      ? Math.max(1, Math.round((Date.now() - startTime) / 1000))
+      : Math.max(1, totalDurationSeconds - secondsRemaining);
+
+    setTimeSpentSeconds(elapsed);
+
     try {
-      const res = await submitQuizAttempt(quiz.id, answers);
+      const res = await submitQuizAttempt(quiz.id, answers, elapsed);
       setResult(res);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
@@ -77,27 +167,24 @@ export const QuizRunnerPage: React.FC = () => {
     setResult(null);
     setCurrentIndex(0);
     setAnswers({});
+    setIsStarted(false);
+    setHasTimeExpired(false);
+    setTimeSpentSeconds(0);
+    setStartTime(null);
+    setSecondsRemaining(totalDurationSeconds);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  return (
-    <StudentShell
-      breadcrumb={
-        <Link
-          to="/qcm"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-azure hover:underline"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Retour à la banque QCM</span>
-        </Link>
-      }
-      title={quiz?.title}
-      subtitle={
-        quiz ? `${quiz.specialty} · ${quiz.academicYear} · ${quiz.difficulty}` : undefined
-      }
-    >
+  const formatTime = (totalSeconds: number) => {
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  };
+
+  const runnerContent = (
+    <>
       {isLoading ? (
-        <div className="h-[380px] rounded-[var(--radius-md)] bg-surface-primary animate-pulse border border-line-subtle" />
+        <div className="h-[380px] rounded-[var(--radius-xl)] bg-surface-primary animate-pulse border border-line-subtle" />
       ) : error || !quiz ? (
         <Alert
           variant="danger"
@@ -106,7 +193,7 @@ export const QuizRunnerPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<RefreshCw className="h-4 w-4" />}
+              leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
               onClick={() => void loadQuiz()}
             >
               Réessayer
@@ -118,19 +205,36 @@ export const QuizRunnerPage: React.FC = () => {
       ) : result ? (
         /* RESULTS SCREEN */
         <div className="max-w-3xl mx-auto flex flex-col gap-[var(--space-6)]">
+          {hasTimeExpired && (
+            <Alert
+              variant="warning"
+              title="Temps alloué écoulé"
+            >
+              Le chronomètre est arrivé à expiration ({durationMinutes} minutes). Vos réponses enregistrées ont été automatiquement validées et soumises.
+            </Alert>
+          )}
+
           <Card variant="deep" padding="lg" className="shadow-[var(--shadow-soft)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--space-5)]">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-brand-sky">
-                  Résultats de l’évaluation
+                  Résultats de l’épreuve chronométrée
                 </p>
                 <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold text-ink-inverse font-[var(--font-mono)] tabular-nums">
                   Score : {result.score} / {result.total} ({result.percentage}%)
                 </h2>
-                <p className="mt-[var(--space-2)] text-sm text-ink-inverse-muted">
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-inverse-muted font-mono">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-brand-sky">
+                    <ClockIcon className="h-3.5 w-3.5" />
+                    Temps réalisé : {formatTime(timeSpentSeconds)} / {durationMinutes} min
+                  </span>
+                  <span>·</span>
+                  <span>{result.reviews.filter((r) => r.isCorrect).length} réponses correctes</span>
+                </div>
+                <p className="mt-[var(--space-3)] text-sm text-ink-inverse-muted">
                   {result.percentage >= 70
-                    ? 'Très bonne maîtrise clinique. Passez en revue les commentaires ci-dessous pour consolider vos acquis.'
-                    : 'Poursuivez votre entraînement en relisant attentivement les corrections argumentées ci-dessous.'}
+                    ? 'Excellente maîtrise clinique. Consultez le corrigé détaillé pour ancrer vos acquis.'
+                    : 'Poursuivez votre entraînement en analysant les explications pédagogiques ci-dessous.'}
                 </p>
               </div>
 
@@ -138,18 +242,21 @@ export const QuizRunnerPage: React.FC = () => {
                 <Button
                   variant="inverse"
                   size="md"
-                  leftIcon={<RotateCcw className="h-4 w-4" />}
+                  leftIcon={<ArrowCounterClockwiseIcon className="h-4 w-4" />}
                   onClick={handleRestart}
                 >
-                  Recommencer
+                  Refaire l’épreuve
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   className="!bg-transparent !text-ink-inverse !border-brand-sky/50 hover:!bg-brand-white/10"
-                  onClick={() => navigate('/qcm')}
+                  onClick={() => {
+                    if (onClose) onClose();
+                    else navigate('/qcm');
+                  }}
                 >
-                  Autres QCM
+                  Liste des QCM
                 </Button>
               </div>
             </div>
@@ -157,7 +264,7 @@ export const QuizRunnerPage: React.FC = () => {
 
           <div className="flex flex-col gap-[var(--space-4)]">
             <h3 className="text-lg font-bold text-ink-primary">
-              Correction détaillée question par question
+              Corrigé détaillé question par question
             </h3>
 
             {result.reviews.map((rev) => (
@@ -169,12 +276,12 @@ export const QuizRunnerPage: React.FC = () => {
                   {rev.isCorrect ? (
                     <Badge
                       variant="success"
-                      icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                      icon={<CheckCircleIcon className="h-3.5 w-3.5" />}
                     >
                       Réponse correcte
                     </Badge>
                   ) : (
-                    <Badge variant="danger" icon={<XCircle className="h-3.5 w-3.5" />}>
+                    <Badge variant="danger" icon={<XCircleIcon className="h-3.5 w-3.5" />}>
                       À revoir
                     </Badge>
                   )}
@@ -236,8 +343,108 @@ export const QuizRunnerPage: React.FC = () => {
             ))}
           </div>
         </div>
+      ) : !isStarted ? (
+        /* PRE-START SCREEN: Student clicks the button to launch the real timer */
+        <div className="max-w-2xl mx-auto flex flex-col gap-6 py-2">
+          <div className="glass-panel rounded-[var(--radius-xl)] p-6 sm:p-8 flex flex-col gap-6 shadow-[var(--shadow-soft)]">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-ink-muted">
+                  {quiz.specialty} · {quiz.academicYear}
+                </span>
+                <Badge variant={DIFFICULTY_VARIANTS[quiz.difficulty]}>
+                  {quiz.difficulty}
+                </Badge>
+              </div>
+
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-azure/10 text-brand-azure font-mono font-bold text-xs border border-brand-azure/20">
+                <ClockIcon className="h-3.5 w-3.5" />
+                <span>{durationMinutes} minutes allouées</span>
+              </div>
+            </div>
+
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-ink-primary leading-tight">
+                {quiz.title}
+              </h2>
+              <p className="mt-2 text-sm sm:text-base text-ink-secondary leading-relaxed">
+                {quiz.description}
+              </p>
+            </div>
+
+            {/* Exam Parameters Overview Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-4 rounded-[var(--radius-lg)] bg-surface-secondary/70 border border-line-subtle flex flex-col gap-1">
+                <div className="flex items-center gap-1.5 text-brand-azure">
+                  <TimerIcon className="h-4 w-4" />
+                  <span className="text-xs font-bold uppercase tracking-wider">Chronomètre</span>
+                </div>
+                <p className="text-xl font-extrabold text-ink-primary font-mono tabular-nums">
+                  {durationMinutes} min
+                </p>
+                <p className="text-[11px] text-ink-muted">
+                  Démarre dès le clic sur le bouton
+                </p>
+              </div>
+
+              <div className="p-4 rounded-[var(--radius-lg)] bg-surface-secondary/70 border border-line-subtle flex flex-col gap-1">
+                <div className="flex items-center gap-1.5 text-emerald-600">
+                  <ExamIcon className="h-4 w-4" />
+                  <span className="text-xs font-bold uppercase tracking-wider">Questions</span>
+                </div>
+                <p className="text-xl font-extrabold text-ink-primary font-mono tabular-nums">
+                  {quiz.questions.length} cas
+                </p>
+                <p className="text-[11px] text-ink-muted">
+                  Une seule réponse par question
+                </p>
+              </div>
+
+              <div className="p-4 rounded-[var(--radius-lg)] bg-surface-secondary/70 border border-line-subtle flex flex-col gap-1">
+                <div className="flex items-center gap-1.5 text-amber-600">
+                  <HourglassIcon className="h-4 w-4" />
+                  <span className="text-xs font-bold uppercase tracking-wider">Échéance</span>
+                </div>
+                <p className="text-xl font-extrabold text-ink-primary font-mono tabular-nums">
+                  Auto 00:00
+                </p>
+                <p className="text-[11px] text-ink-muted">
+                  Soumission automatique à l'échéance
+                </p>
+              </div>
+            </div>
+
+            {/* Previous attempt notice */}
+            {quiz.lastAttempt && (
+              <div className="p-3.5 rounded-[var(--radius-md)] bg-brand-azure/5 border border-brand-azure/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-ink-secondary">
+                  Dernier score obtenu sur cette série :
+                </span>
+                <span className="font-bold text-brand-azure font-mono tabular-nums">
+                  {quiz.lastAttempt.score} / {quiz.lastAttempt.total} ({quiz.lastAttempt.percentage}%)
+                </span>
+              </div>
+            )}
+
+            {/* Start Button CTA */}
+            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <p className="text-xs text-ink-muted max-w-sm leading-relaxed">
+                Le compte à rebours se déclenchera dès validation. Vous pourrez soumettre manuellement à tout moment ou attendre la fin du chronomètre.
+              </p>
+              <Button
+                variant="primary"
+                size="lg"
+                leftIcon={<PlayIcon weight="fill" className="h-5 w-5" />}
+                onClick={handleStartQuiz}
+                className="w-full sm:w-auto px-8 py-3 text-sm font-bold shadow-md hover:shadow-lg origami-transition shrink-0"
+              >
+                Commencer le QCM ({durationMinutes} min)
+              </Button>
+            </div>
+          </div>
+        </div>
       ) : (
-        /* QUESTION SCREEN (ONE QUESTION AT A TIME) */
+        /* QUESTION SCREEN (ONE QUESTION AT A TIME WITH LIVE COUNTDOWN TIMER) */
         (() => {
           const activeQuestion = quiz.questions[currentIndex];
           const selectedValue = answers[activeQuestion.id] || '';
@@ -247,19 +454,64 @@ export const QuizRunnerPage: React.FC = () => {
           const isLast = currentIndex === total - 1;
 
           return (
-            <div className="max-w-3xl mx-auto flex flex-col gap-[var(--space-5)]">
-              {/* Progress Card */}
-              <Card variant="default" padding="md">
-                <div className="flex items-center justify-between gap-3 text-xs mb-[var(--space-2)]">
-                  <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-navy">
-                    Question {currentIndex + 1} sur {total}
-                  </span>
-                  <span className="font-mono tabular-nums text-ink-muted">
-                    {answeredCount} / {total} répondu{answeredCount > 1 ? 'es' : 'e'}
-                  </span>
+            <div className="max-w-3xl mx-auto flex flex-col gap-[var(--space-4)]">
+              {/* Top Banner: Progress + Live Countdown Timer */}
+              <Card variant="default" padding="sm" className="shadow-xs">
+                <div className="flex items-center justify-between gap-3 mb-2">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-navy">
+                      Question {currentIndex + 1} / {total}
+                    </span>
+                    <span className="text-ink-muted">·</span>
+                    <span className="font-mono tabular-nums text-ink-muted">
+                      {answeredCount} répondu{answeredCount > 1 ? 'es' : 'e'}
+                    </span>
+                  </div>
+
+                  {/* Real Live Countdown Timer */}
+                  <div
+                    className={[
+                      'flex items-center gap-2 px-3 py-1 rounded-full border text-xs sm:text-sm font-mono font-bold tabular-nums transition-all',
+                      secondsRemaining <= 30
+                        ? 'bg-red-500/20 text-red-600 border-red-500/50 animate-pulse font-extrabold ring-2 ring-red-500/30'
+                        : secondsRemaining <= 120
+                          ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/40 animate-pulse'
+                          : 'bg-brand-azure/10 text-brand-navy dark:text-brand-sky border-brand-azure/20',
+                    ].join(' ')}
+                    role="timer"
+                    aria-live="polite"
+                    title="Temps restant pour compléter le QCM"
+                  >
+                    <ClockIcon
+                      className={[
+                        'h-4 w-4 shrink-0',
+                        secondsRemaining <= 30
+                          ? 'text-red-600 animate-spin'
+                          : secondsRemaining <= 120
+                            ? 'text-amber-600'
+                            : 'text-brand-azure',
+                      ].join(' ')}
+                    />
+                    <span>{formatTime(secondsRemaining)}</span>
+                    <span className="text-[10px] uppercase font-sans font-normal opacity-70 hidden sm:inline">
+                      restant
+                    </span>
+                  </div>
                 </div>
-                <Progress value={progressValue} />
+
+                <Progress value={progressValue} className="h-1.5" />
               </Card>
+
+              {/* Urgency Alert if under 1 minute */}
+              {secondsRemaining <= 60 && !hasTimeExpired && (
+                <div className="px-3.5 py-2 rounded-[var(--radius-md)] bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs text-amber-800 dark:text-amber-200">
+                  <span className="flex items-center gap-2 font-medium">
+                    <WarningIcon className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                    Attention : il vous reste moins d’une minute avant la validation automatique.
+                  </span>
+                  <span className="font-mono font-bold">{secondsRemaining}s</span>
+                </div>
+              )}
 
               {/* Question Card */}
               <Card variant="folded" padding="lg" className="shadow-[var(--shadow-soft)]">
@@ -316,7 +568,7 @@ export const QuizRunnerPage: React.FC = () => {
                   <Button
                     variant="outline"
                     size="md"
-                    leftIcon={<ArrowLeft className="h-4 w-4" />}
+                    leftIcon={<ArrowLeftIcon className="h-4 w-4" />}
                     disabled={currentIndex === 0}
                     onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
                   >
@@ -328,7 +580,7 @@ export const QuizRunnerPage: React.FC = () => {
                       <Button
                         variant="primary"
                         size="md"
-                        rightIcon={<ArrowRight className="h-4 w-4" />}
+                        rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                         onClick={() =>
                           setCurrentIndex((prev) => Math.min(total - 1, prev + 1))
                         }
@@ -340,8 +592,8 @@ export const QuizRunnerPage: React.FC = () => {
                         variant="primary"
                         size="md"
                         isLoading={isSubmitting}
-                        leftIcon={<CheckCircle2 className="h-4 w-4" />}
-                        onClick={() => void handleSubmitQuiz()}
+                        leftIcon={<CheckCircleIcon className="h-4 w-4" />}
+                        onClick={() => void handleSubmitQuiz(false)}
                       >
                         Soumettre le QCM
                       </Button>
@@ -353,6 +605,44 @@ export const QuizRunnerPage: React.FC = () => {
           );
         })()
       )}
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div className="w-full flex flex-col gap-4">
+        {quiz && !result && isStarted && (
+          <div className="pb-3 border-b border-line-subtle flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-ink-primary leading-tight">{quiz.title}</h2>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {quiz.specialty} · {quiz.academicYear} · {quiz.difficulty}
+              </p>
+            </div>
+          </div>
+        )}
+        {runnerContent}
+      </div>
+    );
+  }
+
+  return (
+    <StudentShell
+      breadcrumb={
+        <Link
+          to="/qcm"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-azure hover:underline"
+        >
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          <span>Retour à la banque QCM</span>
+        </Link>
+      }
+      title={quiz?.title}
+      subtitle={
+        quiz ? `${quiz.specialty} · ${quiz.academicYear} · ${quiz.difficulty} · ${durationMinutes} min de chronomètre` : undefined
+      }
+    >
+      {runnerContent}
     </StudentShell>
   );
 };

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Camera, CheckCircle2, Save } from 'lucide-react';
+import { CameraIcon, CheckCircleIcon, FloppyDiskIcon } from '@phosphor-icons/react';
 import { StudentShell } from '@/components/layout';
 import { ProfileIllustration } from '@/components/student/ProfileIllustration';
 import { Alert, Avatar, Button, Card, Input, Select } from '@/components/ui';
@@ -103,7 +103,7 @@ export const ProfilePage: React.FC = () => {
                   <p className="text-sm text-ink-secondary truncate">{user?.email}</p>
                   <div className="mt-[var(--space-3)] flex flex-wrap items-center gap-[var(--space-2)]">
                     <label className="inline-flex items-center gap-2 px-[var(--space-3)] py-[var(--space-2)] rounded-[var(--radius-sm)] border border-line-default bg-surface-primary hover:bg-surface-secondary text-xs font-semibold text-ink-primary cursor-pointer origami-transition">
-                      <Camera className="h-3.5 w-3.5 text-brand-azure" />
+                      <CameraIcon className="h-3.5 w-3.5 text-brand-azure" />
                       <span>Changer la photo</span>
                       <input
                         type="file"
@@ -217,9 +217,9 @@ export const ProfilePage: React.FC = () => {
                   variant="primary"
                   leftIcon={
                     savedNotice ? (
-                      <CheckCircle2 className="h-4 w-4" />
+                      <CheckCircleIcon className="h-4 w-4" />
                     ) : (
-                      <Save className="h-4 w-4" />
+                      <FloppyDiskIcon className="h-4 w-4" />
                     )
                   }
                 >

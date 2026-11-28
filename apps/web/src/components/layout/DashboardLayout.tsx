@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Link, useNavigate } from '@/i18n/navigation';
-import { LogOut } from 'lucide-react';
+import { SignOutIcon } from '@phosphor-icons/react';
 import { Avatar, Button, MedHQLogo } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { LanguageSwitch } from './LanguageSwitch';
@@ -65,7 +65,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               <Button
                 variant="outline"
                 size="sm"
-                leftIcon={<LogOut className="h-4 w-4" />}
+                leftIcon={<SignOutIcon className="h-4 w-4" />}
                 onClick={() => void handleSignOut()}
               >
                 Déconnexion

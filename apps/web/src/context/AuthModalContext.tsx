@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import { useLocale } from 'next-intl';
-import { ArrowRight, LogIn, UserPlus } from 'lucide-react';
+import { ArrowRightIcon, SignInIcon, UserPlusIcon } from '@phosphor-icons/react';
 import {
   SignupStatusOverlay,
   mapAccountStatusToSignupState,
@@ -116,9 +116,8 @@ export const AuthModalProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   className={`flex flex-col justify-between gap-[var(--space-4)] cursor-pointer ${isAr ? 'text-right' : 'text-left'}`}
                 >
                   <div>
-                    <LogIn
+                    <SignInIcon
                       className="h-6 w-6 text-brand-azure mb-[var(--space-3)]"
-                      strokeWidth={1.75}
                       aria-hidden="true"
                     />
                     <h3 className="text-base font-bold text-ink-primary">
@@ -132,7 +131,7 @@ export const AuthModalProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   </div>
                   <div className="flex items-center justify-between pt-[var(--space-3)] border-t border-line-subtle text-xs font-semibold text-brand-azure">
                     <span>{isAr ? 'متابعة الدخول' : 'Ouvrir la connexion'}</span>
-                    <ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    <ArrowRightIcon className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </div>
                 </Card>
 
@@ -151,9 +150,8 @@ export const AuthModalProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   className={`flex flex-col justify-between gap-[var(--space-4)] cursor-pointer ${isAr ? 'text-right' : 'text-left'}`}
                 >
                   <div>
-                    <UserPlus
+                    <UserPlusIcon
                       className="h-6 w-6 text-brand-navy mb-[var(--space-3)]"
-                      strokeWidth={1.75}
                       aria-hidden="true"
                     />
                     <h3 className="text-base font-bold text-ink-primary">
@@ -167,7 +165,7 @@ export const AuthModalProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   </div>
                   <div className="flex items-center justify-between pt-[var(--space-3)] border-t border-line-subtle text-xs font-semibold text-brand-navy">
                     <span>{isAr ? 'تقديم طلب جديد' : 'Créer un compte'}</span>
-                    <ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    <ArrowRightIcon className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </div>
                 </Card>
               </div>

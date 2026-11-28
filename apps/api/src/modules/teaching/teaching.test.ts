@@ -152,7 +152,13 @@ describe.skipIf(!hasTestDatabase)('teacher course builder (#27)', { timeout: 30_
 
   it('creates a draft with a unique slug from the title (201, no envelope)', async () => {
     const title = `Sémiologie générale ${tag}`;
-    const response = await call('POST', '/courses', teacher.cookie, courseInput({ title }));
+    const objectives = ['Interpréter les signes cliniques', 'Établir une conduite diagnostique'];
+    const response = await call(
+      'POST',
+      '/courses',
+      teacher.cookie,
+      courseInput({ title, objectives }),
+    );
     expect(response.status).toBe(201);
     expect(response.body).not.toHaveProperty('data');
     const first = teacherCourseDetailSchema.parse(response.body);
@@ -166,6 +172,7 @@ describe.skipIf(!hasTestDatabase)('teacher course builder (#27)', { timeout: 30_
       coverKey: null,
       lessonCount: 0,
       latestReview: null,
+      objectives,
       modules: [],
       publishedAt: null,
     });

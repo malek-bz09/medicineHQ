@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
+import { XIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 const Dialog = DialogPrimitive.Root;
@@ -46,7 +46,7 @@ const DialogContent = React.forwardRef<
         aria-label="Fermer"
         className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center text-ink-muted hover:text-ink-primary transition-colors cursor-pointer"
       >
-        <X className="h-4 w-4" strokeWidth={1.75} />
+        <XIcon className="h-4 w-4" />
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>

@@ -5,7 +5,14 @@ import { useNavigate } from '@/i18n/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, ArrowRight, Check, FileCheck2, GraduationCap, UserRound } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  GraduationCapIcon,
+  SealCheckIcon,
+  UserCircleIcon,
+} from '@phosphor-icons/react';
 import { DashboardLayout } from '@/components/layout';
 import {
   Alert,
@@ -49,9 +56,9 @@ const onboardingSchema = z.object({
 type OnboardingFormValues = z.infer<typeof onboardingSchema>;
 
 const STEPS = [
-  { id: 1, title: 'Informations personnelles', icon: UserRound },
-  { id: 2, title: 'Université & Spécialité', icon: GraduationCap },
-  { id: 3, title: 'Justificatifs officiels', icon: FileCheck2 },
+  { id: 1, title: 'Informations personnelles', icon: UserCircleIcon },
+  { id: 2, title: 'Université & Spécialité', icon: GraduationCapIcon },
+  { id: 3, title: 'Justificatifs officiels', icon: SealCheckIcon },
 ] as const;
 
 export const OnboardingPage: React.FC = () => {
@@ -214,9 +221,9 @@ export const OnboardingPage: React.FC = () => {
                     ].join(' ')}
                   >
                     {isCompleted ? (
-                      <Check className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                      <CheckIcon className="h-5 w-5" aria-hidden="true" />
                     ) : (
-                      <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                      <Icon className="h-5 w-5" aria-hidden="true" />
                     )}
                   </span>
                   <div className="min-w-0">
@@ -303,7 +310,7 @@ export const OnboardingPage: React.FC = () => {
                     type="button"
                     variant="primary"
                     size="md"
-                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                    rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                     onClick={() => void handleNextStep()}
                   >
                     Continuer vers l’université
@@ -382,7 +389,7 @@ export const OnboardingPage: React.FC = () => {
                   <Button
                     type="button"
                     variant="outline"
-                    leftIcon={<ArrowLeft className="h-4 w-4" />}
+                    leftIcon={<ArrowLeftIcon className="h-4 w-4" />}
                     onClick={() => setStep(1)}
                   >
                     Retour
@@ -390,7 +397,7 @@ export const OnboardingPage: React.FC = () => {
                   <Button
                     type="button"
                     variant="primary"
-                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                    rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                     onClick={() => void handleNextStep()}
                   >
                     Continuer vers les justificatifs
@@ -459,7 +466,7 @@ export const OnboardingPage: React.FC = () => {
                   <Button
                     type="button"
                     variant="outline"
-                    leftIcon={<ArrowLeft className="h-4 w-4" />}
+                    leftIcon={<ArrowLeftIcon className="h-4 w-4" />}
                     onClick={() => setStep(2)}
                     disabled={isSubmitting}
                   >

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useNavigate } from '@/i18n/navigation';
-import { Mail, ShieldAlert } from 'lucide-react';
+import { EnvelopeSimpleIcon, ShieldWarningIcon } from '@phosphor-icons/react';
 import { DashboardLayout } from '@/components/layout';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
@@ -16,12 +16,11 @@ export const AccountSuspendedPage: React.FC = () => {
       <div className="max-w-2xl mx-auto">
         <Card variant="folded" padding="lg" className="shadow-[var(--shadow-soft)]">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-[var(--space-5)]">
-            <ShieldAlert
+            <ShieldWarningIcon
               className="h-8 w-8 text-[var(--color-semantic-danger-text)]"
-              strokeWidth={1.75}
               aria-hidden="true"
             />
-            <Badge variant="danger" icon={<ShieldAlert className="h-3.5 w-3.5" />}>
+            <Badge variant="danger" icon={<ShieldWarningIcon className="h-3.5 w-3.5" />}>
               Compte suspendu
             </Badge>
           </div>
@@ -42,7 +41,7 @@ export const AccountSuspendedPage: React.FC = () => {
           <div className="mt-[var(--space-6)] pt-[var(--space-5)] border-t border-line-subtle flex flex-wrap items-center gap-[var(--space-3)]">
             <Button
               variant="primary"
-              leftIcon={<Mail className="h-4 w-4" />}
+              leftIcon={<EnvelopeSimpleIcon className="h-4 w-4" />}
               onClick={() => {
                 window.location.href = 'mailto:support@medhq.edu?subject=Suspension%20compte%20MedHQ';
               }}

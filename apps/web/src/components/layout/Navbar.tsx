@@ -4,14 +4,14 @@ import React, { useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link, useLocation, useNavigate } from '@/i18n/navigation';
 import {
-  BookOpen,
-  BriefcaseMedical,
-  GraduationCap,
-  Home,
-  LogOut,
-  UserPlus,
-  UserRound,
-} from 'lucide-react';
+  BookOpenIcon,
+  FirstAidKitIcon,
+  GraduationCapIcon,
+  HouseIcon,
+  SignOutIcon,
+  UserCircleIcon,
+  UserPlusIcon,
+} from '@phosphor-icons/react';
 import { Button, MedHQLogo, Modal } from '@/components/ui';
 import { useAuthModal } from '@/context/AuthModalContext';
 import { useAuth } from '@/hooks/useAuth';
@@ -140,7 +140,7 @@ export const HeroNavbar: React.FC = () => {
                 onClick={() => void signOut()}
                 className="hidden md:inline-flex !px-2 lg:!px-2.5"
               >
-                <LogOut className="h-4 w-4" strokeWidth={1.75} />
+                <SignOutIcon className="h-4 w-4" />
               </Button>
             </>
           ) : (
@@ -167,7 +167,7 @@ export const HeroNavbar: React.FC = () => {
                 onClick={() => openAuthModal('choose')}
                 className="sm:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-brand-navy hover:text-brand-azure transition-colors cursor-pointer"
               >
-                <UserPlus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                <UserPlusIcon className="h-5 w-5" aria-hidden="true" />
               </button>
             </>
           )}
@@ -300,7 +300,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onClick={() => void signOut()}
                     className="!px-2 lg:!px-2.5"
                   >
-                    <LogOut className="h-4 w-4" strokeWidth={1.75} />
+                    <SignOutIcon className="h-4 w-4" />
                   </Button>
                 </>
               ) : (
@@ -355,7 +355,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={() => openAuthModal('choose')}
                   className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-brand-navy hover:text-brand-azure transition-colors cursor-pointer"
                 >
-                  <UserPlus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  <UserPlusIcon className="h-5 w-5" aria-hidden="true" />
                 </button>
               )}
               </div>
@@ -375,7 +375,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={handleHomeClick}
             className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-ink-secondary hover:text-brand-azure origami-transition cursor-pointer"
           >
-            <Home className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            <HouseIcon className="h-5 w-5" aria-hidden="true" />
             <span className="text-[11px] font-medium whitespace-nowrap">{isAr ? 'الرئيسية' : 'Accueil'}</span>
           </button>
 
@@ -384,7 +384,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => handleAnchorClick('#categories')}
             className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-ink-secondary hover:text-brand-azure origami-transition cursor-pointer"
           >
-            <BookOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            <BookOpenIcon className="h-5 w-5" aria-hidden="true" />
             <span className="text-[11px] font-medium whitespace-nowrap">{isAr ? 'الدورات' : 'Cours'}</span>
           </button>
 
@@ -393,7 +393,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => handleAnchorClick('#services')}
             className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-ink-secondary hover:text-brand-azure origami-transition cursor-pointer"
           >
-            <GraduationCap className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            <GraduationCapIcon className="h-5 w-5" aria-hidden="true" />
             <span className="text-[11px] font-medium whitespace-nowrap">{isAr ? 'الخدمات' : 'Services'}</span>
           </button>
 
@@ -402,7 +402,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => handleAnchorClick('#opportunites')}
             className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-ink-secondary hover:text-brand-azure origami-transition cursor-pointer"
           >
-            <BriefcaseMedical className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            <FirstAidKitIcon className="h-5 w-5" aria-hidden="true" />
             <span className="text-[11px] font-medium whitespace-nowrap">{isAr ? 'الفرص' : 'Carrière'}</span>
           </button>
 
@@ -412,7 +412,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => setAccountSheetOpen(true)}
               className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-ink-secondary hover:text-brand-azure origami-transition cursor-pointer"
             >
-              <UserRound className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              <UserCircleIcon className="h-5 w-5" aria-hidden="true" />
               <span className="text-[11px] font-medium whitespace-nowrap">{isAr ? 'الحساب' : 'Compte'}</span>
             </button>
           )}
@@ -442,7 +442,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Button
               variant="outline"
               fullWidth
-              leftIcon={<LogOut className="h-4 w-4" />}
+              leftIcon={<SignOutIcon className="h-4 w-4" />}
               onClick={() => {
                 setAccountSheetOpen(false);
                 void signOut();

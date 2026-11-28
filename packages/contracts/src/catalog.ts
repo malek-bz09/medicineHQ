@@ -31,6 +31,7 @@ export type CourseSort = z.infer<typeof courseSortSchema>;
 
 /** Price in Algerian dinars; 0 means free, > 0 means paid (spec §7 Paid courses). */
 export const priceDzdSchema = z.number().int().min(0);
+export const courseObjectivesSchema = z.array(z.string().trim().min(1).max(500)).max(20);
 
 /**
  * GET /courses query. Only published courses are ever listed. `paid=true`
@@ -116,6 +117,7 @@ export type CurriculumModule = z.infer<typeof curriculumModuleSchema>;
  */
 export const courseDetailSchema = courseCardSchema.extend({
   modules: z.array(curriculumModuleSchema),
+  objectives: courseObjectivesSchema.default([]),
   canAccess: z.boolean().optional(),
   lockedReason: courseLockedReasonSchema.nullable().optional(),
 });
@@ -222,6 +224,7 @@ const fixturePracticalCard: CourseCard = {
 
 const fixtureCourseDetail: CourseDetail = {
   ...fixturePracticalCard,
+  objectives: [],
   modules: [
     {
       id: '2c3d4e5f-6a7b-4c8d-8e9f-a0b1c2d3e4f5',

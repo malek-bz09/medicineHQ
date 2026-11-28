@@ -3,16 +3,16 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from '@/i18n/navigation';
 import {
-  ArrowRight,
-  BookOpen,
-  Calendar,
-  ClipboardCheck,
-  MessageSquare,
-  Plus,
-  Radio,
-  Users,
-  Wallet,
-} from 'lucide-react';
+  ArrowRightIcon,
+  BookOpenIcon,
+  BroadcastIcon,
+  CalendarBlankIcon,
+  ChatCircleTextIcon,
+  ExamIcon,
+  PlusIcon,
+  UsersIcon,
+  WalletIcon,
+} from '@phosphor-icons/react';
 import { Badge, Button, Card } from '@/components/ui';
 import type { CreatorOverviewData } from '@/lib/api';
 
@@ -34,7 +34,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
       value: `${data.publishedCoursesCount}`,
       subLabel: 'Brouillons',
       subValue: `${data.draftCoursesCount}`,
-      icon: BookOpen,
+      icon: BookOpenIcon,
       to: '/teach/courses',
     },
     {
@@ -42,7 +42,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
       value: `${data.totalLearnersCount}`,
       subLabel: 'Séries QCM actives',
       subValue: `${data.quizzesCount}`,
-      icon: Users,
+      icon: UsersIcon,
       to: '/teach/quizzes',
     },
     {
@@ -50,7 +50,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
       value: `${data.unansweredQuestionsCount}`,
       subLabel: 'Lives planifiés',
       subValue: `${data.upcomingLiveSessionsCount}`,
-      icon: MessageSquare,
+      icon: ChatCircleTextIcon,
       to: '/teach/questions',
     },
     {
@@ -58,7 +58,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
       value: `${data.monthRevenue.toLocaleString('fr-FR')} €`,
       subLabel: 'Solde disponible',
       subValue: `${data.availableBalance.toLocaleString('fr-FR')} €`,
-      icon: Wallet,
+      icon: WalletIcon,
       to: '/teach/revenue',
     },
   ];
@@ -94,7 +94,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
             <Button
               variant="inverse"
               size="md"
-              leftIcon={<Plus className="h-4 w-4" />}
+              leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={() => navigate('/teach/courses?new=1')}
             >
               Nouveau cours
@@ -103,7 +103,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
               variant="outline"
               size="md"
               className="!bg-white/10 !text-ink-inverse !border-white/25 hover:!bg-white/20"
-              leftIcon={<ClipboardCheck className="h-4 w-4" />}
+              leftIcon={<ExamIcon className="h-4 w-4" />}
               onClick={() => navigate('/teach/quizzes?new=1')}
             >
               Créer un QCM
@@ -132,7 +132,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                     <span className="block text-xs font-semibold text-ink-muted truncate">
                       {item.label}
                     </span>
-                    <Icon className="mt-2 h-5 w-5 text-brand-azure" strokeWidth={1.85} />
+                    <Icon className="mt-2 h-5 w-5 text-brand-azure" />
                   </div>
                   <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-navy leading-none">
                     {item.value}
@@ -168,7 +168,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
               className="inline-flex items-center gap-1 text-xs font-semibold text-brand-azure hover:underline shrink-0"
             >
               <span>Tout voir</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRightIcon className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -220,7 +220,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
               className="inline-flex items-center gap-1 text-xs font-semibold text-brand-azure hover:underline shrink-0"
             >
               <span>Gérer</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRightIcon className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -231,7 +231,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                 variant="outline"
                 size="sm"
                 className="mt-3"
-                leftIcon={<Radio className="h-4 w-4" />}
+                leftIcon={<BroadcastIcon className="h-4 w-4" />}
                 onClick={() => navigate('/teach/live-sessions')}
               >
                 Planifier un live
@@ -246,7 +246,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-brand-navy font-semibold">
-                      <Calendar className="h-3.5 w-3.5 text-brand-azure" />
+                      <CalendarBlankIcon className="h-3.5 w-3.5 text-brand-azure" />
                       {session.scheduledDate} · {session.scheduledTime}
                     </span>
                     <Badge variant={session.status === 'live' ? 'success' : 'info'}>
@@ -305,7 +305,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
             <Button
               variant="outline"
               size="sm"
-              rightIcon={<ArrowRight className="h-4 w-4" />}
+              rightIcon={<ArrowRightIcon className="h-4 w-4" />}
               onClick={() => navigate('/teach/courses')}
             >
               Tous les cours

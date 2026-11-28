@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from '@/i18n/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, Lock } from 'lucide-react';
+import { EyeIcon, EyeSlashIcon, LockIcon } from '@phosphor-icons/react';
 import { AuthLayout } from '@/components/layout';
 import { Alert, Button, Input } from '@/components/ui';
 import { ApiError } from '@/services/apiClient';
@@ -129,7 +129,7 @@ export const ResetPasswordPage: React.FC = () => {
             placeholder="8 caractères min., 1 majuscule, 1 chiffre"
             autoComplete="new-password"
             required
-            leftIcon={<Lock className="h-4 w-4" />}
+            leftIcon={<LockIcon className="h-4 w-4" />}
             error={errors.password?.message}
             rightSlot={
               <Button
@@ -140,7 +140,7 @@ export const ResetPasswordPage: React.FC = () => {
                 aria-label={showPassword ? 'Masquer' : 'Afficher'}
                 onClick={() => setShowPassword((prev) => !prev)}
               >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
               </Button>
             }
             {...register('password')}
@@ -152,7 +152,7 @@ export const ResetPasswordPage: React.FC = () => {
             placeholder="Répétez le mot de passe"
             autoComplete="new-password"
             required
-            leftIcon={<Lock className="h-4 w-4" />}
+            leftIcon={<LockIcon className="h-4 w-4" />}
             error={errors.confirmPassword?.message}
             {...register('confirmPassword')}
           />

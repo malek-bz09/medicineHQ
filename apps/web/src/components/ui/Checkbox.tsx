@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useId } from 'react';
-import { Check } from 'lucide-react';
+import { CheckIcon } from '@phosphor-icons/react';
 
 export interface CheckboxProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label: React.ReactNode;
@@ -43,9 +43,9 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
                 'peer-checked:bg-brand-azure peer-checked:border-brand-azure',
               ].join(' ')}
             >
-              <Check className="h-3.5 w-3.5 text-ink-inverse opacity-0 peer-checked:opacity-100" />
+              <CheckIcon className="h-3.5 w-3.5 text-ink-inverse opacity-0 peer-checked:opacity-100" />
             </span>
-            <Check
+            <CheckIcon
               className="pointer-events-none absolute h-3.5 w-3.5 text-ink-inverse opacity-0 peer-checked:opacity-100 origami-transition"
               aria-hidden="true"
             />

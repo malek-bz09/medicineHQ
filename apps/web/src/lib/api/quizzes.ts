@@ -83,7 +83,8 @@ export async function getQuizById(quizId: string): Promise<Quiz> {
 
 export async function submitQuizAttempt(
   quizId: string,
-  answers: Record<string, string>
+  answers: Record<string, string>,
+  timeSpentSeconds?: number
 ): Promise<QuizResult> {
   await mockDelay(260);
 
@@ -129,6 +130,8 @@ export async function submitQuizAttempt(
     total,
     percentage,
     completedAt,
+    timeSpentSeconds,
+    timeLimitMinutes: quiz.timeLimitMinutes || quiz.estimatedMinutes,
     reviews,
   };
 }

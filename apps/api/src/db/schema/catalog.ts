@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   smallint,
@@ -35,6 +36,7 @@ export const courses = pgTable(
     slug: text('slug').notNull().unique(),
     title: text('title').notNull(),
     description: text('description').notNull(),
+    objectives: jsonb('objectives').$type<string[]>().notNull().default([]),
     fieldId: uuid('field_id')
       .notNull()
       .references(() => fields.id),

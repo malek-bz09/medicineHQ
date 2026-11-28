@@ -1,7 +1,12 @@
 'use client';
 
 import React from 'react';
-import { AlertCircle, CheckCircle2, Info, ShieldAlert } from 'lucide-react';
+import {
+  CheckCircleIcon,
+  InfoIcon,
+  ShieldWarningIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react';
 
 export type AlertVariant = 'info' | 'success' | 'warning' | 'danger';
 
@@ -19,10 +24,10 @@ const variantClasses: Record<AlertVariant, string> = {
 };
 
 const icons: Record<AlertVariant, React.ReactNode> = {
-  info: <Info className="h-5 w-5 text-brand-azure shrink-0" aria-hidden="true" />,
-  success: <CheckCircle2 className="h-5 w-5 text-[var(--color-semantic-success-text)] shrink-0" aria-hidden="true" />,
-  warning: <AlertCircle className="h-5 w-5 text-[var(--color-semantic-warning-text)] shrink-0" aria-hidden="true" />,
-  danger: <ShieldAlert className="h-5 w-5 text-[var(--color-semantic-danger-text)] shrink-0" aria-hidden="true" />,
+  info: <InfoIcon className="h-5 w-5 text-brand-azure shrink-0" aria-hidden="true" />,
+  success: <CheckCircleIcon className="h-5 w-5 text-[var(--color-semantic-success-text)] shrink-0" aria-hidden="true" />,
+  warning: <WarningCircleIcon className="h-5 w-5 text-[var(--color-semantic-warning-text)] shrink-0" aria-hidden="true" />,
+  danger: <ShieldWarningIcon className="h-5 w-5 text-[var(--color-semantic-danger-text)] shrink-0" aria-hidden="true" />,
 };
 
 export const Alert: React.FC<AlertProps> = ({

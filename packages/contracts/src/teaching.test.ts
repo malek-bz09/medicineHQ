@@ -66,10 +66,22 @@ describe('teaching contracts', () => {
       academicYear: undefined,
       priceDzd: undefined,
     });
+
     expect(theoretical.priceDzd).toBe(0);
     expect(
       courseCategoryRuleIssues({ category: 'practical', academicYear: null, priceDzd: 0 }),
     ).toHaveLength(2);
+  });
+
+  it('accepts and returns teacher-authored course objectives', () => {
+    const objectives = ['Interpréter un ECG', 'Identifier les signes de gravité'];
+    expect(
+      createTeacherCourseSchema.parse({
+        ...teachingFixtures.createCourse,
+        objectives,
+      }).objectives,
+    ).toEqual(objectives);
+    expect(updateTeacherCourseSchema.parse({ objectives }).objectives).toEqual(objectives);
   });
 
   it('rejects youtube lessons and non-http links', () => {

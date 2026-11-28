@@ -2,20 +2,21 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from '@/i18n/navigation';
+import { UPLOAD_RULES } from '@mhq/contracts';
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  BookOpen,
-  ExternalLink,
-  FileDown,
-  Layers,
-  Pencil,
-  Plus,
-  Search,
-  Stethoscope,
-  Trash2,
-} from 'lucide-react';
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowSquareOutIcon,
+  ArrowUpIcon,
+  BookOpenIcon,
+  FileArrowDownIcon,
+  MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  StackIcon,
+  StethoscopeIcon,
+  TrashIcon,
+} from '@phosphor-icons/react';
 import { LESSON_TYPE_LABELS, LessonTypeIcon } from '@/components/student/LessonTypeIcon';
 import {
   Alert,
@@ -51,9 +52,12 @@ import {
   deleteModuleLesson,
   reorderCourseModule,
   reorderModuleLesson,
+  submitCreatorCourse,
   updateCourseModule,
   updateCreatorCourse,
   updateModuleLesson,
+  uploadCourseCover,
+  uploadCourseLessonFile,
   type Course,
   type CourseType,
   type CourseUpsertPayload,
@@ -64,6 +68,7 @@ import {
   type PublicationStatus,
   type TeacherIdentity,
 } from '@/lib/api';
+import { USE_MOCKS } from '@/services/apiClient';
 import {
   ACADEMIC_LEVELS_STUDENT,
   MEDICAL_SPECIALTIES,
@@ -122,16 +127,15 @@ const EMPTY_COURSE_FORM: CourseFormState = {
   title: '',
   subtitle: '',
   description: '',
-  academicModule: 'Appareil Cardiovasculaire',
-  specialty: 'Cardiologie',
+  academicModule: '',
+  specialty: '',
   courseType: 'practical',
-  academicYear: 'DFASM2 (5e année)',
+  academicYear: '',
   isFree: true,
-  priceAmount: '45',
-  objectivesText:
-    'Appliquer la grille clinique pas à pas.\nIdentifier les drapeaux rouges en garde.',
-  coverUrl: COVER_PRESETS[0].value,
-  publishStatus: 'published',
+  priceAmount: '',
+  objectivesText: '',
+  coverUrl: '',
+  publishStatus: 'draft',
   reviewsEnabled: true,
 };
 
@@ -156,20 +160,24 @@ interface LessonFormState {
 const EMPTY_LESSON_FORM: LessonFormState = {
   title: '',
   type: 'video',
-  durationMinutes: '20',
+  durationMinutes: '',
   summary: '',
-  chaptersText: '00:00 | Introduction et contexte clinique\n08:30 | Démonstration pas à pas',
-  articleHeading: 'Points clés diagnostiques',
+  chaptersText: '',
+  articleHeading: '',
   articleBody: '',
   articlePearl: '',
-  slideTitle: '1. Synthèse visuelle',
-  slidePointsText: 'Critère clinique majeur\nPiège diagnostique fréquent',
+  slideTitle: '',
+  slidePointsText: '',
   slideNote: '',
-  fileName: 'Fiche_MedHQ_Synthese.pdf',
-  fileFormat: 'PDF · 4 pages',
-  fileSize: '950 Ko',
-  fileHighlightsText: 'Arbre décisionnel\nTableau posologique',
+  fileName: '',
+  fileFormat: '',
+  fileSize: '',
+  fileHighlightsText: '',
 };
+
+const SUBMIT_FOR_REVIEW_LABEL = 'Soumettre pour validation';
+const LIVE_COURSE_DRAFT_NOTICE =
+  'Les nouveaux cours seront créés en brouillon. Vous pourrez les soumettre après avoir ajouté leurs leçons et fichiers.';
 
 export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
   courses,
@@ -178,7 +186,9 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'published' | 'draft' | 'pending_review'
+  >('all');
 
   // Curriculum Studio selected course ID
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
@@ -187,6 +197,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
   const [courseDialogOpen, setCourseDialogOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [courseForm, setCourseForm] = useState<CourseFormState>(EMPTY_COURSE_FORM);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [courseSaving, setCourseSaving] = useState(false);
   const [courseError, setCourseError] = useState<string | null>(null);
 
@@ -202,7 +213,9 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
   const [targetModuleId, setTargetModuleId] = useState<string | null>(null);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [lessonForm, setLessonForm] = useState<LessonFormState>(EMPTY_LESSON_FORM);
+  const [lessonFile, setLessonFile] = useState<File | null>(null);
   const [lessonSaving, setLessonSaving] = useState(false);
+  const [lessonError, setLessonError] = useState<string | null>(null);
 
   // Support Modal
   const [supportDialogOpen, setSupportDialogOpen] = useState(false);
@@ -214,6 +227,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
 
   // Action feedback
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const selectedCourse = useMemo(
     () => courses.find((c) => c.id === selectedCourseId) || null,
@@ -226,9 +240,10 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
     const editId = searchParams.get('edit');
     if (isNew === '1') {
       setEditingCourse(null);
+      setCoverFile(null);
       setCourseForm({
         ...EMPTY_COURSE_FORM,
-        specialty: teacher.specialty || 'Cardiologie',
+        specialty: teacher.specialty || '',
       });
       setCourseDialogOpen(true);
       setSearchParams({}, { replace: true });
@@ -245,7 +260,16 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
     const q = search.trim().toLowerCase();
     return courses.filter((c) => {
       const st = c.publishStatus ?? 'published';
-      if (statusFilter !== 'all' && st !== statusFilter) return false;
+      if (
+        statusFilter === 'draft' &&
+        st !== 'draft' &&
+        st !== 'refused'
+      ) return false;
+      if (
+        statusFilter !== 'all' &&
+        statusFilter !== 'draft' &&
+        st !== statusFilter
+      ) return false;
       if (!q) return true;
       return `${c.title} ${c.specialty} ${c.academicModule} ${c.academicYear}`
         .toLowerCase()
@@ -254,21 +278,34 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
   }, [courses, search, statusFilter]);
 
   const replaceCourseInList = (updated: Course) => {
-    onCoursesChange(courses.map((c) => (c.id === updated.id ? updated : c)));
+    onCoursesChange(
+      courses.map((course) =>
+        course.id === updated.id
+          ? {
+              ...course,
+              ...updated,
+              teacherId: updated.teacherId || course.teacherId,
+              teacherName: updated.teacherName || course.teacherName,
+            }
+          : course
+      )
+    );
   };
 
   const openCreateCourse = () => {
     setEditingCourse(null);
+    setCoverFile(null);
     setCourseError(null);
     setCourseForm({
       ...EMPTY_COURSE_FORM,
-      specialty: teacher.specialty || 'Cardiologie',
+      specialty: teacher.specialty || '',
     });
     setCourseDialogOpen(true);
   };
 
   const openEditCourse = (course: Course) => {
     setEditingCourse(course);
+    setCoverFile(null);
     setCourseError(null);
     setCourseForm({
       title: course.title,
@@ -281,8 +318,8 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
       isFree: course.isFree,
       priceAmount: String(course.priceAmount || 35),
       objectivesText: course.objectives.join('\n'),
-      coverUrl: course.coverUrl || COVER_PRESETS[0].value,
-      publishStatus: course.publishStatus ?? 'published',
+      coverUrl: course.coverUrl || '',
+      publishStatus: course.publishStatus === 'published' ? 'published' : 'draft',
       reviewsEnabled: course.reviewsEnabled,
     });
     setCourseDialogOpen(true);
@@ -298,10 +335,27 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
       setCourseError('Ajoutez un sous-titre descriptif.');
       return;
     }
+    if (!courseForm.specialty || !courseForm.academicModule.trim()) {
+      setCourseError('Choisissez une spécialité et renseignez le module médical.');
+      return;
+    }
+    if (courseForm.courseType === 'practical' && !courseForm.academicYear) {
+      setCourseError('Choisissez l’année ciblée pour ce cours pratique.');
+      return;
+    }
+    if (!courseForm.isFree && Number(courseForm.priceAmount) <= 0) {
+      setCourseError('Indiquez un tarif valide pour ce cours payant.');
+      return;
+    }
 
     setCourseSaving(true);
     setCourseError(null);
+    let createdCourse: Course | null = null;
     try {
+      const uploadedCoverUrl =
+        editingCourse && coverFile
+          ? await uploadCourseCover(coverFile, editingCourse.id)
+          : undefined;
       const payload: CourseUpsertPayload = {
         title: courseForm.title,
         subtitle: courseForm.subtitle,
@@ -317,23 +371,38 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
           .split('\n')
           .map((l) => l.trim())
           .filter(Boolean),
-        coverUrl: courseForm.coverUrl,
+        coverUrl: uploadedCoverUrl ?? courseForm.coverUrl,
         publishStatus: courseForm.publishStatus,
         reviewsEnabled: courseForm.reviewsEnabled,
       };
 
+      let savedCourse: Course;
       if (editingCourse) {
-        const updated = await updateCreatorCourse(editingCourse.id, payload);
-        replaceCourseInList(updated);
-        setFeedback(`Cours « ${updated.title} » mis à jour.`);
+        savedCourse = await updateCreatorCourse(editingCourse.id, payload);
       } else {
-        const created = await createCreatorCourse(payload, teacher);
-        onCoursesChange([created, ...courses]);
-        setSelectedCourseId(created.id);
-        setFeedback(`Cours « ${created.title} » créé. Ajoutez maintenant vos modules et leçons.`);
+        savedCourse = await createCreatorCourse(payload, teacher);
+        createdCourse = savedCourse;
+        if (coverFile) {
+          const coverUrl = await uploadCourseCover(coverFile, savedCourse.id);
+          savedCourse = await updateCreatorCourse(savedCourse.id, { coverUrl });
+        }
+      }
+
+      if (editingCourse) {
+        replaceCourseInList(savedCourse);
+        setFeedback(`Cours « ${savedCourse.title} » mis à jour.`);
+      } else {
+        onCoursesChange([savedCourse, ...courses]);
+        setSelectedCourseId(savedCourse.id);
+        setFeedback(`Cours « ${savedCourse.title} » créé. Ajoutez maintenant vos modules et leçons.`);
       }
       setCourseDialogOpen(false);
+      setCoverFile(null);
     } catch (err) {
+      if (createdCourse) {
+        setEditingCourse(createdCourse);
+        onCoursesChange([createdCourse, ...courses]);
+      }
       setCourseError(err instanceof Error ? err.message : 'Erreur lors de la sauvegarde.');
     } finally {
       setCourseSaving(false);
@@ -348,15 +417,29 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
   };
 
   const handleToggleCourseStatus = async (course: Course) => {
-    const nextStatus: PublicationStatus =
-      (course.publishStatus ?? 'published') === 'published' ? 'draft' : 'published';
-    const updated = await updateCreatorCourse(course.id, { publishStatus: nextStatus });
-    replaceCourseInList(updated);
-    setFeedback(
-      nextStatus === 'published'
-        ? `« ${updated.title} » est désormais publié dans le catalogue.`
-        : `« ${updated.title} » a été passé en brouillon.`
-    );
+    setActionError(null);
+    try {
+      if (!USE_MOCKS) {
+        if (course.publishStatus !== 'draft' && course.publishStatus !== 'refused') return;
+        const submitted = await submitCreatorCourse(course.id);
+        replaceCourseInList(submitted);
+        setFeedback(`« ${submitted.title} » a été envoyé pour validation.`);
+        return;
+      }
+      const nextStatus: PublicationStatus =
+        (course.publishStatus ?? 'published') === 'published' ? 'draft' : 'published';
+      const updated = await updateCreatorCourse(course.id, { publishStatus: nextStatus });
+      replaceCourseInList(updated);
+      setFeedback(
+        nextStatus === 'published'
+          ? `« ${updated.title} » est désormais publié dans le catalogue.`
+          : `« ${updated.title} » a été passé en brouillon.`
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Impossible de modifier le statut du cours.'
+      );
+    }
   };
 
   /* -------------------- Module & Lesson Handlers (Brief 40) -------------------- */
@@ -413,6 +496,8 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
   const openAddLesson = (moduleId: string) => {
     setTargetModuleId(moduleId);
     setEditingLesson(null);
+    setLessonFile(null);
+    setLessonError(null);
     setLessonForm(EMPTY_LESSON_FORM);
     setLessonDialogOpen(true);
   };
@@ -420,6 +505,8 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
   const openEditLesson = (moduleId: string, lesson: Lesson) => {
     setTargetModuleId(moduleId);
     setEditingLesson(lesson);
+    setLessonFile(null);
+    setLessonError(null);
     setLessonForm({
       title: lesson.title,
       type: lesson.type,
@@ -428,15 +515,15 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
       chaptersText: (lesson.videoChapters || [])
         .map((c) => `${c.time} | ${c.title}`)
         .join('\n'),
-      articleHeading: lesson.articleSections?.[0]?.heading || 'Points clés',
+      articleHeading: lesson.articleSections?.[0]?.heading || '',
       articleBody: (lesson.articleSections?.[0]?.paragraphs || []).join('\n\n'),
       articlePearl: lesson.articleSections?.[0]?.clinicalPearl || '',
-      slideTitle: lesson.slides?.[0]?.title || '1. Synthèse',
+      slideTitle: lesson.slides?.[0]?.title || '',
       slidePointsText: (lesson.slides?.[0]?.points || []).join('\n'),
       slideNote: lesson.slides?.[0]?.note || '',
-      fileName: lesson.fileMeta?.name || 'Fiche_MedHQ.pdf',
-      fileFormat: lesson.fileMeta?.format || 'PDF · 4 pages',
-      fileSize: lesson.fileMeta?.sizeLabel || '1,0 Mo',
+      fileName: lesson.fileMeta?.name || '',
+      fileFormat: lesson.fileMeta?.format || '',
+      fileSize: lesson.fileMeta?.sizeLabel || '',
       fileHighlightsText: (lesson.fileMeta?.highlights || []).join('\n'),
     });
     setLessonDialogOpen(true);
@@ -444,16 +531,50 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
 
   const handleSaveLesson = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCourse || !targetModuleId || lessonForm.title.trim().length < 3) return;
+    if (!selectedCourse || !targetModuleId) return;
+    if (lessonForm.title.trim().length < 3) {
+      setLessonError('Le titre de la leçon doit contenir au moins 3 caractères.');
+      return;
+    }
+    if (!lessonForm.summary.trim()) {
+      setLessonError('Ajoutez un résumé rédigé par l’enseignant.');
+      return;
+    }
+    if (!Number.isFinite(Number(lessonForm.durationMinutes)) || Number(lessonForm.durationMinutes) <= 0) {
+      setLessonError('Indiquez une durée en minutes.');
+      return;
+    }
+    if (lessonForm.type === 'article' && !lessonForm.articleBody.trim()) {
+      setLessonError('Ajoutez le contenu de l’article.');
+      return;
+    }
     setLessonSaving(true);
+    setLessonError(null);
     try {
-      const duration = Math.max(1, Number(lessonForm.durationMinutes) || 15);
+      const duration = Number(lessonForm.durationMinutes);
       const payload: LessonUpsertPayload = {
         title: lessonForm.title,
         type: lessonForm.type,
         durationMinutes: duration,
-        summary: lessonForm.summary.trim() || 'Ressource pédagogique du module.',
+        summary: lessonForm.summary.trim(),
       };
+
+      if (
+        !USE_MOCKS &&
+        (lessonForm.type === 'video' || lessonForm.type === 'slides' || lessonForm.type === 'file')
+      ) {
+        const fileKey = lessonFile
+          ? await uploadCourseLessonFile(lessonFile, selectedCourse.id, lessonForm.type)
+          : editingLesson?.fileKey;
+        if (!fileKey) {
+          throw new Error(
+            lessonForm.type === 'video'
+              ? 'Ajoutez une vidéo MP4 avant d’enregistrer.'
+              : 'Ajoutez un fichier PDF avant d’enregistrer.'
+          );
+        }
+        payload.fileKey = fileKey;
+      }
 
       if (lessonForm.type === 'video') {
         payload.videoDurationLabel = `${duration} min · HD`;
@@ -468,7 +589,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
       } else if (lessonForm.type === 'article') {
         payload.articleSections = [
           {
-            heading: lessonForm.articleHeading.trim() || 'Synthèse clinique',
+            heading: lessonForm.articleHeading.trim() || lessonForm.title.trim(),
             paragraphs: lessonForm.articleBody
               .split('\n\n')
               .map((p) => p.trim())
@@ -479,7 +600,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
       } else if (lessonForm.type === 'slides') {
         payload.slides = [
           {
-            title: lessonForm.slideTitle.trim() || 'Diapositive 1',
+            title: lessonForm.slideTitle.trim() || lessonForm.title.trim(),
             points: lessonForm.slidePointsText
               .split('\n')
               .map((p) => p.trim())
@@ -489,10 +610,10 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
         ];
       } else if (lessonForm.type === 'file') {
         payload.fileMeta = {
-          name: lessonForm.fileName.trim() || 'Support_MedHQ.pdf',
-          format: lessonForm.fileFormat.trim() || 'PDF',
-          sizeLabel: lessonForm.fileSize.trim() || '1 Mo',
-          previewSummary: lessonForm.summary.trim() || 'Support PDF téléchargeable.',
+          name: lessonForm.fileName.trim() || lessonFile?.name || lessonForm.title.trim(),
+          format: lessonForm.fileFormat.trim() || (lessonFile?.type === 'application/pdf' ? 'PDF' : ''),
+          sizeLabel: lessonForm.fileSize.trim() || (lessonFile ? `${Math.ceil(lessonFile.size / 1024)} Ko` : ''),
+          previewSummary: lessonForm.summary.trim(),
           highlights: lessonForm.fileHighlightsText
             .split('\n')
             .map((h) => h.trim())
@@ -511,7 +632,12 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
 
       replaceCourseInList(updated);
       setLessonDialogOpen(false);
+      setLessonFile(null);
       setFeedback(editingLesson ? 'Leçon mise à jour.' : 'Leçon ajoutée au module.');
+    } catch (err) {
+      setLessonError(
+        err instanceof Error ? err.message : 'Erreur lors de l’enregistrement de la leçon.'
+      );
     } finally {
       setLessonSaving(false);
     }
@@ -571,12 +697,13 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
     return (
       <div className="flex flex-col gap-[var(--space-6)]">
         {feedback && <Alert variant="success">{feedback}</Alert>}
+        {actionError && <Alert variant="danger">{actionError}</Alert>}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button
             variant="outline"
             size="sm"
-            leftIcon={<ArrowLeft className="h-4 w-4" />}
+            leftIcon={<ArrowLeftIcon className="h-4 w-4" />}
             onClick={() => setSelectedCourseId(null)}
           >
             Retour à mes cours
@@ -584,24 +711,35 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
 
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
-              to={`/courses/${selectedCourse.id}`}
+              to={`/courses/${selectedCourse.slug}`}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-azure hover:underline px-2 py-1"
             >
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ArrowSquareOutIcon className="h-3.5 w-3.5" />
               <span>Voir la fiche publique</span>
             </Link>
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<Pencil className="h-4 w-4" />}
+              leftIcon={<PencilSimpleIcon className="h-4 w-4" />}
               onClick={() => openEditCourse(selectedCourse)}
             >
               Modifier les informations
             </Button>
+            {!USE_MOCKS &&
+              (selectedCourse.publishStatus === 'draft' ||
+                selectedCourse.publishStatus === 'refused') && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleToggleCourseStatus(selectedCourse)}
+                >
+                  {SUBMIT_FOR_REVIEW_LABEL}
+                </Button>
+              )}
             <Button
               variant="primary"
               size="sm"
-              leftIcon={<Plus className="h-4 w-4" />}
+              leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={openAddModule}
             >
               Ajouter un module
@@ -616,14 +754,22 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               <div className="flex flex-wrap items-center gap-2 mb-1.5">
                 <Badge
                   variant={
-                    (selectedCourse.publishStatus ?? 'published') === 'published'
+                    selectedCourse.publishStatus === 'published'
                       ? 'success'
-                      : 'warning'
+                      : selectedCourse.publishStatus === 'pending_review'
+                        ? 'info'
+                        : selectedCourse.publishStatus === 'refused'
+                          ? 'danger'
+                          : 'warning'
                   }
                 >
-                  {(selectedCourse.publishStatus ?? 'published') === 'published'
+                  {selectedCourse.publishStatus === 'published'
                     ? 'Publié'
-                    : 'Brouillon'}
+                    : selectedCourse.publishStatus === 'pending_review'
+                      ? 'En révision'
+                      : selectedCourse.publishStatus === 'refused'
+                        ? 'Refusé'
+                        : 'Brouillon'}
                 </Badge>
                 <span className="text-xs text-ink-muted">
                   {selectedCourse.academicModule} · {selectedCourse.specialty} ·{' '}
@@ -673,7 +819,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
 
           {selectedCourse.modules.length === 0 ? (
             <Card variant="layered" padding="lg" className="text-center">
-              <Layers className="h-8 w-8 text-brand-azure mx-auto mb-2" />
+              <StackIcon className="h-8 w-8 text-brand-azure mx-auto mb-2" />
               <p className="text-base font-bold text-ink-primary">Aucun module créé</p>
               <p className="mt-1 text-sm text-ink-muted">
                 Structurez votre cours en ajoutant un premier module thématique.
@@ -682,7 +828,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                 variant="primary"
                 size="sm"
                 className="mt-4"
-                leftIcon={<Plus className="h-4 w-4" />}
+                leftIcon={<PlusIcon className="h-4 w-4" />}
                 onClick={openAddModule}
               >
                 Créer le Module 1
@@ -722,7 +868,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                           disabled={mIdx === 0}
                           onClick={() => void handleReorderModule(mod.id, 'up')}
                         >
-                          <ArrowUp className="h-3.5 w-3.5" />
+                          <ArrowUpIcon className="h-3.5 w-3.5" />
                         </Button>
                         <Button
                           variant="ghost"
@@ -732,13 +878,13 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                           disabled={mIdx === selectedCourse.modules.length - 1}
                           onClick={() => void handleReorderModule(mod.id, 'down')}
                         >
-                          <ArrowDown className="h-3.5 w-3.5" />
+                          <ArrowDownIcon className="h-3.5 w-3.5" />
                         </Button>
                         <Button
                           variant="outline"
                           size="sm"
                           className="!min-h-[32px] !px-2.5 text-xs"
-                          leftIcon={<Pencil className="h-3 w-3" />}
+                          leftIcon={<PencilSimpleIcon className="h-3 w-3" />}
                           onClick={() => openEditModule(mod)}
                         >
                           Éditer module
@@ -749,7 +895,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                           className="!min-h-[32px] !px-2.5 text-xs"
                           onClick={() => void handleDeleteModule(mod.id)}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <TrashIcon className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </div>
@@ -763,7 +909,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                         <Button
                           variant="outline"
                           size="sm"
-                          leftIcon={<Plus className="h-3.5 w-3.5" />}
+                          leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
                           onClick={() => openAddLesson(mod.id)}
                         >
                           Ajouter une leçon
@@ -802,7 +948,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                                   void handleReorderLesson(mod.id, lesson.id, 'up')
                                 }
                               >
-                                <ArrowUp className="h-3.5 w-3.5" />
+                                <ArrowUpIcon className="h-3.5 w-3.5" />
                               </Button>
                               <Button
                                 variant="ghost"
@@ -814,13 +960,13 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                                   void handleReorderLesson(mod.id, lesson.id, 'down')
                                 }
                               >
-                                <ArrowDown className="h-3.5 w-3.5" />
+                                <ArrowDownIcon className="h-3.5 w-3.5" />
                               </Button>
                               <Button
                                 variant="outline"
                                 size="sm"
                                 className="!min-h-[32px] !px-2.5 text-xs"
-                                leftIcon={<Pencil className="h-3 w-3" />}
+                                leftIcon={<PencilSimpleIcon className="h-3 w-3" />}
                                 onClick={() => openEditLesson(mod.id, lesson)}
                               >
                                 Éditer
@@ -832,7 +978,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                                 aria-label="Supprimer la leçon"
                                 onClick={() => void handleDeleteLesson(mod.id, lesson.id)}
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <TrashIcon className="h-3.5 w-3.5" />
                               </Button>
                             </div>
                           </li>
@@ -844,7 +990,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                       <Button
                         variant="outline"
                         size="sm"
-                        leftIcon={<Plus className="h-3.5 w-3.5" />}
+                        leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
                         onClick={() => openAddLesson(mod.id)}
                       >
                         Ajouter une leçon
@@ -871,7 +1017,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<Plus className="h-4 w-4" />}
+              leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={() => setSupportDialogOpen(true)}
             >
               Ajouter un support
@@ -890,7 +1036,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                   className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-3 min-w-0">
-                    <FileDown className="h-4 w-4 text-brand-azure shrink-0 mt-0.5" />
+                    <FileArrowDownIcon className="h-4 w-4 text-brand-azure shrink-0 mt-0.5" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-ink-primary truncate">
                         {sup.title}
@@ -907,7 +1053,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                     aria-label="Supprimer le support"
                     onClick={() => void handleDeleteSupport(sup.id)}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <TrashIcon className="h-3.5 w-3.5" />
                   </Button>
                 </li>
               ))}
@@ -982,6 +1128,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                 <Select
                   label="Format pédagogique"
                   value={lessonForm.type}
+                  disabled={!USE_MOCKS && Boolean(editingLesson)}
                   onChange={(e) =>
                     setLessonForm((prev) => ({
                       ...prev,
@@ -1000,6 +1147,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                   type="number"
                   min={1}
                   max={180}
+                  required
                   value={lessonForm.durationMinutes}
                   onChange={(e) =>
                     setLessonForm((prev) => ({ ...prev, durationMinutes: e.target.value }))
@@ -1010,11 +1158,44 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               <Textarea
                 label="Résumé affiché aux étudiants"
                 placeholder="Ce que l’étudiant va maîtriser dans cette leçon..."
+                required
                 value={lessonForm.summary}
                 onChange={(e) =>
                   setLessonForm((prev) => ({ ...prev, summary: e.target.value }))
                 }
               />
+
+              {lessonError && <Alert variant="danger">{lessonError}</Alert>}
+
+              {!USE_MOCKS &&
+                (lessonForm.type === 'video' ||
+                  lessonForm.type === 'slides' ||
+                  lessonForm.type === 'file') && (
+                  <label className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-line-subtle bg-surface-secondary p-3 text-sm">
+                    <span className="font-semibold text-ink-primary">
+                      {lessonForm.type === 'video' ? 'Vidéo MP4' : 'Fichier PDF'}
+                    </span>
+                    <input
+                      type="file"
+                      accept={
+                        lessonForm.type === 'video' ? 'video/mp4' : 'application/pdf'
+                      }
+                      onChange={(event) => {
+                        setLessonError(null);
+                        setLessonFile(event.target.files?.[0] ?? null);
+                      }}
+                      className="block w-full text-xs text-ink-secondary file:mr-3 file:rounded-md file:border-0 file:bg-brand-navy file:px-3 file:py-2 file:font-semibold file:text-white"
+                    />
+                    <span className="text-xs text-ink-muted">
+                      {lessonFile?.name ||
+                        (editingLesson?.fileKey
+                          ? 'Un fichier est déjà associé. Choisissez-en un nouveau pour le remplacer.'
+                          : lessonForm.type === 'video'
+                            ? `MP4 · ${UPLOAD_RULES.lesson_video.maxBytes / (1024 * 1024)} Mo maximum`
+                            : `PDF · ${UPLOAD_RULES[lessonForm.type === 'slides' ? 'lesson_file_slides' : 'lesson_file'].maxBytes / (1024 * 1024)} Mo maximum`)}
+                    </span>
+                  </label>
+                )}
 
               {lessonForm.type === 'video' && (
                 <Textarea
@@ -1182,6 +1363,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
   return (
     <div className="flex flex-col gap-[var(--space-5)]">
       {feedback && <Alert variant="success">{feedback}</Alert>}
+      {actionError && <Alert variant="danger">{actionError}</Alert>}
 
       {/* Toolbar: Search + Status Filter + Create CTA */}
       <Card variant="default" padding="sm">
@@ -1191,7 +1373,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               placeholder="Rechercher un cours, spécialité..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              leftIcon={<Search className="h-4 w-4" />}
+              leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
             />
           </div>
 
@@ -1201,6 +1383,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                 { id: 'all', label: 'Tous' },
                 { id: 'published', label: 'Publiés' },
                 { id: 'draft', label: 'Brouillons' },
+                { id: 'pending_review', label: 'En révision' },
               ] as const
             ).map((tab) => (
               <button
@@ -1221,7 +1404,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
             <Button
               variant="primary"
               size="sm"
-              leftIcon={<Plus className="h-4 w-4" />}
+              leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={openCreateCourse}
             >
               Nouveau cours
@@ -1233,7 +1416,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
       {/* Courses List */}
       {filteredCourses.length === 0 ? (
         <Card variant="layered" padding="lg" className="text-center">
-          <BookOpen className="h-9 w-9 text-brand-azure mx-auto mb-3" strokeWidth={1.75} />
+          <BookOpenIcon className="h-9 w-9 text-brand-azure mx-auto mb-3" />
           <h2 className="text-lg font-bold text-ink-primary">
             {courses.length === 0
               ? 'Créez votre premier cours MedHQ'
@@ -1246,7 +1429,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
             <Button
               variant="primary"
               size="sm"
-              leftIcon={<Plus className="h-4 w-4" />}
+              leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={openCreateCourse}
             >
               Créer un cours
@@ -1257,21 +1440,38 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
         <div className="grid grid-cols-1 gap-[var(--space-4)]">
           {filteredCourses.map((course) => {
             const isPublished = (course.publishStatus ?? 'published') === 'published';
+            const courseStatus = course.publishStatus ?? 'published';
+            const statusLabel =
+              courseStatus === 'published'
+                ? 'Publié'
+                : courseStatus === 'pending_review'
+                  ? 'En révision'
+                  : courseStatus === 'refused'
+                    ? 'Refusé'
+                    : 'Brouillon';
             return (
               <Card key={course.id} variant="default" padding="md">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                      <Badge variant={isPublished ? 'success' : 'warning'}>
-                        {isPublished ? 'Publié' : 'Brouillon'}
+                      <Badge
+                        variant={
+                          isPublished
+                            ? 'success'
+                            : courseStatus === 'pending_review'
+                              ? 'info'
+                              : 'warning'
+                        }
+                      >
+                        {statusLabel}
                       </Badge>
                       <Badge
                         variant={course.courseType === 'practical' ? 'info' : 'neutral'}
                         icon={
                           course.courseType === 'practical' ? (
-                            <Stethoscope className="h-3 w-3" />
+                            <StethoscopeIcon className="h-3 w-3" />
                           ) : (
-                            <BookOpen className="h-3 w-3" />
+                            <BookOpenIcon className="h-3 w-3" />
                           )
                         }
                       >
@@ -1304,7 +1504,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                     <Button
                       variant="primary"
                       size="sm"
-                      leftIcon={<Layers className="h-3.5 w-3.5" />}
+                      leftIcon={<StackIcon className="h-3.5 w-3.5" />}
                       onClick={() => setSelectedCourseId(course.id)}
                     >
                       Programme & Leçons
@@ -1312,18 +1512,24 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                     <Button
                       variant="outline"
                       size="sm"
-                      leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                      leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                       onClick={() => openEditCourse(course)}
                     >
                       Modifier infos
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => void handleToggleCourseStatus(course)}
-                    >
-                      {isPublished ? 'Mettre en brouillon' : 'Publier'}
-                    </Button>
+                    {(USE_MOCKS || courseStatus === 'draft' || courseStatus === 'refused') && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void handleToggleCourseStatus(course)}
+                      >
+                        {USE_MOCKS
+                          ? isPublished
+                            ? 'Mettre en brouillon'
+                            : 'Publier'
+                          : 'Soumettre pour validation'}
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -1331,7 +1537,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                       aria-label={`Supprimer ${course.title}`}
                       onClick={() => void handleDeleteCourse(course)}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <TrashIcon className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -1381,7 +1587,10 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                 onChange={(e) =>
                   setCourseForm((prev) => ({ ...prev, specialty: e.target.value }))
                 }
-                options={MEDICAL_SPECIALTIES.map((s) => ({ value: s, label: s }))}
+                options={[
+                  { value: '', label: 'Choisir une spécialité' },
+                  ...MEDICAL_SPECIALTIES.map((s) => ({ value: s, label: s })),
+                ]}
               />
               <Input
                 label="Module médical"
@@ -1415,32 +1624,86 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                 onChange={(e) =>
                   setCourseForm((prev) => ({ ...prev, academicYear: e.target.value }))
                 }
-                options={ACADEMIC_LEVELS_STUDENT.map((y) => ({ value: y, label: y }))}
-              />
-              <Select
-                label="Statut de publication"
-                value={courseForm.publishStatus}
-                onChange={(e) =>
-                  setCourseForm((prev) => ({
-                    ...prev,
-                    publishStatus: e.target.value as PublicationStatus,
-                  }))
-                }
                 options={[
-                  { value: 'published', label: 'Publié' },
-                  { value: 'draft', label: 'Brouillon' },
+                  { value: '', label: 'Choisir une année' },
+                  ...ACADEMIC_LEVELS_STUDENT.map((y) => ({ value: y, label: y })),
                 ]}
               />
+              {USE_MOCKS ? (
+                <Select
+                  label="Statut de publication"
+                  value={courseForm.publishStatus}
+                  onChange={(e) =>
+                    setCourseForm((prev) => ({
+                      ...prev,
+                      publishStatus: e.target.value as PublicationStatus,
+                    }))
+                  }
+                  options={[
+                    { value: 'published', label: 'Publié' },
+                    { value: 'draft', label: 'Brouillon' },
+                  ]}
+                />
+              ) : (
+                <p className="self-end text-xs text-ink-muted">
+                  {LIVE_COURSE_DRAFT_NOTICE}
+                </p>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
               <Select
                 label="Illustration de couverture"
-                value={courseForm.coverUrl}
-                onChange={(e) =>
-                  setCourseForm((prev) => ({ ...prev, coverUrl: e.target.value }))
+                value={
+                  COVER_PRESETS.some((preset) => preset.value === courseForm.coverUrl)
+                    ? courseForm.coverUrl
+                    : courseForm.coverUrl
+                      ? 'uploaded-cover'
+                      : ''
                 }
-                options={COVER_PRESETS}
+                onChange={(e) => {
+                  if (e.target.value !== 'uploaded-cover') {
+                    setCoverFile(null);
+                    setCourseForm((prev) => ({ ...prev, coverUrl: e.target.value }));
+                  }
+                }}
+                options={[
+                  { value: '', label: 'Aucune couverture' },
+                  { value: 'uploaded-cover', label: 'Couverture importée' },
+                  ...(USE_MOCKS ? COVER_PRESETS : []),
+                ]}
+              />
+
+              <Input
+                key={coverFile?.name ?? 'empty-cover'}
+                label="Importer une couverture"
+                type="file"
+                accept={Object.keys(UPLOAD_RULES.cover.contentTypes).join(',')}
+                helperText={
+                  coverFile?.name ||
+                  `JPEG, PNG ou WebP · ${UPLOAD_RULES.cover.maxBytes / (1024 * 1024)} Mo maximum`
+                }
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  if (!file) {
+                    setCoverFile(null);
+                    return;
+                  }
+                  if (!Object.hasOwn(UPLOAD_RULES.cover.contentTypes, file.type)) {
+                    setCoverFile(null);
+                    setCourseError('Choisissez une image JPEG, PNG ou WebP.');
+                    event.target.value = '';
+                    return;
+                  }
+                  if (file.size === 0 || file.size > UPLOAD_RULES.cover.maxBytes) {
+                    setCoverFile(null);
+                    setCourseError('La couverture doit peser 2 Mo maximum.');
+                    event.target.value = '';
+                    return;
+                  }
+                  setCourseError(null);
+                  setCoverFile(file);
+                }}
               />
 
               <div className="flex items-center gap-4">
@@ -1476,6 +1739,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
 
             <Textarea
               label="Objectifs pédagogiques (un objectif par ligne)"
+              placeholder="Ajoutez les objectifs réellement couverts par ce cours."
               value={courseForm.objectivesText}
               onChange={(e) =>
                 setCourseForm((prev) => ({ ...prev, objectivesText: e.target.value }))

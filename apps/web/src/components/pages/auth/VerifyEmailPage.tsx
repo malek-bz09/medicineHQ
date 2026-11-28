@@ -5,7 +5,7 @@ import { useNavigate } from '@/i18n/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { MailCheck, RefreshCw } from 'lucide-react';
+import { ArrowsClockwiseIcon, EnvelopeOpenIcon } from '@phosphor-icons/react';
 import { AuthLayout } from '@/components/layout';
 import { Alert, Button, Input } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
@@ -122,7 +122,7 @@ export const VerifyEmailPage: React.FC = () => {
           maxLength={6}
           placeholder="123456"
           required
-          leftIcon={<MailCheck className="h-4 w-4" />}
+          leftIcon={<EnvelopeOpenIcon className="h-4 w-4" />}
           error={errors.code?.message}
           {...register('code')}
         />
@@ -138,7 +138,7 @@ export const VerifyEmailPage: React.FC = () => {
             size="md"
             fullWidth
             isLoading={isResending}
-            leftIcon={<RefreshCw className="h-4 w-4" />}
+            leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
             onClick={() => void handleResend()}
           >
             Renvoyer le code

@@ -53,6 +53,7 @@ export const courseColumns = {
   slug: courses.slug,
   title: courses.title,
   description: courses.description,
+  objectives: courses.objectives,
   fieldId: courses.fieldId,
   category: courses.category,
   academicYear: courses.academicYear,
@@ -72,6 +73,7 @@ export type CourseRow = {
   slug: string;
   title: string;
   description: string;
+  objectives: string[];
   fieldId: string;
   category: TeacherCourse['category'];
   academicYear: number | null;
@@ -265,6 +267,7 @@ export function toTeacherCourse(
     slug: row.slug,
     title: row.title,
     description: row.description,
+    objectives: row.objectives ?? [],
     fieldId: row.fieldId,
     category: row.category,
     academicYear: row.academicYear,
@@ -401,6 +404,7 @@ export async function createTeacherCourse(
           slug,
           title: input.title,
           description: input.description,
+          objectives: input.objectives,
           fieldId: input.fieldId,
           category: input.category,
           academicYear: input.academicYear ?? null,
@@ -450,6 +454,7 @@ export async function updateTeacherCourse(
       .set({
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.objectives !== undefined ? { objectives: input.objectives } : {}),
         ...(input.fieldId !== undefined ? { fieldId: input.fieldId } : {}),
         ...(input.format !== undefined ? { format: input.format } : {}),
         ...(input.coverKey !== undefined ? { coverKey: input.coverKey } : {}),

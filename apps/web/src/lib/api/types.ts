@@ -2,7 +2,7 @@ import type { CreateOpportunityPayload, Opportunity, OpportunityType } from '@/t
 
 export type CourseType = 'theoretical' | 'practical';
 
-export type LessonType = 'video' | 'article' | 'slides' | 'file';
+export type LessonType = 'video' | 'article' | 'slides' | 'file' | 'youtube' | 'link' | 'qcm';
 
 export type EnrollmentStatus = 'not_enrolled' | 'pending_admin_approval' | 'access_granted';
 
@@ -63,6 +63,14 @@ export interface Lesson {
   type: LessonType;
   durationMinutes: number;
   summary: string;
+  fileKey?: string;
+  fileUrl?: string;
+  durationSec?: number | null;
+  positionSec?: number;
+  completed?: boolean;
+  articleBody?: string;
+  externalUrl?: string;
+  youtubeVideoId?: string | null;
   videoDurationLabel?: string;
   videoChapters?: Array<{ time: string; title: string }>;
   articleSections?: Array<{ heading: string; paragraphs: string[]; clinicalPearl?: string }>;
@@ -106,7 +114,7 @@ export interface Course {
   modulesCount: number;
   lessonsCount: number;
   qcmCount: number;
-  publishStatus?: 'published' | 'draft';
+  publishStatus?: 'published' | 'draft' | 'pending_review' | 'refused';
   enrolledStudentsCount?: number;
   modules: Module[];
   supports: CourseSupport[];
@@ -160,6 +168,7 @@ export interface Quiz {
   description: string;
   difficulty: 'Fondamental' | 'Intermédiaire' | 'Clinique avancé';
   estimatedMinutes: number;
+  timeLimitMinutes?: number;
   questionsCount: number;
   questions: Question[];
   lastAttempt?: QuizAttemptSummary;
@@ -184,6 +193,8 @@ export interface QuizResult {
   total: number;
   percentage: number;
   completedAt: string;
+  timeSpentSeconds?: number;
+  timeLimitMinutes?: number;
   reviews: QuizQuestionReview[];
 }
 
@@ -400,6 +411,7 @@ export interface LessonUpsertPayload {
   type: LessonType;
   durationMinutes: number;
   summary: string;
+  fileKey?: string;
   videoDurationLabel?: string;
   videoChapters?: Array<{ time: string; title: string }>;
   articleSections?: Array<{ heading: string; paragraphs: string[]; clinicalPearl?: string }>;
@@ -415,6 +427,7 @@ export interface QuizUpsertPayload {
   description: string;
   difficulty: Quiz['difficulty'];
   estimatedMinutes: number;
+  timeLimitMinutes?: number;
   questions: Array<{
     id?: string;
     clinicalContext?: string;

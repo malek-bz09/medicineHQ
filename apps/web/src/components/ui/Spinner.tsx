@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Loader2 } from 'lucide-react';
+import { CircleNotchIcon } from '@phosphor-icons/react';
 
 interface SpinnerProps {
   size?: 'sm' | 'md' | 'lg';
@@ -31,9 +31,8 @@ export const Spinner: React.FC<SpinnerProps> = ({
       aria-label={label}
       className={`inline-flex items-center justify-center ${className}`}
     >
-      <Loader2
+      <CircleNotchIcon
         className={`animate-spin ${sizeClass} ${toneClass}`}
-        strokeWidth={1.75}
         aria-hidden="true"
       />
       <span className="sr-only">{label}</span>

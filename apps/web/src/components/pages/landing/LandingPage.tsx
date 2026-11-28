@@ -5,20 +5,20 @@ import { useLocale } from 'next-intl';
 import { useNavigate } from '@/i18n/navigation';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowRight,
-  BriefcaseMedical,
-  Building2,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  GraduationCap,
-  MapPin,
-  Plus,
-  Quote,
-  RefreshCw,
-  ShieldCheck,
-  Stethoscope,
-} from 'lucide-react';
+  ArrowRightIcon,
+  ArrowsClockwiseIcon,
+  BuildingsIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CheckIcon,
+  FirstAidKitIcon,
+  GraduationCapIcon,
+  MapPinIcon,
+  PlusIcon,
+  QuotesIcon,
+  ShieldCheckIcon,
+  StethoscopeIcon,
+} from '@phosphor-icons/react';
 import { resolveAssetUrl } from '@/assets/media';
 import { Footer, Navbar, PageContainer } from '@/components/layout';
 import {
@@ -69,28 +69,28 @@ const SPECIAL_PILLARS_FR: Array<{
   index: string;
   title: string;
   subtitle: string;
-  icon: typeof Stethoscope;
+  icon: typeof StethoscopeIcon;
 }> = [
   {
     index: '01',
     title: 'Parcours théorique, pratique & QCM progressifs',
     subtitle:
       'Cours magistraux validés, démonstrations pratiques ciblées par filière et séries de QCM chronométrées avec corrections argumentées pour ancrer chaque notion clinique.',
-    icon: Stethoscope,
+    icon: StethoscopeIcon,
   },
   {
     index: '02',
     title: 'Validation académique & enseignants vérifiés',
     subtitle:
       'Chaque profil étudiant et praticien hospitalo-universitaire est vérifié sur justificatif avant publication, garantissant des cours fiables et un encadrement sérieux.',
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
   },
   {
     index: '03',
     title: 'Tout-en-un : révisions & opportunités hospitalières',
     subtitle:
       'Retrouvez vos modules universitaires, la préparation aux ECOS, le tutorat entre promotions, les projets de recherche et les stages cliniques sur une seule plateforme.',
-    icon: Building2,
+    icon: BuildingsIcon,
   },
 ];
 
@@ -98,28 +98,28 @@ const SPECIAL_PILLARS_AR: Array<{
   index: string;
   title: string;
   subtitle: string;
-  icon: typeof Stethoscope;
+  icon: typeof StethoscopeIcon;
 }> = [
   {
     index: '01',
     title: 'مسارات نظرية، عملية وبنوك أسئلة تصاعدية',
     subtitle:
       'دورات أكاديمية معتمدة، عروض توضيحية سريرية موجهة وبنوك أسئلة موقوتة بتصحيح تحليلي دقيق لترسيخ المفاهيم.',
-    icon: Stethoscope,
+    icon: StethoscopeIcon,
   },
   {
     index: '02',
     title: 'اعتماد أكاديمي وأساتذة جامعيون موثقون',
     subtitle:
       'يتم التحقق من كل حساب طالب أو أستاذ استشفائي بالوثائق الرسمية، مما يضمن مصداقية المحتوى والتأطير.',
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
   },
   {
     index: '03',
     title: 'منصة شاملة: مراجعات وفرص استشفائية',
     subtitle:
       'اجمع بين مقرراتك الجامعية، التحضير للامتحانات السريرية، مشاريع البحث، وتربصات المستشفيات في مكان واحد.',
-    icon: Building2,
+    icon: BuildingsIcon,
   },
 ];
 
@@ -340,7 +340,7 @@ export const LandingPage: React.FC = () => {
                   <Button
                     variant="inverse"
                     size="md"
-                    rightIcon={<ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
+                    rightIcon={<ArrowRightIcon className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
                     onClick={handleStartLearning}
                     className="origami-grad-light !text-brand-navy hover:opacity-95 !border-transparent shadow-[var(--shadow-layer)] sm:!min-h-[48px] sm:!px-[var(--space-6)] sm:text-base"
                   >
@@ -391,7 +391,7 @@ export const LandingPage: React.FC = () => {
                   <Button
                     variant="outline"
                     size="sm"
-                    leftIcon={<RefreshCw className="h-4 w-4" />}
+                    leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
                     onClick={() => void fetchLandingData()}
                   >
                     {t.categories.retry}
@@ -493,7 +493,7 @@ export const LandingPage: React.FC = () => {
                               }}
                               className="!px-1 !min-h-[36px] !bg-transparent !border-0 hover:!bg-transparent shadow-none !text-brand-navy group-hover:!text-ink-inverse group-focus-within:!text-ink-inverse origami-transition"
                             >
-                              <ArrowRight className={`h-5 w-5 ${isAr ? 'rotate-180' : ''}`} strokeWidth={1.75} />
+                              <ArrowRightIcon className={`h-5 w-5 ${isAr ? 'rotate-180' : ''}`} />
                             </Button>
                           </div>
                         </div>
@@ -511,7 +511,7 @@ export const LandingPage: React.FC = () => {
                     onClick={() => scrollCategories('left')}
                     className="!px-2 !bg-transparent hover:!bg-transparent !text-brand-navy hover:!text-brand-azure"
                   >
-                    <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
+                    <CaretLeftIcon className="h-5 w-5" />
                   </Button>
                   <Button
                     variant="ghost"
@@ -520,7 +520,7 @@ export const LandingPage: React.FC = () => {
                     onClick={() => scrollCategories('right')}
                     className="!px-2 !bg-transparent hover:!bg-transparent !text-brand-navy hover:!text-brand-azure"
                   >
-                    <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
+                    <CaretRightIcon className="h-5 w-5" />
                   </Button>
                 </div>
               </div>
@@ -554,12 +554,12 @@ export const LandingPage: React.FC = () => {
                     {
                       id: 'education',
                       label: t.services.tabEducation,
-                      icon: <GraduationCap className="h-4 w-4" strokeWidth={1.75} />,
+                      icon: <GraduationCapIcon className="h-4 w-4" />,
                     },
                     {
                       id: 'carriere',
                       label: t.services.tabCareer,
-                      icon: <BriefcaseMedical className="h-4 w-4" strokeWidth={1.75} />,
+                      icon: <FirstAidKitIcon className="h-4 w-4" />,
                     },
                   ]}
                 />
@@ -639,7 +639,7 @@ export const LandingPage: React.FC = () => {
                               <Button
                                 variant="primary"
                                 size="md"
-                                rightIcon={<ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
+                                rightIcon={<ArrowRightIcon className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
                                 onClick={() => {
                                   if (isCarriere) {
                                     const el = document.getElementById('opportunites');
@@ -713,9 +713,8 @@ export const LandingPage: React.FC = () => {
                           >
                             {servicePoints.map((point) => (
                               <li key={point.title} className="flex items-start gap-[var(--space-2)] min-w-0">
-                                <Check
+                                <CheckIcon
                                   className="mt-0.5 h-4 w-4 shrink-0 text-brand-azure"
-                                  strokeWidth={2}
                                   aria-hidden="true"
                                 />
                                 <div className="min-w-0">
@@ -818,7 +817,6 @@ export const LandingPage: React.FC = () => {
                     >
                       <PillarIcon
                         className="h-11 w-11 sm:h-14 sm:w-14 text-brand-navy mb-2.5 sm:mb-[var(--space-3)] shrink-0"
-                        strokeWidth={1.6}
                         aria-hidden="true"
                       />
                       <h3 className="text-[15px] sm:text-lg md:text-xl font-bold text-brand-navy leading-snug mb-1.5 sm:mb-[var(--space-2)]">
@@ -875,7 +873,7 @@ export const LandingPage: React.FC = () => {
               <Button
                 variant="secondary"
                 size="md"
-                leftIcon={<Plus className="h-4 w-4" />}
+                leftIcon={<PlusIcon className="h-4 w-4" />}
                 onClick={() => setIsAddOpportunityOpen(true)}
               >
                 {t.opportunities.postOpportunity}
@@ -927,7 +925,7 @@ export const LandingPage: React.FC = () => {
                         />
                       ) : (
                         <div className="h-full w-full origami-grad-light flex items-center justify-center text-brand-navy">
-                          <Stethoscope className="h-8 w-8" aria-hidden="true" />
+                          <StethoscopeIcon className="h-8 w-8" aria-hidden="true" />
                         </div>
                       )}
                     </div>
@@ -951,7 +949,7 @@ export const LandingPage: React.FC = () => {
                           <span>{opp.organization}</span>
                           <span aria-hidden="true">·</span>
                           <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3 w-3" aria-hidden="true" />
+                            <MapPinIcon className="h-3 w-3" aria-hidden="true" />
                             {opp.location}
                           </span>
                         </div>
@@ -1017,7 +1015,7 @@ export const LandingPage: React.FC = () => {
                   <Button
                     variant="inverse"
                     size="lg"
-                    rightIcon={<ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
+                    rightIcon={<ArrowRightIcon className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
                     onClick={() => openAuthModal('signup', 'teacher')}
                   >
                     {t.teachers.cta}
@@ -1123,7 +1121,7 @@ export const LandingPage: React.FC = () => {
                     onClick={() => scrollTeachers('left')}
                     className="!px-2 !bg-transparent hover:!bg-transparent !text-brand-navy hover:!text-brand-azure"
                   >
-                    <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
+                    <CaretLeftIcon className="h-5 w-5" />
                   </Button>
                   <Button
                     variant="ghost"
@@ -1132,7 +1130,7 @@ export const LandingPage: React.FC = () => {
                     onClick={() => scrollTeachers('right')}
                     className="!px-2 !bg-transparent hover:!bg-transparent !text-brand-navy hover:!text-brand-azure"
                   >
-                    <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
+                    <CaretRightIcon className="h-5 w-5" />
                   </Button>
                 </div>
               </div>
@@ -1170,7 +1168,7 @@ export const LandingPage: React.FC = () => {
                   <Button
                     variant="outline"
                     size="sm"
-                    leftIcon={<RefreshCw className="h-4 w-4" />}
+                    leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
                     onClick={() => void fetchLandingData()}
                   >
                     {isAr ? 'إعادة المحاولة' : 'Réessayer'}
@@ -1221,9 +1219,8 @@ export const LandingPage: React.FC = () => {
                         >
                           <div>
                             <div className="flex items-center justify-between gap-[var(--space-2)] mb-[var(--space-3)]">
-                              <Quote
+                              <QuotesIcon
                                 className="h-4 w-4 text-brand-azure shrink-0"
-                                strokeWidth={1.75}
                                 aria-hidden="true"
                               />
                               <span className="text-[11px] font-semibold text-brand-azure text-right">
@@ -1279,9 +1276,8 @@ export const LandingPage: React.FC = () => {
                       >
                         <div>
                           <div className="flex items-center justify-between gap-[var(--space-2)] mb-[var(--space-3)]">
-                            <Quote
+                            <QuotesIcon
                               className="h-4 w-4 text-brand-azure shrink-0"
-                              strokeWidth={1.75}
                               aria-hidden="true"
                             />
                             <span className="text-xs font-semibold text-brand-azure text-right">
@@ -1330,7 +1326,7 @@ export const LandingPage: React.FC = () => {
             </Button>
             <Button
               variant="primary"
-              rightIcon={<ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
+              rightIcon={<ArrowRightIcon className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
               onClick={() => {
                 setSelectedCategory(null);
                 handleStartLearning();

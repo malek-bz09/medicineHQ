@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { priceDzdSchema } from './catalog';
+import { courseObjectivesSchema, priceDzdSchema } from './catalog';
 import {
   academicYearSchema,
   courseCategorySchema,
@@ -78,6 +78,7 @@ export const createTeacherCourseSchema = z
     category: courseCategorySchema,
     academicYear: academicYearSchema.nullable().optional(),
     priceDzd: priceDzdSchema.default(0),
+    objectives: courseObjectivesSchema.default([]),
   })
   .superRefine((course, ctx) => {
     for (const issue of courseCategoryRuleIssues(course)) {
@@ -103,6 +104,7 @@ export const updateTeacherCourseSchema = z
     academicYear: academicYearSchema.nullable().optional(),
     priceDzd: priceDzdSchema.optional(),
     coverKey: uploadKeySchema.nullable().optional(),
+    objectives: courseObjectivesSchema.optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: 'Send at least one field',
@@ -274,6 +276,7 @@ export const teacherCourseSchema = z.object({
   slug: z.string(),
   title: z.string(),
   description: z.string(),
+  objectives: courseObjectivesSchema.default([]),
   fieldId: z.string().uuid(),
   category: courseCategorySchema,
   academicYear: academicYearSchema.nullable(),
@@ -396,6 +399,7 @@ const fixtureCourse: TeacherCourse = {
   slug: 'semiologie-cardiaque',
   title: 'Sémiologie cardiaque',
   description: "L'examen clinique du cœur.",
+  objectives: [],
   fieldId: '6f1c2a8e-3b4d-4c5e-8f60-718293a4b5c6',
   category: 'practical',
   academicYear: 3,
@@ -418,6 +422,7 @@ export const teachingFixtures = {
   createCourse: {
     title: 'Sémiologie cardiaque',
     description: "L'examen clinique du cœur.",
+    objectives: [],
     fieldId: '6f1c2a8e-3b4d-4c5e-8f60-718293a4b5c6',
     format: 'mixed',
     category: 'practical',

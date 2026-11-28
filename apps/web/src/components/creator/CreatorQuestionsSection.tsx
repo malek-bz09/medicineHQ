@@ -2,7 +2,13 @@
 
 import React, { useMemo, useState } from 'react';
 import { Link } from '@/i18n/navigation';
-import { CheckCircle2, ExternalLink, MessageSquare, Search, Send } from 'lucide-react';
+import {
+  ArrowSquareOutIcon,
+  ChatCircleTextIcon,
+  CheckCircleIcon,
+  MagnifyingGlassIcon,
+  PaperPlaneTiltIcon,
+} from '@phosphor-icons/react';
 import { Alert, Badge, Button, Card, Input, Textarea } from '@/components/ui';
 import {
   replyToStudentQuestion,
@@ -83,7 +89,7 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
               placeholder="Rechercher une question, un étudiant..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              leftIcon={<Search className="h-4 w-4" />}
+              leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
             />
           </div>
 
@@ -118,9 +124,8 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
 
       {filtered.length === 0 ? (
         <Card variant="layered" padding="lg" className="text-center">
-          <MessageSquare
+          <ChatCircleTextIcon
             className="h-9 w-9 text-brand-azure mx-auto mb-3"
-            strokeWidth={1.75}
           />
           <h2 className="text-lg font-bold text-ink-primary">
             Aucune question dans cette file
@@ -152,7 +157,7 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
                       className="inline-flex items-center gap-1 font-semibold text-brand-azure hover:underline"
                     >
                       <span>Voir le cours</span>
-                      <ExternalLink className="h-3 w-3" />
+                      <ArrowSquareOutIcon className="h-3 w-3" />
                     </Link>
                   </div>
                 </div>
@@ -168,7 +173,7 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
                   <div className="mt-4 p-[var(--space-4)] rounded-[var(--radius-sm)] bg-surface-secondary/60 border border-line-subtle">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted mb-1">
                       <span className="inline-flex items-center gap-1.5 font-bold text-brand-navy">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-brand-azure" />
+                        <CheckCircleIcon className="h-3.5 w-3.5 text-brand-azure" />
                         {thread.answer.responderName} · {thread.answer.answeredAt}
                       </span>
                       <button
@@ -213,7 +218,7 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
                         variant="primary"
                         size="sm"
                         isLoading={submittingId === thread.id}
-                        leftIcon={<Send className="h-3.5 w-3.5" />}
+                        leftIcon={<PaperPlaneTiltIcon className="h-3.5 w-3.5" />}
                         onClick={() => void handleReply(thread)}
                       >
                         Publier la réponse

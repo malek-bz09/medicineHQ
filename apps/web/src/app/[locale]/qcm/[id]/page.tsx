@@ -1,5 +1,5 @@
-import { QuizRunnerPage } from '@/components/pages/student/QuizRunnerPage';
+import { QuizBankPage } from '@/components/pages/student/QuizBankPage';
 
 export default function Page() {
-  return <QuizRunnerPage />;
+  return <QuizBankPage />;
 }

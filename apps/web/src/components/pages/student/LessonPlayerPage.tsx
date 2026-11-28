@@ -3,22 +3,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from '@/i18n/navigation';
 import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  FileDown,
-  ListChecks,
-  MessageSquare,
-  Pause,
-  Play,
-  RefreshCw,
-  Send,
-} from 'lucide-react';
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowsClockwiseIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  ChatCircleTextIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  DownloadSimpleIcon,
+  FileArrowDownIcon,
+  ListChecksIcon,
+  PaperPlaneTiltIcon,
+  PauseIcon,
+  PlayIcon,
+} from '@phosphor-icons/react';
 import { resolveAssetUrl } from '@/assets/media';
+import { StudentShell } from '@/components/layout';
 import { LESSON_TYPE_LABELS, LessonTypeIcon } from '@/components/student/LessonTypeIcon';
 import { Alert, Badge, Button, Card, Textarea } from '@/components/ui';
 import { Checkbox } from '@/components/ui/shadcn/checkbox';
@@ -40,6 +41,19 @@ import {
   type Lesson,
   type LessonPlayerResponse,
 } from '@/lib/api';
+
+const OPEN_SLIDES_LABEL = 'Ouvrir le diaporama dans un nouvel onglet';
+const LESSON_PLAYER_LABELS = {
+  slidesOpenNotice: 'Le diaporama s’ouvrira dans un nouvel onglet.',
+  openPdf: 'Ouvrir le PDF',
+  youtubeOpen: 'Ouvrir la vidéo YouTube',
+  videoUnavailable: 'Vidéo non disponible.',
+  openQuiz: 'Ouvrir le QCM',
+  openLink: 'Ouvrir le lien',
+};
+
+const isUploadedDocumentLesson = (lesson: Lesson): boolean =>
+  Boolean(lesson.fileUrl && (lesson.type === 'file' || lesson.type === 'slides'));
 
 export const LessonPlayerPage: React.FC = () => {
   const { courseId, lessonId } = useParams<{
@@ -142,7 +156,7 @@ export const LessonPlayerPage: React.FC = () => {
 
       // Navigate automatically to the next lesson if triggered by completion button or video end
       if (advanceIfNext && nextCompleted && nextLessonId) {
-        navigate(`/courses/${course.id}/learn/${nextLessonId}`);
+        navigate(`/courses/${course.slug}/learn/${nextLessonId}`);
       }
 
       try {
@@ -268,11 +282,69 @@ export const LessonPlayerPage: React.FC = () => {
   };
 
   const renderLessonContent = (lesson: Lesson) => {
+    const articleSections =
+      lesson.articleSections ??
+      (lesson.articleBody
+        ? lesson.articleBody
+            .split(/(?=^##\s)/m)
+            .map((section) => {
+              const [firstLine, ...bodyLines] = section.trim().split(/\r?\n/);
+              const hasHeading = firstLine.startsWith('## ');
+              const paragraphs = (hasHeading ? bodyLines : [firstLine, ...bodyLines])
+                .join('\n')
+                .split(/\n{2,}/)
+                .map((paragraph) => paragraph.trim())
+                .filter(Boolean);
+              const pearlIndex = paragraphs.findIndex((paragraph) =>
+                paragraph.startsWith('Point clinique :')
+              );
+              const clinicalPearl =
+                pearlIndex >= 0
+                  ? paragraphs[pearlIndex].slice('Point clinique :'.length).trim()
+                  : undefined;
+              return {
+                heading: hasHeading ? firstLine.slice(3).trim() : lesson.title,
+                paragraphs: paragraphs.filter((_, index) => index !== pearlIndex),
+                clinicalPearl,
+              };
+            })
+        : []);
+
     switch (lesson.type) {
       case 'video':
         return (
           <div className="flex flex-col gap-[var(--space-5)]">
-            <div className="relative aspect-video w-full rounded-[var(--radius-md)] overflow-hidden bg-surface-deep border border-line-subtle shadow-[var(--shadow-soft)]">
+            <div className="relative aspect-video w-full rounded-[var(--radius-xl)] overflow-hidden bg-surface-deep border border-line-subtle shadow-[var(--shadow-soft)]">
+              {lesson.fileUrl ? (
+                <video
+                  src={lesson.fileUrl}
+                  controls
+                  preload="metadata"
+                  className="h-full w-full object-contain"
+                  onLoadedMetadata={(event) => {
+                    if (lesson.positionSec) {
+                      event.currentTarget.currentTime = lesson.positionSec;
+                    }
+                  }}
+                  onTimeUpdate={(event) => {
+                    const { currentTime, duration } = event.currentTarget;
+                    if (Number.isFinite(duration) && duration > 0) {
+                      setVideoPercent(Math.floor((currentTime / duration) * 100));
+                    }
+                  }}
+                  onEnded={() => {
+                    if (!videoCompletedRef.current && playerData) {
+                      videoCompletedRef.current = true;
+                      void handleOptimisticCompletion(
+                        lesson.id,
+                        true,
+                        true
+                      );
+                    }
+                  }}
+                />
+              ) : (
+                <>
               <img
                 src={resolveAssetUrl(playerData?.course.coverUrl)}
                 alt={lesson.title}
@@ -294,9 +366,9 @@ export const LessonPlayerPage: React.FC = () => {
                   className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-brand-white text-brand-navy shadow-[var(--shadow-elevated)] hover:scale-105 transition-transform cursor-pointer"
                 >
                   {isPlayingVideo ? (
-                    <Pause className="h-7 w-7" />
+                    <PauseIcon className="h-7 w-7" />
                   ) : (
-                    <Play className="h-7 w-7 translate-x-0.5" />
+                    <PlayIcon className="h-7 w-7 translate-x-0.5" />
                   )}
                 </button>
                 <p className="mt-[var(--space-3)] text-sm font-semibold text-ink-inverse max-w-md">
@@ -316,9 +388,9 @@ export const LessonPlayerPage: React.FC = () => {
                   aria-label={isPlayingVideo ? 'Pause' : 'Lecture'}
                 >
                   {isPlayingVideo ? (
-                    <Pause className="h-4 w-4" />
+                    <PauseIcon className="h-4 w-4" />
                   ) : (
-                    <Play className="h-4 w-4" />
+                    <PlayIcon className="h-4 w-4" />
                   )}
                 </button>
                 <div
@@ -344,6 +416,8 @@ export const LessonPlayerPage: React.FC = () => {
                   {videoPercent}%
                 </span>
               </div>
+                </>
+              )}
             </div>
 
             {lesson.videoChapters && lesson.videoChapters.length > 0 && (
@@ -379,8 +453,8 @@ export const LessonPlayerPage: React.FC = () => {
 
       case 'article':
         return (
-          <div className="flex flex-col gap-[var(--space-5)]">
-            {(lesson.articleSections || []).map((section) => (
+          <div className="max-h-[65vh] min-h-[320px] overflow-y-auto rounded-[var(--radius-xl)] border border-line-subtle bg-surface-primary p-[var(--space-5)] sm:p-[var(--space-6)] flex flex-col gap-[var(--space-5)]">
+            {articleSections.map((section) => (
               <div key={section.heading} className="flex flex-col gap-[var(--space-3)]">
                 <h3 className="text-lg font-bold text-ink-primary">{section.heading}</h3>
                 {section.paragraphs.map((p, idx) => (
@@ -404,13 +478,36 @@ export const LessonPlayerPage: React.FC = () => {
       case 'slides': {
         const slides = lesson.slides || [];
         const activeSlide = slides[activeSlideIndex];
+        if (lesson.fileUrl) {
+          return (
+            <div className="flex flex-col gap-[var(--space-3)]">
+              <div className="flex aspect-video items-center justify-center rounded-[var(--radius-xl)] border border-line-subtle bg-surface-deep p-6">
+                <div className="text-center text-ink-inverse">
+                  <LessonTypeIcon type="slides" className="mx-auto h-10 w-10" />
+                  <p className="mt-3 text-sm font-semibold">{lesson.title}</p>
+                  <p className="mt-1 text-xs text-ink-inverse-muted">
+                    {LESSON_PLAYER_LABELS.slidesOpenNotice}
+                  </p>
+                </div>
+              </div>
+              <a
+                href={lesson.fileUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-brand-azure hover:underline"
+              >
+                {OPEN_SLIDES_LABEL}
+              </a>
+            </div>
+          );
+        }
         return (
           <div className="flex flex-col gap-[var(--space-4)]">
             {activeSlide && (
               <Card
                 variant="layered"
                 padding="lg"
-                className="min-h-[260px] flex flex-col justify-between gap-[var(--space-5)]"
+                className="min-h-[320px] rounded-[var(--radius-xl)] flex flex-col justify-between gap-[var(--space-5)]"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-[var(--space-4)]">
@@ -430,9 +527,8 @@ export const LessonPlayerPage: React.FC = () => {
                         key={pt}
                         className="flex items-start gap-[var(--space-2)] text-sm sm:text-base text-ink-secondary"
                       >
-                        <Check
+                        <CheckIcon
                           className="h-4 w-4 text-brand-azure shrink-0 mt-1"
-                          strokeWidth={2}
                         />
                         <span>{pt}</span>
                       </li>
@@ -453,7 +549,7 @@ export const LessonPlayerPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                leftIcon={<ChevronLeft className="h-4 w-4" />}
+                leftIcon={<CaretLeftIcon className="h-4 w-4" />}
                 disabled={activeSlideIndex === 0}
                 onClick={() => setActiveSlideIndex((prev) => Math.max(0, prev - 1))}
               >
@@ -465,7 +561,7 @@ export const LessonPlayerPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                rightIcon={<ChevronRight className="h-4 w-4" />}
+                rightIcon={<CaretRightIcon className="h-4 w-4" />}
                 disabled={activeSlideIndex >= slides.length - 1}
                 onClick={() =>
                   setActiveSlideIndex((prev) => Math.min(slides.length - 1, prev + 1))
@@ -480,7 +576,7 @@ export const LessonPlayerPage: React.FC = () => {
 
       case 'file':
         return (
-          <Card variant="layered" padding="lg" className="flex flex-col gap-[var(--space-5)]">
+          <Card variant="layered" padding="lg" className="min-h-[320px] rounded-[var(--radius-xl)] flex flex-col justify-center gap-[var(--space-5)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--space-4)]">
               <div className="flex items-start gap-[var(--space-3)]">
                 <LessonTypeIcon type="file" className="h-8 w-8 text-brand-azure shrink-0 mt-0.5" />
@@ -494,14 +590,26 @@ export const LessonPlayerPage: React.FC = () => {
                 </div>
               </div>
 
-              <Button
-                variant="primary"
-                size="md"
-                leftIcon={<Download className="h-4 w-4" />}
-                onClick={() => handleDownloadFileLesson(lesson)}
-              >
-                Télécharger la fiche
-              </Button>
+              {lesson.fileUrl ? (
+                <a
+                  href={lesson.fileUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-brand-navy px-4 text-sm font-semibold text-white hover:bg-brand-azure"
+                >
+                  <FileArrowDownIcon className="h-4 w-4" />
+                  {LESSON_PLAYER_LABELS.openPdf}
+                </a>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="md"
+                  leftIcon={<DownloadSimpleIcon className="h-4 w-4" />}
+                  onClick={() => handleDownloadFileLesson(lesson)}
+                >
+                  Télécharger la fiche
+                </Button>
+              )}
             </div>
 
             {lesson.fileMeta && (
@@ -515,7 +623,7 @@ export const LessonPlayerPage: React.FC = () => {
                       key={item}
                       className="flex items-center gap-2 text-xs sm:text-sm text-ink-primary"
                     >
-                      <CheckCircle2 className="h-4 w-4 text-brand-azure shrink-0" />
+                      <CheckCircleIcon className="h-4 w-4 text-brand-azure shrink-0" />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -523,6 +631,57 @@ export const LessonPlayerPage: React.FC = () => {
               </div>
             )}
           </Card>
+        );
+
+      case 'youtube':
+        return (
+          <div className="aspect-video w-full overflow-hidden rounded-[var(--radius-xl)] border border-line-subtle bg-surface-deep">
+            {lesson.youtubeVideoId ? (
+              <iframe
+                title={lesson.title}
+                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(lesson.youtubeVideoId)}`}
+                className="h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            ) : lesson.externalUrl ? (
+              <a
+                href={lesson.externalUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-ink-inverse"
+              >
+                <PlayIcon className="h-10 w-10" />
+                <span className="text-sm font-semibold">{LESSON_PLAYER_LABELS.youtubeOpen}</span>
+              </a>
+            ) : (
+              <div className="flex h-full items-center justify-center p-6 text-sm text-ink-inverse-muted">
+                {LESSON_PLAYER_LABELS.videoUnavailable}
+              </div>
+            )}
+          </div>
+        );
+
+      case 'link':
+      case 'qcm':
+        return (
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-[var(--radius-xl)] border border-line-subtle bg-surface-deep p-6 text-center text-ink-inverse">
+            <LessonTypeIcon type={lesson.type} className="h-10 w-10" />
+            <p className="text-base font-semibold">{lesson.title}</p>
+            <p className="max-w-xl text-sm text-ink-inverse-muted">{lesson.summary}</p>
+            {lesson.externalUrl && (
+              <a
+                href={lesson.externalUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-flex min-h-10 items-center justify-center rounded-[var(--radius-md)] bg-brand-white px-4 text-sm font-semibold text-brand-navy hover:bg-brand-sky"
+              >
+                {lesson.type === 'qcm'
+                  ? LESSON_PLAYER_LABELS.openQuiz
+                  : LESSON_PLAYER_LABELS.openLink}
+              </a>
+            )}
+          </div>
         );
     }
   };
@@ -568,6 +727,29 @@ export const LessonPlayerPage: React.FC = () => {
                 {mod.lessons.map((les) => {
                   const isActive = les.id === activeLesson.id;
                   const isDone = enrollment.completedLessonIds.includes(les.id);
+                  const lessonLinkContent = (
+                    <>
+                      <LessonTypeIcon
+                        type={les.type}
+                        className={[
+                          'h-4 w-4 shrink-0 mt-0.5',
+                          isActive ? 'text-brand-azure' : 'text-ink-muted',
+                        ].join(' ')}
+                      />
+                      <span
+                        className={[
+                          'text-xs sm:text-sm leading-snug',
+                          isActive
+                            ? 'font-bold text-brand-navy'
+                            : isDone
+                              ? 'text-ink-secondary'
+                              : 'font-medium text-ink-primary',
+                        ].join(' ')}
+                      >
+                        {les.title}
+                      </span>
+                    </>
+                  );
 
                   return (
                     <li
@@ -586,31 +768,25 @@ export const LessonPlayerPage: React.FC = () => {
                         className="mt-0.5"
                       />
 
-                      <Link
-                        to={`/courses/${course.id}/learn/${les.id}`}
-                        onClick={() => setMobileCurriculumOpen(false)}
-                        className="flex-1 min-w-0 flex items-start gap-2 text-left"
-                      >
-                        <LessonTypeIcon
-                          type={les.type}
-                          className={[
-                            'h-4 w-4 shrink-0 mt-0.5',
-                            isActive ? 'text-brand-azure' : 'text-ink-muted',
-                          ].join(' ')}
-                        />
-                        <span
-                          className={[
-                            'text-xs sm:text-sm leading-snug',
-                            isActive
-                              ? 'font-bold text-brand-navy'
-                              : isDone
-                                ? 'text-ink-secondary'
-                                : 'font-medium text-ink-primary',
-                          ].join(' ')}
+                      {isUploadedDocumentLesson(les) ? (
+                        <a
+                          href={les.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={() => setMobileCurriculumOpen(false)}
+                          className="flex-1 min-w-0 flex items-start gap-2 text-left"
                         >
-                          {les.title}
-                        </span>
-                      </Link>
+                          {lessonLinkContent}
+                        </a>
+                      ) : (
+                        <Link
+                          to={`/courses/${course.slug}/learn/${les.id}`}
+                          onClick={() => setMobileCurriculumOpen(false)}
+                          className="flex-1 min-w-0 flex items-start gap-2 text-left"
+                        >
+                          {lessonLinkContent}
+                        </Link>
+                      )}
                     </li>
                   );
                 })}
@@ -628,58 +804,51 @@ export const LessonPlayerPage: React.FC = () => {
     ) ?? false;
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface-canvas overflow-x-clip">
-      {/* Slim Top Bar — Hides main navbar */}
-      <header className="sticky top-0 z-40 h-[56px] bg-surface-primary/95 backdrop-blur-md border-b border-line-subtle">
-        <div className="mx-auto w-full max-w-[var(--container-max)] h-full px-[var(--space-4)] sm:px-[var(--space-6)] flex items-center justify-between gap-[var(--space-4)]">
-          <div className="flex items-center gap-[var(--space-3)] min-w-0">
-            <Link
-              to={courseId ? `/courses/${courseId}` : '/courses'}
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-navy hover:text-brand-azure origami-transition shrink-0"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Retour au cours</span>
-            </Link>
-
-            {playerData && (
-              <>
-                <span className="hidden sm:inline text-line-default" aria-hidden="true">
-                  |
-                </span>
-                <p className="hidden sm:block text-sm font-bold text-ink-primary truncate">
-                  {playerData.course.title}
-                </p>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-[var(--space-4)] shrink-0">
-            {playerData && (
-              <div className="hidden md:flex items-center gap-3 w-[200px]">
-                <Progress value={progressStats.percentage} className="h-1.5" />
-                <span className="text-xs font-bold font-[var(--font-mono)] tabular-nums text-brand-navy shrink-0">
-                  {progressStats.percentage}%
-                </span>
-              </div>
-            )}
-
-            {playerData && (
-              <Button
-                variant="outline"
-                size="sm"
-                leftIcon={<ListChecks className="h-4 w-4" />}
-                onClick={() => setMobileCurriculumOpen(true)}
-                className="lg:hidden"
-              >
-                Programme
-              </Button>
-            )}
-          </div>
+    <StudentShell
+      fullHeightContent
+      breadcrumb={
+        <div className="flex items-center gap-[var(--space-3)] min-w-0">
+          <Link
+            to={courseId ? `/courses/${courseId}` : '/courses'}
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-navy hover:text-brand-azure origami-transition shrink-0"
+          >
+            <ArrowLeftIcon className="h-4 w-4" />
+            <span>Retour au cours</span>
+          </Link>
+          {playerData && (
+            <>
+              <span className="hidden sm:inline text-line-default" aria-hidden="true">
+                |
+              </span>
+              <span className="hidden sm:block text-sm font-bold text-ink-primary truncate">
+                {playerData.course.title}
+              </span>
+            </>
+          )}
         </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex-1 mx-auto w-full max-w-[var(--container-max)] px-[var(--space-4)] sm:px-[var(--space-6)] py-[var(--space-6)]">
+      }
+      headerAction={
+        playerData ? (
+          <div className="flex items-center gap-[var(--space-4)] shrink-0">
+            <div className="hidden md:flex items-center gap-3 w-[200px]">
+              <Progress value={progressStats.percentage} className="h-1.5" />
+              <span className="text-xs font-bold font-[var(--font-mono)] tabular-nums text-brand-navy shrink-0">
+                {progressStats.percentage}%
+              </span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<ListChecksIcon className="h-4 w-4" />}
+              onClick={() => setMobileCurriculumOpen(true)}
+              className="lg:hidden"
+            >
+              Programme
+            </Button>
+          </div>
+        ) : undefined
+      }
+    >
         {isLoading ? (
           <div className="h-[460px] rounded-[var(--radius-md)] bg-surface-primary animate-pulse border border-line-subtle" />
         ) : error || !playerData ? (
@@ -691,7 +860,7 @@ export const LessonPlayerPage: React.FC = () => {
                 <Button
                   variant="outline"
                   size="sm"
-                  leftIcon={<RefreshCw className="h-4 w-4" />}
+                  leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
                   onClick={() => void loadLesson()}
                 >
                   Réessayer
@@ -731,7 +900,7 @@ export const LessonPlayerPage: React.FC = () => {
                     </div>
 
                     {isCompleted && (
-                      <Badge variant="success" icon={<CheckCircle2 className="h-3.5 w-3.5" />}>
+                      <Badge variant="success" icon={<CheckCircleIcon className="h-3.5 w-3.5" />}>
                         Terminée
                       </Badge>
                     )}
@@ -750,12 +919,12 @@ export const LessonPlayerPage: React.FC = () => {
                   <Button
                     variant="outline"
                     size="md"
-                    leftIcon={<ArrowLeft className="h-4 w-4" />}
+                    leftIcon={<ArrowLeftIcon className="h-4 w-4" />}
                     disabled={!playerData.previousLessonId}
                     onClick={() => {
                       if (playerData.previousLessonId) {
                         navigate(
-                          `/courses/${playerData.course.id}/learn/${playerData.previousLessonId}`
+                          `/courses/${playerData.course.slug}/learn/${playerData.previousLessonId}`
                         );
                       }
                     }}
@@ -766,7 +935,7 @@ export const LessonPlayerPage: React.FC = () => {
                   <Button
                     variant={isCompleted ? 'secondary' : 'primary'}
                     size="md"
-                    leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                    leftIcon={<CheckCircleIcon className="h-4 w-4" />}
                     onClick={() => {
                       if (!isCompleted) {
                         void handleOptimisticCompletion(
@@ -789,12 +958,12 @@ export const LessonPlayerPage: React.FC = () => {
                   <Button
                     variant="outline"
                     size="md"
-                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                    rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                     disabled={!playerData.nextLessonId}
                     onClick={() => {
                       if (playerData.nextLessonId) {
                         navigate(
-                          `/courses/${playerData.course.id}/learn/${playerData.nextLessonId}`
+                          `/courses/${playerData.course.slug}/learn/${playerData.nextLessonId}`
                         );
                       }
                     }}
@@ -824,7 +993,7 @@ export const LessonPlayerPage: React.FC = () => {
                         className="py-[var(--space-3)] first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="flex items-start gap-2.5 min-w-0">
-                          <FileDown className="h-4 w-4 text-brand-azure shrink-0 mt-0.5" />
+                          <FileArrowDownIcon className="h-4 w-4 text-brand-azure shrink-0 mt-0.5" />
                           <div className="min-w-0">
                             <p className="text-sm font-semibold text-ink-primary truncate">
                               {sup.title}
@@ -838,7 +1007,7 @@ export const LessonPlayerPage: React.FC = () => {
                         <Button
                           variant="outline"
                           size="sm"
-                          leftIcon={<Download className="h-3.5 w-3.5" />}
+                          leftIcon={<DownloadSimpleIcon className="h-3.5 w-3.5" />}
                           onClick={() => handleDownloadCourseSupport(sup)}
                         >
                           Télécharger
@@ -852,7 +1021,7 @@ export const LessonPlayerPage: React.FC = () => {
               {/* Questions & Answers */}
               <Card variant="default" padding="md">
                 <div className="flex items-center gap-2 mb-[var(--space-4)]">
-                  <MessageSquare className="h-5 w-5 text-brand-azure" strokeWidth={1.75} />
+                  <ChatCircleTextIcon className="h-5 w-5 text-brand-azure" />
                   <h2 className="text-base font-bold text-ink-primary">
                     Questions et réponses
                   </h2>
@@ -875,7 +1044,7 @@ export const LessonPlayerPage: React.FC = () => {
                       variant="primary"
                       size="sm"
                       isLoading={qnaSubmitting}
-                      leftIcon={<Send className="h-3.5 w-3.5" />}
+                      leftIcon={<PaperPlaneTiltIcon className="h-3.5 w-3.5" />}
                     >
                       Publier la question
                     </Button>
@@ -924,7 +1093,6 @@ export const LessonPlayerPage: React.FC = () => {
             </aside>
           </div>
         )}
-      </main>
 
       {/* Mobile Checklist Dialog */}
       <Dialog open={mobileCurriculumOpen} onOpenChange={setMobileCurriculumOpen}>
@@ -936,7 +1104,7 @@ export const LessonPlayerPage: React.FC = () => {
           {renderChecklistSidebar()}
         </DialogContent>
       </Dialog>
-    </div>
+    </StudentShell>
   );
 };
 

@@ -1,6 +1,13 @@
 import { apiRequest, USE_MOCKS } from '@/services/apiClient';
 import { API_ENDPOINTS } from '@/services/endpoints';
 import {
+  UPLOAD_RULES,
+  type CreateUploadResponse,
+  type Field,
+  type TeacherCourseDetail,
+  type TeacherCourseList,
+} from '@mhq/contracts';
+import {
   loadStoredBooks,
   loadStoredCourseQuestions,
   loadStoredCourses,
@@ -19,6 +26,7 @@ import {
   saveStoredQuizzes,
   saveStoredRevenueState,
 } from './mockStore';
+import { mapApiCourse } from './courseMappers';
 import type {
   BookPublication,
   Course,
@@ -50,14 +58,125 @@ export interface TeacherIdentity {
   specialty?: string;
 }
 
-const DEFAULT_COVER_BY_SPECIALTY: Record<string, string> = {
-  Cardiologie: '/src/assets/images/category_featured_cardiology_1794661802726.jpg',
-  Neurologie: '/src/assets/images/category_neurology_1794668368656.jpg',
-  Anatomie: '/src/assets/images/category_anatomy_1794668368498.jpg',
-  Pharmacologie: '/src/assets/images/category_pharmacology_1794668367414.jpg',
-  'Urgences & Réanimation': '/src/assets/images/category_emergencies_1794668369000.jpg',
-  Pédiatrie: '/src/assets/images/category_pediatrics_1794668369178.jpg',
-};
+const COURSE_COVER_RULE = UPLOAD_RULES.cover;
+const COURSE_COVER_TYPES = new Set(Object.keys(COURSE_COVER_RULE.contentTypes));
+const LESSON_UPLOADS = {
+  video: UPLOAD_RULES.lesson_video,
+  slides: UPLOAD_RULES.lesson_file_slides,
+  file: UPLOAD_RULES.lesson_file,
+} as const;
+
+export async function uploadCourseLessonFile(
+  file: File,
+  courseId: string,
+  lessonType: 'video' | 'slides' | 'file'
+): Promise<string> {
+  const rule = LESSON_UPLOADS[lessonType];
+  if (!Object.hasOwn(rule.contentTypes, file.type)) {
+    throw new Error(
+      lessonType === 'video'
+        ? 'Choisissez une vidéo MP4.'
+        : lessonType === 'slides'
+          ? 'Choisissez un diaporama PDF.'
+          : 'Choisissez un fichier pris en charge.'
+    );
+  }
+  if (file.size === 0 || file.size > rule.maxBytes) {
+    throw new Error(
+      `Le fichier dépasse la limite de ${Math.floor(rule.maxBytes / (1024 * 1024))} Mo.`
+    );
+  }
+  if (USE_MOCKS) {
+    throw new Error('Désactivez le mode démonstration pour téléverser ce fichier.');
+  }
+
+  const upload = await apiRequest<CreateUploadResponse>(API_ENDPOINTS.UPLOADS, {
+    method: 'POST',
+    body: {
+      purpose:
+        lessonType === 'video'
+          ? 'lesson_video'
+          : lessonType === 'slides'
+            ? 'lesson_file_slides'
+            : 'lesson_file',
+      courseId,
+      contentType: file.type,
+      size: file.size,
+    },
+  });
+  const response = await fetch(upload.url, {
+    method: upload.method,
+    headers: upload.headers,
+    body: file,
+  });
+  if (!response.ok) {
+    throw new Error(response.statusText || 'Échec du téléversement du fichier de cours.');
+  }
+  return upload.key;
+}
+
+async function getTeacherFields(): Promise<Field[]> {
+  return apiRequest<Field[]>(API_ENDPOINTS.CATALOG.FIELDS);
+}
+
+async function getTeacherCourse(
+  courseId: string,
+  teacher?: TeacherIdentity,
+  fields?: Field[]
+): Promise<Course> {
+  const [detail, courseFields] = await Promise.all([
+    apiRequest<TeacherCourseDetail>(API_ENDPOINTS.CREATOR.COURSE_BY_ID(courseId)),
+    fields ? Promise.resolve(fields) : getTeacherFields(),
+  ]);
+  return mapApiCourse(detail, courseFields, teacher);
+}
+
+export async function uploadCourseCover(file: File, courseId: string): Promise<string> {
+  if (!COURSE_COVER_TYPES.has(file.type)) {
+    throw new Error('Choisissez une image JPEG, PNG ou WebP.');
+  }
+  if (file.size === 0 || file.size > COURSE_COVER_RULE.maxBytes) {
+    throw new Error('La couverture doit peser 2 Mo maximum.');
+  }
+
+  if (USE_MOCKS) {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Impossible de lire le fichier de couverture.'));
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') {
+          reject(new Error('Impossible de lire le fichier de couverture.'));
+          return;
+        }
+        resolve(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  if (!process.env.NEXT_PUBLIC_ASSET_BASE_URL?.trim()) {
+    throw new Error('Configurez NEXT_PUBLIC_ASSET_BASE_URL pour publier les couvertures.');
+  }
+
+  const upload = await apiRequest<CreateUploadResponse>(API_ENDPOINTS.UPLOADS, {
+    method: 'POST',
+    body: {
+      purpose: 'cover',
+      courseId,
+      contentType: file.type,
+      size: file.size,
+    },
+  });
+  const response = await fetch(upload.url, {
+    method: upload.method,
+    headers: upload.headers,
+    body: file,
+  });
+  if (!response.ok) {
+    throw new Error(response.statusText || 'Échec du téléversement de la couverture.');
+  }
+  return upload.key;
+}
 
 function slugify(value: string): string {
   return value
@@ -206,13 +325,59 @@ export async function getCreatorOverview(teacherId = 'tch_01'): Promise<CreatorO
   };
 }
 
+export async function submitCreatorCourse(courseId: string): Promise<Course> {
+  if (!USE_MOCKS) {
+    const [submitted, fields] = await Promise.all([
+      apiRequest<TeacherCourseDetail>(API_ENDPOINTS.CREATOR.COURSE_SUBMIT(courseId), {
+        method: 'POST',
+      }),
+      getTeacherFields(),
+    ]);
+    return mapApiCourse(submitted, fields);
+  }
+  return updateCreatorCourse(courseId, { publishStatus: 'published' });
+}
+
 /* -------------------------------------------------------------------------- */
 /* 38, 39, 40. Courses, Modules, Lessons & Supports                           */
 /* -------------------------------------------------------------------------- */
 
-export async function getCreatorCourses(teacherId = 'tch_01'): Promise<Course[]> {
+function findTeacherField(fields: Field[], value: string): Field | undefined {
+  const normalized = value.trim().toLocaleLowerCase();
+  return fields.find(
+    (field) =>
+      field.nameFr.toLocaleLowerCase() === normalized ||
+      field.nameAr.toLocaleLowerCase() === normalized ||
+      field.slug.toLocaleLowerCase() === normalized
+  );
+}
+
+function parseCourseAcademicYear(value: string): number | null {
+  const match = value.match(/\((\d+)(?:e|re|ème)\s+année\)/i);
+  if (match) return Number(match[1]);
+  const numeric = Number(value);
+  return Number.isInteger(numeric) && numeric >= 1 && numeric <= 7 ? numeric : null;
+}
+
+export async function getCreatorCourses(
+  teacherId = 'tch_01',
+  teacher?: TeacherIdentity
+): Promise<Course[]> {
   if (!USE_MOCKS) {
-    return apiRequest<Course[]>(API_ENDPOINTS.CREATOR.COURSES, { method: 'GET' });
+    const [courseList, fields] = await Promise.all([
+      apiRequest<TeacherCourseList>(API_ENDPOINTS.CREATOR.COURSES, { method: 'GET' }),
+      getTeacherFields(),
+    ]);
+    const teacherIdentity = teacher ?? { id: teacherId, name: '' };
+    return Promise.all(
+      courseList.map(async (course) => {
+        const detail = await apiRequest<TeacherCourseDetail>(
+          API_ENDPOINTS.CREATOR.COURSE_BY_ID(course.id),
+          { method: 'GET' }
+        );
+        return mapApiCourse(detail, fields, teacherIdentity);
+      })
+    );
   }
   await mockDelay(100);
   return getTeacherOwnedCourses(loadStoredCourses(), teacherId).map((course) => ({
@@ -226,20 +391,37 @@ export async function createCreatorCourse(
   teacher: TeacherIdentity
 ): Promise<Course> {
   if (!USE_MOCKS) {
-    return apiRequest<Course>(API_ENDPOINTS.CREATOR.COURSES, {
+    const fields = await getTeacherFields();
+    const field = findTeacherField(fields, payload.specialty) ??
+      findTeacherField(fields, payload.academicModule);
+    if (!field) {
+      throw new Error('La spécialité choisie ne correspond à aucun domaine du catalogue.');
+    }
+    const academicYear = parseCourseAcademicYear(payload.academicYear);
+    const priceDzd = payload.isFree ? 0 : Math.round(payload.priceAmount);
+    if (payload.courseType === 'practical' && (academicYear === null || priceDzd <= 0)) {
+      throw new Error('Un cours pratique doit préciser une année et un tarif positif.');
+    }
+    const created = await apiRequest<TeacherCourseDetail>(API_ENDPOINTS.CREATOR.COURSES, {
       method: 'POST',
-      body: payload,
+      body: {
+        title: payload.title.trim(),
+        description: [payload.subtitle.trim(), payload.description.trim()]
+          .filter((part, index, parts) => Boolean(part) && parts.indexOf(part) === index)
+          .join('\n\n'),
+        objectives: payload.objectives,
+        fieldId: field.id,
+        format: 'mixed',
+        category: payload.courseType,
+        academicYear,
+        priceDzd,
+      },
     });
+    return mapApiCourse(created, fields, teacher);
   }
   await mockDelay(160);
 
   const id = `crs_${Date.now()}`;
-  const coverUrl =
-    payload.coverUrl?.trim() ||
-    DEFAULT_COVER_BY_SPECIALTY[payload.specialty] ||
-    '/src/assets/images/category_featured_cardiology_1794661802726.jpg';
-
-  const starterModuleId = `mod_${Date.now()}`;
   const newCourse: Course = recalculateCourseMetrics({
     id,
     slug: slugify(payload.title) || id,
@@ -247,7 +429,7 @@ export async function createCreatorCourse(
     subtitle: payload.subtitle.trim(),
     description: payload.description.trim(),
     objectives: payload.objectives.filter((o) => o.trim().length > 0),
-    coverUrl,
+    coverUrl: payload.coverUrl?.trim() || '',
     academicModule: payload.academicModule.trim(),
     specialty: payload.specialty.trim(),
     courseType: payload.courseType,
@@ -255,30 +437,19 @@ export async function createCreatorCourse(
     uploadedByRole: 'teacher',
     teacherId: teacher.id,
     teacherName: teacher.name,
-    teacherTitle: teacher.title || 'Professeur · PU-PH',
-    teacherInstitution: teacher.institution || 'CHU Partenaire MedHQ',
-    teacherAvatarUrl:
-      teacher.avatarUrl || '/src/assets/images/teacher_portrait_1_1794670962193.jpg',
+    teacherTitle: teacher.title || '',
+    teacherInstitution: teacher.institution || '',
+    teacherAvatarUrl: teacher.avatarUrl || '',
     isFree: payload.isFree,
     priceAmount: payload.isFree ? 0 : Math.max(0, payload.priceAmount),
     currency: '€',
     durationMinutes: 0,
-    modulesCount: 1,
+    modulesCount: 0,
     lessonsCount: 0,
     qcmCount: 0,
     publishStatus: payload.publishStatus ?? 'published',
-    enrolledStudentsCount: 12,
-    modules: [
-      {
-        id: starterModuleId,
-        courseId: id,
-        order: 1,
-        title: 'Module 1 · Fondamentaux & mise en situation',
-        description: 'Premier module du programme pédagogique.',
-        durationMinutes: 0,
-        lessons: [],
-      },
-    ],
+    enrolledStudentsCount: 0,
+    modules: [],
     supports: [],
     qna: [],
     reviewsEnabled: payload.reviewsEnabled ?? true,
@@ -295,10 +466,55 @@ export async function updateCreatorCourse(
   payload: Partial<CourseUpsertPayload>
 ): Promise<Course> {
   if (!USE_MOCKS) {
-    return apiRequest<Course>(API_ENDPOINTS.CREATOR.COURSE_BY_ID(courseId), {
-      method: 'PATCH',
-      body: payload,
-    });
+    const fields = await getTeacherFields();
+    const requestBody: Record<string, unknown> = {};
+    if (payload.title !== undefined) requestBody.title = payload.title.trim();
+    if (payload.subtitle !== undefined || payload.description !== undefined) {
+      const current =
+        payload.subtitle === undefined || payload.description === undefined
+          ? await getTeacherCourse(courseId, undefined, fields)
+          : undefined;
+      requestBody.description = [
+        payload.subtitle ?? current?.subtitle,
+        payload.description ?? current?.description,
+      ]
+        .map((part) => part?.trim())
+        .filter((part, index, parts) => Boolean(part) && parts.indexOf(part) === index)
+        .join('\n\n');
+    }
+    if (payload.objectives !== undefined) requestBody.objectives = payload.objectives;
+    if (payload.courseType !== undefined) requestBody.category = payload.courseType;
+    if (payload.academicYear !== undefined) {
+      requestBody.academicYear = parseCourseAcademicYear(payload.academicYear);
+    }
+    if (payload.isFree !== undefined || payload.priceAmount !== undefined) {
+      requestBody.priceDzd = payload.isFree
+        ? 0
+        : Math.round(payload.priceAmount ?? 0);
+    }
+    if (payload.specialty !== undefined || payload.academicModule !== undefined) {
+      const field = findTeacherField(
+        fields,
+        payload.specialty ?? payload.academicModule ?? ''
+      );
+      if (!field) throw new Error('La spécialité choisie ne correspond à aucun domaine.');
+      requestBody.fieldId = field.id;
+    }
+    if (payload.coverUrl !== undefined) {
+      if (payload.coverUrl.startsWith('covers/')) {
+        requestBody.coverKey = payload.coverUrl;
+      } else if (!payload.coverUrl.trim()) {
+        requestBody.coverKey = null;
+      }
+    }
+    if (Object.keys(requestBody).length === 0) {
+      throw new Error('Aucune modification de cours à enregistrer.');
+    }
+    await apiRequest<TeacherCourseDetail>(
+      API_ENDPOINTS.CREATOR.COURSE_BY_ID(courseId),
+      { method: 'PATCH', body: requestBody }
+    );
+    return getTeacherCourse(courseId, undefined, fields);
   }
   await mockDelay(140);
 
@@ -327,7 +543,7 @@ export async function updateCreatorCourse(
         payload.objectives !== undefined
           ? payload.objectives.filter((o) => o.trim().length > 0)
           : c.objectives,
-      coverUrl: payload.coverUrl !== undefined && payload.coverUrl.trim() ? payload.coverUrl : c.coverUrl,
+      coverUrl: payload.coverUrl !== undefined ? payload.coverUrl.trim() : c.coverUrl,
       publishStatus: payload.publishStatus ?? c.publishStatus ?? 'published',
       reviewsEnabled: payload.reviewsEnabled ?? c.reviewsEnabled,
     });
@@ -354,10 +570,11 @@ export async function addCourseModule(
   payload: ModuleUpsertPayload
 ): Promise<Course> {
   if (!USE_MOCKS) {
-    return apiRequest<Course>(API_ENDPOINTS.CREATOR.COURSE_MODULES(courseId), {
+    await apiRequest(API_ENDPOINTS.CREATOR.COURSE_MODULES(courseId), {
       method: 'POST',
       body: payload,
     });
+    return getTeacherCourse(courseId);
   }
   await mockDelay(100);
 
@@ -392,10 +609,11 @@ export async function updateCourseModule(
   payload: ModuleUpsertPayload
 ): Promise<Course> {
   if (!USE_MOCKS) {
-    return apiRequest<Course>(API_ENDPOINTS.CREATOR.MODULE_BY_ID(courseId, moduleId), {
+    await apiRequest(API_ENDPOINTS.CREATOR.MODULE_BY_ID(courseId, moduleId), {
       method: 'PATCH',
       body: payload,
     });
+    return getTeacherCourse(courseId);
   }
   await mockDelay(80);
 
@@ -421,9 +639,10 @@ export async function updateCourseModule(
 
 export async function deleteCourseModule(courseId: string, moduleId: string): Promise<Course> {
   if (!USE_MOCKS) {
-    return apiRequest<Course>(API_ENDPOINTS.CREATOR.MODULE_BY_ID(courseId, moduleId), {
+    await apiRequest<void>(API_ENDPOINTS.CREATOR.MODULE_BY_ID(courseId, moduleId), {
       method: 'DELETE',
     });
+    return getTeacherCourse(courseId);
   }
   await mockDelay(80);
 
@@ -448,6 +667,27 @@ export async function reorderCourseModule(
   moduleId: string,
   direction: 'up' | 'down'
 ): Promise<Course> {
+  if (!USE_MOCKS) {
+    const course = await getTeacherCourse(courseId);
+    const from = course.modules.findIndex((module) => module.id === moduleId);
+    const to = direction === 'up' ? from - 1 : from + 1;
+    if (from < 0) throw new Error('Module introuvable.');
+    if (to < 0 || to >= course.modules.length) return course;
+    const modules = [...course.modules];
+    const [moved] = modules.splice(from, 1);
+    modules.splice(to, 0, moved);
+    await apiRequest(API_ENDPOINTS.CREATOR.COURSE_ORDER(courseId), {
+      method: 'PUT',
+      body: {
+        modules: modules.map((module) => ({
+          id: module.id,
+          lessonIds: module.lessons.map((lesson) => lesson.id),
+        })),
+      },
+    });
+    return getTeacherCourse(courseId);
+  }
+
   const all = loadStoredCourses();
   let updated: Course | null = null;
   const next = all.map((c) => {
@@ -471,16 +711,52 @@ export async function reorderCourseModule(
   return updated;
 }
 
+function teacherLessonPayload(
+  payload: LessonUpsertPayload,
+  includeType: boolean
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    title: payload.title.trim(),
+    description: payload.summary.trim() || null,
+  };
+  if (includeType) body.type = payload.type;
+
+  if (payload.fileKey !== undefined) body.fileKey = payload.fileKey;
+  switch (payload.type) {
+    case 'video':
+      body.durationSec = Math.max(0, Math.round(payload.durationMinutes * 60));
+      break;
+    case 'article': {
+      const articleBody = payload.articleSections
+        ?.flatMap((section) => [
+          `## ${section.heading}`,
+          ...section.paragraphs,
+          ...(section.clinicalPearl ? [`Point clinique : ${section.clinicalPearl}`] : []),
+        ])
+        .join('\n\n');
+      body.articleBody = articleBody || payload.summary.trim();
+      break;
+    }
+    case 'slides':
+    case 'file':
+      break;
+    default:
+      throw new Error(`Le format « ${payload.type} » n’est pas pris en charge par cet éditeur.`);
+  }
+  return body;
+}
+
 export async function addModuleLesson(
   courseId: string,
   moduleId: string,
   payload: LessonUpsertPayload
 ): Promise<Course> {
   if (!USE_MOCKS) {
-    return apiRequest<Course>(API_ENDPOINTS.CREATOR.MODULE_LESSONS(courseId, moduleId), {
+    await apiRequest(API_ENDPOINTS.CREATOR.MODULE_LESSONS(courseId, moduleId), {
       method: 'POST',
-      body: payload,
+      body: teacherLessonPayload(payload, true),
     });
+    return getTeacherCourse(courseId);
   }
   await mockDelay(100);
 
@@ -528,10 +804,11 @@ export async function updateModuleLesson(
   payload: LessonUpsertPayload
 ): Promise<Course> {
   if (!USE_MOCKS) {
-    return apiRequest<Course>(
+    await apiRequest(
       API_ENDPOINTS.CREATOR.LESSON_BY_ID(courseId, moduleId, lessonId),
-      { method: 'PATCH', body: payload }
+      { method: 'PATCH', body: teacherLessonPayload(payload, false) }
     );
+    return getTeacherCourse(courseId);
   }
   await mockDelay(100);
 
@@ -581,10 +858,11 @@ export async function deleteModuleLesson(
   lessonId: string
 ): Promise<Course> {
   if (!USE_MOCKS) {
-    return apiRequest<Course>(
+    await apiRequest<void>(
       API_ENDPOINTS.CREATOR.LESSON_BY_ID(courseId, moduleId, lessonId),
       { method: 'DELETE' }
     );
+    return getTeacherCourse(courseId);
   }
   await mockDelay(80);
 
@@ -614,6 +892,31 @@ export async function reorderModuleLesson(
   lessonId: string,
   direction: 'up' | 'down'
 ): Promise<Course> {
+  if (!USE_MOCKS) {
+    const course = await getTeacherCourse(courseId);
+    const courseModule = course.modules.find((item) => item.id === moduleId);
+    if (!courseModule) throw new Error('Module introuvable.');
+    const from = courseModule.lessons.findIndex((lesson) => lesson.id === lessonId);
+    if (from < 0) throw new Error('Leçon introuvable.');
+    const to = direction === 'up' ? from - 1 : from + 1;
+    if (to < 0 || to >= courseModule.lessons.length) return course;
+    const lessons = [...courseModule.lessons];
+    const [moved] = lessons.splice(from, 1);
+    lessons.splice(to, 0, moved);
+    await apiRequest(API_ENDPOINTS.CREATOR.COURSE_ORDER(courseId), {
+      method: 'PUT',
+      body: {
+        modules: course.modules.map((item) => ({
+          id: item.id,
+          lessonIds: (item.id === moduleId ? lessons : item.lessons).map(
+            (lesson) => lesson.id
+          ),
+        })),
+      },
+    });
+    return getTeacherCourse(courseId);
+  }
+
   const all = loadStoredCourses();
   let updated: Course | null = null;
   const next = all.map((c) => {
@@ -1103,7 +1406,8 @@ export async function createCreatorQuiz(
     teacherId: teacher.id,
     description: payload.description.trim(),
     difficulty: payload.difficulty,
-    estimatedMinutes: Math.max(2, payload.estimatedMinutes),
+    estimatedMinutes: Math.max(1, payload.timeLimitMinutes || payload.estimatedMinutes),
+    timeLimitMinutes: Math.max(1, payload.timeLimitMinutes || payload.estimatedMinutes),
     questionsCount: payload.questions.length,
     questions: payload.questions.map((q, idx) => ({
       id: q.id || `q_${Date.now()}_${idx}`,
@@ -1146,7 +1450,8 @@ export async function updateCreatorQuiz(
       courseId: payload.courseId || undefined,
       description: payload.description.trim(),
       difficulty: payload.difficulty,
-      estimatedMinutes: Math.max(2, payload.estimatedMinutes),
+      estimatedMinutes: Math.max(1, payload.timeLimitMinutes || payload.estimatedMinutes),
+      timeLimitMinutes: Math.max(1, payload.timeLimitMinutes || payload.estimatedMinutes),
       questionsCount: payload.questions.length,
       questions: payload.questions.map((question, idx) => ({
         id: question.id || `q_${Date.now()}_${idx}`,

@@ -5,6 +5,7 @@ import React, { useId } from 'react';
 interface MedHQLogoProps {
   variant?: 'default' | 'inverse';
   showTagline?: boolean;
+  markOnly?: boolean;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
@@ -12,6 +13,7 @@ interface MedHQLogoProps {
 export const MedHQLogo: React.FC<MedHQLogoProps> = ({
   variant = 'default',
   showTagline = false,
+  markOnly = false,
   size = 'md',
   className = '',
 }) => {
@@ -80,21 +82,23 @@ export const MedHQLogo: React.FC<MedHQLogoProps> = ({
         />
       </svg>
 
-      <span className="flex flex-col leading-none">
-        <span
-          className={`font-[var(--font-display)] font-bold tracking-tight ${wordmarkSize}`}
-        >
-          <span className={medColor}>Med</span>
-          <span className={hqColor}>HQ</span>
-        </span>
-        {showTagline && (
+      {!markOnly && (
+        <span className="flex flex-col leading-none">
           <span
-            className={`mt-1 text-xs font-medium tracking-normal ${taglineColor}`}
+            className={`font-[var(--font-display)] font-bold tracking-tight ${wordmarkSize}`}
           >
-            Learn, Practice, excel
+            <span className={medColor}>Med</span>
+            <span className={hqColor}>HQ</span>
           </span>
-        )}
-      </span>
+          {showTagline && (
+            <span
+              className={`mt-1 text-xs font-medium tracking-normal ${taglineColor}`}
+            >
+              Learn, Practice, excel
+            </span>
+          )}
+        </span>
+      )}
     </span>
   );
 };

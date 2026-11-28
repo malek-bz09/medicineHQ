@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { usePathname } from '@/i18n/navigation';
 
-const SHELL_PREFIXES = ['/admin', '/courses', '/learn', '/opportunities'];
+const SHELL_PREFIXES = ['/admin', '/courses', '/learn', '/opportunities', '/questions'];
 
 function hasDedicatedNavigation(path: string): boolean {
   if (path === '/teach' || path === '/me' || path === '/account' || path === '/qcm') {

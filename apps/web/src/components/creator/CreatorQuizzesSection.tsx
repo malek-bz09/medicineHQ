@@ -1,17 +1,23 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from '@/i18n/navigation';
 import {
-  CheckCircle2,
-  ClipboardCheck,
-  Clock,
-  ExternalLink,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-} from 'lucide-react';
+  ArrowSquareOutIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  DownloadSimpleIcon,
+  ExamIcon,
+  FileArrowUpIcon,
+  FileTextIcon,
+  MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TimerIcon,
+  TrashIcon,
+  UploadSimpleIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react';
 import { Alert, Badge, Button, Card, Input, Select, Textarea } from '@/components/ui';
 import {
   Dialog,
@@ -53,6 +59,16 @@ interface EditableQuestionDraft {
   explanation: string;
 }
 
+interface ParsedUploadedQuestion {
+  stem: string;
+  clinicalContext?: string;
+  options: Array<{ id: string; text: string }>;
+  correctOptionId: 'a' | 'b' | 'c' | 'd';
+  explanation: string;
+}
+
+const TIMER_PRESETS = [5, 10, 15, 20, 30, 45, 60];
+
 const createEmptyQuestion = (): EditableQuestionDraft => ({
   clinicalContext: '',
   stem: '',
@@ -63,6 +79,147 @@ const createEmptyQuestion = (): EditableQuestionDraft => ({
   correctOptionId: 'a',
   explanation: '',
 });
+
+function parseQcmFile(
+  content: string,
+  fileName: string
+): {
+  title?: string;
+  timeLimitMinutes?: number;
+  questions: ParsedUploadedQuestion[];
+} {
+  const isJson = fileName.endsWith('.json') || content.trim().startsWith('{') || content.trim().startsWith('[');
+
+  if (isJson) {
+    try {
+      const data = JSON.parse(content);
+      const rawQuestions = Array.isArray(data) ? data : (Array.isArray(data.questions) ? data.questions : []);
+      const questions: ParsedUploadedQuestion[] = rawQuestions.map((q: any) => {
+        const stem = String(q.stem || q.question || q.title || '').trim();
+        const clinicalContext = q.clinicalContext || q.context || undefined;
+        let optionTexts: string[] = [];
+
+        if (Array.isArray(q.options)) {
+          optionTexts = q.options.map((opt: any) => (typeof opt === 'string' ? opt : String(opt?.text || '')));
+        } else {
+          if (q.optionA) optionTexts.push(String(q.optionA));
+          if (q.optionB) optionTexts.push(String(q.optionB));
+          if (q.optionC) optionTexts.push(String(q.optionC));
+          if (q.optionD) optionTexts.push(String(q.optionD));
+        }
+
+        const options = optionTexts.slice(0, 4).map((text, idx) => ({
+          id: ['a', 'b', 'c', 'd'][idx],
+          text: text.trim(),
+        }));
+
+        let correctOptionId: 'a' | 'b' | 'c' | 'd' = 'a';
+        const rawAns = q.correctOptionId || q.correctOption || q.answer || q.correctAnswer;
+        if (typeof rawAns === 'number' && rawAns >= 0 && rawAns < options.length) {
+          correctOptionId = ['a', 'b', 'c', 'd'][rawAns] as 'a' | 'b' | 'c' | 'd';
+        } else if (typeof rawAns === 'string') {
+          const lower = rawAns.trim().toLowerCase();
+          if (['a', 'b', 'c', 'd'].includes(lower)) {
+            correctOptionId = lower as 'a' | 'b' | 'c' | 'd';
+          } else {
+            const matchIdx = options.findIndex((o) => o.text.toLowerCase() === lower);
+            if (matchIdx !== -1) {
+              correctOptionId = ['a', 'b', 'c', 'd'][matchIdx] as 'a' | 'b' | 'c' | 'd';
+            }
+          }
+        }
+
+        return {
+          stem,
+          clinicalContext: clinicalContext ? String(clinicalContext).trim() : undefined,
+          options,
+          correctOptionId,
+          explanation: String(q.explanation || q.correction || 'Référez-vous au cours associé pour le détail physiopathologique.').trim(),
+        };
+      }).filter((q: ParsedUploadedQuestion) => q.stem.length >= 3 && q.options.length >= 2);
+
+      return {
+        title: typeof data.title === 'string' ? data.title : undefined,
+        timeLimitMinutes: typeof data.timeLimitMinutes === 'number' ? data.timeLimitMinutes : (typeof data.estimatedMinutes === 'number' ? data.estimatedMinutes : undefined),
+        questions,
+      };
+    } catch {
+      return { questions: [] };
+    }
+  }
+
+  // Fallback CSV parsing
+  const lines = content.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) return { questions: [] };
+
+  const delimiter = lines[0].includes(';') ? ';' : ',';
+  const parseRow = (line: string): string[] => {
+    const parts: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        inQuotes = !inQuotes;
+      } else if (char === delimiter && !inQuotes) {
+        parts.push(current.trim());
+        current = '';
+      } else {
+        current += char;
+      }
+    }
+    parts.push(current.trim());
+    return parts;
+  };
+
+  const headers = parseRow(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  const stemIdx = headers.findIndex((h) => h.includes('stem') || h.includes('question') || h.includes('enonce'));
+  const optAIdx = headers.findIndex((h) => h === 'optiona' || h === 'a');
+  const optBIdx = headers.findIndex((h) => h === 'optionb' || h === 'b');
+  const optCIdx = headers.findIndex((h) => h === 'optionc' || h === 'c');
+  const optDIdx = headers.findIndex((h) => h === 'optiond' || h === 'd');
+  const correctIdx = headers.findIndex((h) => h.includes('correct') || h.includes('reponse') || h.includes('answer'));
+  const explIdx = headers.findIndex((h) => h.includes('explan') || h.includes('justif') || h.includes('correct'));
+  const contextIdx = headers.findIndex((h) => h.includes('context') || h.includes('vignette') || h.includes('clinique'));
+
+  const questions: ParsedUploadedQuestion[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const row = parseRow(lines[i]);
+    const stem = stemIdx !== -1 ? row[stemIdx] : row[0];
+    const optA = optAIdx !== -1 ? row[optAIdx] : row[1];
+    const optB = optBIdx !== -1 ? row[optBIdx] : row[2];
+    const optC = optCIdx !== -1 ? row[optCIdx] : row[3];
+    const optD = optDIdx !== -1 ? row[optDIdx] : row[4];
+    const rawCorrect = correctIdx !== -1 ? row[correctIdx] : 'a';
+    const explanation = explIdx !== -1 ? row[explIdx] : '';
+    const clinicalContext = contextIdx !== -1 ? row[contextIdx] : undefined;
+
+    if (!stem || !optA || !optB) continue;
+
+    const options = [
+      { id: 'a', text: optA },
+      { id: 'b', text: optB },
+      ...(optC ? [{ id: 'c', text: optC }] : []),
+      ...(optD ? [{ id: 'd', text: optD }] : []),
+    ];
+
+    let correctOptionId: 'a' | 'b' | 'c' | 'd' = 'a';
+    const cLower = (rawCorrect || 'a').toLowerCase().trim();
+    if (['a', 'b', 'c', 'd'].includes(cLower)) {
+      correctOptionId = cLower as 'a' | 'b' | 'c' | 'd';
+    }
+
+    questions.push({
+      stem,
+      clinicalContext: clinicalContext || undefined,
+      options,
+      correctOptionId,
+      explanation: explanation || 'Référez-vous au cours pour la justification.',
+    });
+  }
+
+  return { questions };
+}
 
 export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
   quizzes,
@@ -78,15 +235,29 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Quiz series metadata
+  // Manual QCM form states
   const [title, setTitle] = useState('');
   const [specialty, setSpecialty] = useState(teacher.specialty || 'Cardiologie');
   const [academicYear, setAcademicYear] = useState('DFASM2 (5e année)');
   const [courseId, setCourseId] = useState('');
   const [difficulty, setDifficulty] = useState<Quiz['difficulty']>('Intermédiaire');
-  const [estimatedMinutes, setEstimatedMinutes] = useState('10');
+  const [timeLimitMinutes, setTimeLimitMinutes] = useState('15');
   const [description, setDescription] = useState('');
   const [questions, setQuestions] = useState<EditableQuestionDraft[]>([createEmptyQuestion()]);
+
+  // QCM File Upload form states
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [uploadSaving, setUploadSaving] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadSpecialty, setUploadSpecialty] = useState(teacher.specialty || 'Cardiologie');
+  const [uploadAcademicYear, setUploadAcademicYear] = useState('DFASM2 (5e année)');
+  const [uploadCourseId, setUploadCourseId] = useState('');
+  const [uploadDifficulty, setUploadDifficulty] = useState<Quiz['difficulty']>('Intermédiaire');
+  const [uploadTimeLimitMinutes, setUploadTimeLimitMinutes] = useState('15');
+  const [uploadedFileName, setUploadedFileName] = useState('');
+  const [parsedQuestions, setParsedQuestions] = useState<ParsedUploadedQuestion[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const openCreate = () => {
     setEditingQuiz(null);
@@ -96,7 +267,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
     setAcademicYear('DFASM2 (5e année)');
     setCourseId('');
     setDifficulty('Intermédiaire');
-    setEstimatedMinutes('10');
+    setTimeLimitMinutes('15');
     setDescription('');
     setQuestions([createEmptyQuestion()]);
     setDialogOpen(true);
@@ -110,7 +281,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
     setAcademicYear(quiz.academicYear);
     setCourseId(quiz.courseId || '');
     setDifficulty(quiz.difficulty);
-    setEstimatedMinutes(String(quiz.estimatedMinutes));
+    setTimeLimitMinutes(String(quiz.timeLimitMinutes || quiz.estimatedMinutes || 15));
     setDescription(quiz.description);
     setQuestions(
       quiz.questions.map((q) => ({
@@ -126,6 +297,22 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
       }))
     );
     setDialogOpen(true);
+  };
+
+  const openUploadDialog = () => {
+    setUploadError(null);
+    setUploadTitle('');
+    setUploadSpecialty(teacher.specialty || 'Cardiologie');
+    setUploadAcademicYear('DFASM2 (5e année)');
+    setUploadCourseId('');
+    setUploadDifficulty('Intermédiaire');
+    setUploadTimeLimitMinutes('15');
+    setUploadedFileName('');
+    setParsedQuestions([]);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    setUploadDialogOpen(true);
   };
 
   useEffect(() => {
@@ -160,12 +347,14 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
     }
 
     const validQuestions = questions.filter(
-      (q) => q.stem.trim().length >= 4 && q.optionA.trim() && q.optionB.trim()
+      (q) => q.stem.trim().length >= 3 && q.optionA.trim() && q.optionB.trim()
     );
     if (validQuestions.length === 0) {
       setError('Ajoutez au moins une question complète avec minimum 2 propositions.');
       return;
     }
+
+    const timerNum = Math.max(1, Number(timeLimitMinutes) || 15);
 
     setError(null);
     setSaving(true);
@@ -179,7 +368,8 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
           description.trim() ||
           'Série d’entraînement clinique avec corrections commentées.',
         difficulty,
-        estimatedMinutes: Math.max(2, Number(estimatedMinutes) || 10),
+        estimatedMinutes: timerNum,
+        timeLimitMinutes: timerNum,
         questions: validQuestions.map((q) => {
           const opts = [
             { id: 'a', text: q.optionA.trim() },
@@ -205,11 +395,11 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
       if (editingQuiz) {
         const updated = await updateCreatorQuiz(editingQuiz.id, payload);
         onQuizzesChange(quizzes.map((item) => (item.id === updated.id ? updated : item)));
-        setFeedback(`Série QCM « ${updated.title} » mise à jour (${updated.questionsCount} questions).`);
+        setFeedback(`Série QCM « ${updated.title} » mise à jour (${updated.questionsCount} questions, chronomètre : ${updated.timeLimitMinutes || updated.estimatedMinutes} min).`);
       } else {
         const created = await createCreatorQuiz(payload, teacher);
         onQuizzesChange([created, ...quizzes]);
-        setFeedback(`Série QCM « ${created.title} » publiée dans la banque QCM.`);
+        setFeedback(`Série QCM « ${created.title} » publiée avec chronomètre (${created.timeLimitMinutes || created.estimatedMinutes} min).`);
       }
       setDialogOpen(false);
     } catch (err) {
@@ -217,6 +407,133 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadedFileName(file.name);
+    setUploadError(null);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = event.target?.result as string;
+      if (!content) {
+        setUploadError('Fichier vide ou illisible.');
+        return;
+      }
+
+      const parsed = parseQcmFile(content, file.name);
+      if (parsed.questions.length === 0) {
+        setUploadError('Aucune question valide trouvée dans le fichier. Vérifiez le format JSON ou CSV.');
+        setParsedQuestions([]);
+        return;
+      }
+
+      setParsedQuestions(parsed.questions);
+      if (parsed.title && !uploadTitle) {
+        setUploadTitle(parsed.title);
+      }
+      if (parsed.timeLimitMinutes) {
+        setUploadTimeLimitMinutes(String(parsed.timeLimitMinutes));
+      } else if (!uploadTitle) {
+        // Derive clean title from filename if title empty
+        const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
+        setUploadTitle(cleanName.charAt(0).toUpperCase() + cleanName.slice(1));
+      }
+    };
+    reader.onerror = () => {
+      setUploadError('Erreur lors de la lecture du fichier.');
+    };
+    reader.readAsText(file);
+  };
+
+  const handleSaveUploadedQuiz = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!uploadTitle.trim()) {
+      setUploadError('Veuillez renseigner un titre pour la série QCM.');
+      return;
+    }
+
+    if (parsedQuestions.length === 0) {
+      setUploadError('Veuillez téléverser un fichier contenant au moins une question valide.');
+      return;
+    }
+
+    const timerNum = Math.max(1, Number(uploadTimeLimitMinutes) || 15);
+    setUploadSaving(true);
+    setUploadError(null);
+
+    try {
+      const payload: QuizUpsertPayload = {
+        title: uploadTitle.trim(),
+        specialty: uploadSpecialty,
+        academicYear: uploadAcademicYear,
+        courseId: uploadCourseId || undefined,
+        description: `Série de ${parsedQuestions.length} questions importée. Épreuve chronométrée de ${timerNum} minutes.`,
+        difficulty: uploadDifficulty,
+        estimatedMinutes: timerNum,
+        timeLimitMinutes: timerNum,
+        questions: parsedQuestions.map((q) => ({
+          stem: q.stem,
+          clinicalContext: q.clinicalContext,
+          options: q.options,
+          correctOptionId: q.correctOptionId,
+          explanation: q.explanation,
+        })),
+      };
+
+      const created = await createCreatorQuiz(payload, teacher);
+      onQuizzesChange([created, ...quizzes]);
+      setFeedback(`Série QCM « ${created.title} » téléversée avec succès (${created.questionsCount} questions, chronomètre : ${created.timeLimitMinutes || created.estimatedMinutes} min).`);
+      setUploadDialogOpen(false);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Erreur lors du téléversement du QCM.');
+    } finally {
+      setUploadSaving(false);
+    }
+  };
+
+  const handleDownloadSampleJson = () => {
+    const sample = {
+      title: 'Exemple de série QCM - Urgences Cardiologiques',
+      timeLimitMinutes: 15,
+      questions: [
+        {
+          clinicalContext: 'Un patient de 64 ans consulte pour tachycardie à 170 bpm avec palpitations brutales et lipothymie.',
+          stem: 'Quel examen réalisez-vous immédiatement pour orienter le diagnostic étiologique ?',
+          options: [
+            'Électrocardiogramme 12 dérivations per-critique',
+            'Dosage plasmatique de troponine ultrasensible seule',
+            'Radiographie thoracique de face en position assise',
+            'Scanner thoracique injecté en phase artérielle'
+          ],
+          correctOption: 'a',
+          explanation: 'L’ECG 12 dérivations immédiat est l’examen clé pour analyser le mécanisme du trouble du rythme (QRS fins vs larges).'
+        },
+        {
+          clinicalContext: 'L’ECG montre un flutter auriculaire commun. La pression artérielle est à 75/40 mmHg avec marbrures.',
+          stem: 'Quelle est la prise en charge thérapeutique urgente de première intention ?',
+          options: [
+            'Cardioversion électrique synchronisée en urgence sous sédation',
+            'Administration d’un bêtabloquant intraveineux',
+            'Prescription d’amiodarone per os',
+            'Manœuvre vagale isolée sans monitorage'
+          ],
+          correctOption: 'a',
+          explanation: 'La mauvaise tolérance hémodynamique (hypotension, marbrures) impose le choc électrique externe synchronisé sans délai.'
+        }
+      ]
+    };
+
+    const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'modele_qcm_medicineHQ.json';
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleDelete = async (quiz: Quiz) => {
@@ -236,114 +553,136 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
               placeholder="Rechercher une série QCM..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              leftIcon={<Search className="h-4 w-4" />}
+              leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
             />
           </div>
 
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={openCreate}
-          >
-            Créer un QCM
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<UploadSimpleIcon className="h-4 w-4" />}
+              onClick={openUploadDialog}
+            >
+              Téléverser un QCM
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<PlusIcon className="h-4 w-4" />}
+              onClick={openCreate}
+            >
+              Créer un QCM
+            </Button>
+          </div>
         </div>
       </Card>
 
       {filtered.length === 0 ? (
         <Card variant="layered" padding="lg" className="text-center">
-          <ClipboardCheck className="h-9 w-9 text-brand-azure mx-auto mb-3" />
+          <ExamIcon className="h-9 w-9 text-brand-azure mx-auto mb-3" />
           <h2 className="text-lg font-bold text-ink-primary">Aucune série QCM</h2>
           <p className="mt-1 text-sm text-ink-muted">
-            Rédigez des cas cliniques progressifs et QCM corrigés pour vos promotions.
+            Rédigez ou téléversez des cas cliniques progressifs et fixez le chronomètre de l&apos;épreuve.
           </p>
-          <Button
-            variant="primary"
-            size="sm"
-            className="mt-4"
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={openCreate}
-          >
-            Créer une série QCM
-          </Button>
+          <div className="flex items-center justify-center gap-3 mt-4">
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<UploadSimpleIcon className="h-4 w-4" />}
+              onClick={openUploadDialog}
+            >
+              Téléverser un fichier QCM
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<PlusIcon className="h-4 w-4" />}
+              onClick={openCreate}
+            >
+              Créer une série QCM
+            </Button>
+          </div>
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-[var(--space-4)]">
-          {filtered.map((quiz) => (
-            <Card key={quiz.id} variant="default" padding="md">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                    <Badge
-                      variant={
-                        quiz.difficulty === 'Clinique avancé'
-                          ? 'warning'
-                          : quiz.difficulty === 'Intermédiaire'
-                            ? 'info'
-                            : 'neutral'
-                      }
-                    >
-                      {quiz.difficulty}
-                    </Badge>
-                    <span className="text-xs text-ink-muted">
-                      {quiz.specialty} · {quiz.academicYear}
-                    </span>
+          {filtered.map((quiz) => {
+            const timerVal = quiz.timeLimitMinutes || quiz.estimatedMinutes;
+            return (
+              <Card key={quiz.id} variant="default" padding="md">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                      <Badge
+                        variant={
+                          quiz.difficulty === 'Clinique avancé'
+                            ? 'warning'
+                            : quiz.difficulty === 'Intermédiaire'
+                              ? 'info'
+                              : 'neutral'
+                        }
+                      >
+                        {quiz.difficulty}
+                      </Badge>
+                      <span className="text-xs text-ink-muted">
+                        {quiz.specialty} · {quiz.academicYear}
+                      </span>
+                    </div>
+
+                    <h3 className="text-lg font-bold text-ink-primary">{quiz.title}</h3>
+                    <p className="mt-1 text-sm text-ink-secondary">{quiz.description}</p>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-ink-muted">
+                      <span>{quiz.questionsCount} questions</span>
+                      <span className="inline-flex items-center gap-1.5 text-brand-azure font-semibold">
+                        <TimerIcon className="h-3.5 w-3.5" />
+                        {timerVal} min chronométré
+                      </span>
+                      <Link
+                        to={`/qcm/${quiz.id}`}
+                        className="inline-flex items-center gap-1 text-brand-azure hover:underline font-sans font-semibold"
+                      >
+                        <span>Tester en mode étudiant</span>
+                        <ArrowSquareOutIcon className="h-3 w-3" />
+                      </Link>
+                    </div>
                   </div>
 
-                  <h3 className="text-lg font-bold text-ink-primary">{quiz.title}</h3>
-                  <p className="mt-1 text-sm text-ink-secondary">{quiz.description}</p>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-ink-muted">
-                    <span>{quiz.questionsCount} questions</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" />
-                      {quiz.estimatedMinutes} min
-                    </span>
-                    <Link
-                      to={`/qcm/${quiz.id}`}
-                      className="inline-flex items-center gap-1 text-brand-azure hover:underline font-sans font-semibold"
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
+                      onClick={() => openEdit(quiz)}
                     >
-                      <span>Tester en mode étudiant</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </Link>
+                      Éditer & Chronomètre
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-[var(--color-semantic-danger-text)]"
+                      aria-label={`Supprimer ${quiz.title}`}
+                      onClick={() => void handleDelete(quiz)}
+                    >
+                      <TrashIcon className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    leftIcon={<Pencil className="h-3.5 w-3.5" />}
-                    onClick={() => openEdit(quiz)}
-                  >
-                    Éditer les questions
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-[var(--color-semantic-danger-text)]"
-                    aria-label={`Supprimer ${quiz.title}`}
-                    onClick={() => void handleDelete(quiz)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
-      {/* QCM Builder Dialog */}
+      {/* Manual QCM Builder Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingQuiz ? 'Éditer la série QCM' : 'Créer une nouvelle série QCM'}
+              {editingQuiz ? 'Éditer la série QCM et le chronomètre' : 'Créer une nouvelle série QCM'}
             </DialogTitle>
             <DialogDescription>
-              Paramétrez la série puis rédigez chaque question clinique avec ses 4 propositions et son explication corrigée.
+              Paramétrez les détails de la série, définissez le chronomètre de l&apos;examen, puis rédigez vos questions cliniques.
             </DialogDescription>
           </DialogHeader>
 
@@ -386,7 +725,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-1 gap-3">
                 <Select
                   label="Cours associé (optionnel)"
                   value={courseId}
@@ -396,13 +735,48 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                     ...courses.map((c) => ({ value: c.id, label: c.title })),
                   ]}
                 />
-                <Input
-                  label="Durée estimée (min)"
-                  type="number"
-                  min={2}
-                  value={estimatedMinutes}
-                  onChange={(e) => setEstimatedMinutes(e.target.value)}
-                />
+              </div>
+
+              {/* Explicit Countdown Timer Configuration */}
+              <div className="p-3.5 rounded-[var(--radius-sm)] bg-surface-primary border border-line-subtle flex flex-col gap-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-ink-primary flex items-center gap-1.5">
+                    <TimerIcon className="h-4 w-4 text-brand-azure" />
+                    Chronomètre de l&apos;examen (en minutes)
+                  </label>
+                  <span className="text-xs text-brand-azure font-medium">Compte à rebours réel</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {TIMER_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setTimeLimitMinutes(String(preset))}
+                      className={`px-3 py-1 text-xs rounded-full border transition-colors cursor-pointer ${
+                        timeLimitMinutes === String(preset)
+                          ? 'bg-brand-azure text-white border-brand-azure font-bold shadow-sm'
+                          : 'bg-surface-secondary text-ink-secondary border-line-subtle hover:bg-surface-tertiary'
+                      }`}
+                    >
+                      {preset} min
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-1">
+                  <div className="w-36">
+                    <Input
+                      type="number"
+                      min={1}
+                      max={240}
+                      value={timeLimitMinutes}
+                      onChange={(e) => setTimeLimitMinutes(e.target.value)}
+                      placeholder="Minutes"
+                    />
+                  </div>
+                  <span className="text-xs text-ink-muted">
+                    L&apos;étudiant dispose de ce temps imparti dès qu&apos;il clique sur « Commencer le QCM ». À 00:00, l&apos;épreuve est soumise automatiquement.
+                  </span>
+                </div>
               </div>
 
               <Textarea
@@ -422,7 +796,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                   type="button"
                   variant="outline"
                   size="sm"
-                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
                   onClick={() =>
                     setQuestions((prev) => [...prev, createEmptyQuestion()])
                   }
@@ -580,9 +954,184 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                 type="submit"
                 variant="primary"
                 isLoading={saving}
-                leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                leftIcon={<CheckCircleIcon className="h-4 w-4" />}
               >
-                {editingQuiz ? 'Enregistrer la série' : 'Publier le QCM'}
+                {editingQuiz ? 'Enregistrer les modifications' : 'Publier le QCM'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upload QCM Dialog */}
+      <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileArrowUpIcon className="h-5 w-5 text-brand-azure" />
+              Téléverser une série QCM
+            </DialogTitle>
+            <DialogDescription>
+              Importez un fichier de questions (JSON ou CSV) et configurez le chronomètre de l&apos;examen avant publication.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={(e) => void handleSaveUploadedQuiz(e)} className="flex flex-col gap-5">
+            {uploadError && <Alert variant="danger">{uploadError}</Alert>}
+
+            {/* File Drop / Selection Area */}
+            <div className="p-4 border-2 border-dashed border-line-subtle hover:border-brand-azure/60 rounded-[var(--radius-md)] bg-surface-secondary/40 transition-colors text-center flex flex-col items-center justify-center gap-2">
+              <FileTextIcon className="h-8 w-8 text-brand-azure" />
+              <div className="text-sm font-semibold text-ink-primary">
+                {uploadedFileName ? (
+                  <span className="text-brand-azure font-mono">{uploadedFileName}</span>
+                ) : (
+                  'Glissez-déposez un fichier JSON ou CSV ici'
+                )}
+              </div>
+              <p className="text-xs text-ink-muted">
+                Formats acceptés : .json (recommandé) ou .csv avec colonnes stem, optionA, optionB, etc.
+              </p>
+              <div className="flex items-center gap-2 mt-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,.csv,text/csv,application/json"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<UploadSimpleIcon className="h-4 w-4" />}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {uploadedFileName ? 'Changer de fichier' : 'Sélectionner un fichier'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<DownloadSimpleIcon className="h-3.5 w-3.5" />}
+                  onClick={handleDownloadSampleJson}
+                >
+                  Télécharger modèle JSON
+                </Button>
+              </div>
+
+              {parsedQuestions.length > 0 && (
+                <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-success/15 text-semantic-success text-xs font-semibold">
+                  <CheckCircleIcon className="h-4 w-4" />
+                  {parsedQuestions.length} question{parsedQuestions.length > 1 ? 's' : ''} détectée{parsedQuestions.length > 1 ? 's' : ''} et valide{parsedQuestions.length > 1 ? 's' : ''}
+                </div>
+              )}
+            </div>
+
+            {/* Timer setting (prominent) */}
+            <div className="p-3.5 rounded-[var(--radius-sm)] bg-surface-primary border border-line-subtle flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-ink-primary flex items-center gap-1.5">
+                  <TimerIcon className="h-4 w-4 text-brand-azure" />
+                  Chronomètre de l&apos;épreuve téléversée (en minutes)
+                </label>
+                <span className="text-xs text-brand-azure font-medium">Compte à rebours réel</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {TIMER_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setUploadTimeLimitMinutes(String(preset))}
+                    className={`px-3 py-1 text-xs rounded-full border transition-colors cursor-pointer ${
+                      uploadTimeLimitMinutes === String(preset)
+                        ? 'bg-brand-azure text-white border-brand-azure font-bold shadow-sm'
+                        : 'bg-surface-secondary text-ink-secondary border-line-subtle hover:bg-surface-tertiary'
+                    }`}
+                  >
+                    {preset} min
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-1">
+                <div className="w-36">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={240}
+                    value={uploadTimeLimitMinutes}
+                    onChange={(e) => setUploadTimeLimitMinutes(e.target.value)}
+                    placeholder="Minutes"
+                  />
+                </div>
+                <span className="text-xs text-ink-muted">
+                  Ce chronomètre s&apos;activera dès que l&apos;étudiant cliquera sur « Commencer le QCM » et soumettra l&apos;épreuve à zéro.
+                </span>
+              </div>
+            </div>
+
+            {/* QCM Meta Fields */}
+            <div className="grid grid-cols-1 gap-3 p-3.5 rounded-[var(--radius-sm)] bg-surface-secondary/40 border border-line-subtle">
+              <Input
+                label="Titre de la série QCM"
+                placeholder="Ex. Évaluation clinique cardiologie"
+                required
+                value={uploadTitle}
+                onChange={(e) => setUploadTitle(e.target.value)}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Select
+                  label="Spécialité"
+                  value={uploadSpecialty}
+                  onChange={(e) => setUploadSpecialty(e.target.value)}
+                  options={MEDICAL_SPECIALTIES.map((s) => ({ value: s, label: s }))}
+                />
+                <Select
+                  label="Niveau ciblé"
+                  value={uploadAcademicYear}
+                  onChange={(e) => setUploadAcademicYear(e.target.value)}
+                  options={ACADEMIC_LEVELS_STUDENT.map((y) => ({ value: y, label: y }))}
+                />
+                <Select
+                  label="Difficulté"
+                  value={uploadDifficulty}
+                  onChange={(e) =>
+                    setUploadDifficulty(e.target.value as Quiz['difficulty'])
+                  }
+                  options={[
+                    { value: 'Fondamental', label: 'Fondamental' },
+                    { value: 'Intermédiaire', label: 'Intermédiaire' },
+                    { value: 'Clinique avancé', label: 'Clinique avancé' },
+                  ]}
+                />
+              </div>
+
+              <Select
+                label="Cours associé (optionnel)"
+                value={uploadCourseId}
+                onChange={(e) => setUploadCourseId(e.target.value)}
+                options={[
+                  { value: '', label: 'Série autonome (Banque QCM)' },
+                  ...courses.map((c) => ({ value: c.id, label: c.title })),
+                ]}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-line-subtle">
+              <Button type="button" variant="outline" onClick={() => setUploadDialogOpen(false)}>
+                Annuler
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={uploadSaving}
+                disabled={parsedQuestions.length === 0}
+                leftIcon={<CheckCircleIcon className="h-4 w-4" />}
+              >
+                {parsedQuestions.length > 0
+                  ? `Publier le QCM (${parsedQuestions.length} questions · ${uploadTimeLimitMinutes} min)`
+                  : 'Publier le QCM'}
               </Button>
             </div>
           </form>

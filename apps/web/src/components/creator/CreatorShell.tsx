@@ -3,24 +3,25 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@/i18n/navigation';
 import {
-  ArrowRight,
-  BookMarked,
-  BookOpen,
-  ChevronDown,
-  ClipboardCheck,
-  GraduationCap,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  MessageSquare,
-  Radio,
-  Settings,
-  Stethoscope,
-  User as UserIcon,
-  Wallet,
-  Wrench,
-  X,
-} from 'lucide-react';
+  ArrowRightIcon,
+  BookBookmarkIcon,
+  BookOpenIcon,
+  BroadcastIcon,
+  CaretDownIcon,
+  ChatCircleTextIcon,
+  ExamIcon,
+  GearSixIcon,
+  GraduationCapIcon,
+  ListIcon,
+  SignOutIcon,
+  SquaresFourIcon,
+  StethoscopeIcon,
+  UserIcon,
+  WalletIcon,
+  WrenchIcon,
+  XIcon,
+  type IconWeight,
+} from '@phosphor-icons/react';
 import { Avatar, Button, MedHQLogo } from '@/components/ui';
 import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
 import {
@@ -49,7 +50,7 @@ export interface CreatorNavItem {
   id: CreatorSectionId;
   label: string;
   to: string;
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  icon: React.ComponentType<{ className?: string; weight?: IconWeight; }>;
   badgeCount?: number;
 }
 
@@ -216,13 +217,13 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
           id: 'overview',
           label: 'Vue d’ensemble',
           to: '/teach',
-          icon: LayoutDashboard,
+          icon: SquaresFourIcon,
         },
         {
           id: 'revenue',
           label: 'Revenus & Virements',
           to: '/teach/revenue',
-          icon: Wallet,
+          icon: WalletIcon,
         },
       ],
     },
@@ -233,25 +234,25 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
           id: 'courses',
           label: 'Cours & Curriculum',
           to: '/teach/courses',
-          icon: BookOpen,
+          icon: BookOpenIcon,
         },
         {
           id: 'quizzes',
           label: 'Créateur QCM',
           to: '/teach/quizzes',
-          icon: ClipboardCheck,
+          icon: ExamIcon,
         },
         {
           id: 'live-sessions',
           label: 'Sessions Live',
           to: '/teach/live-sessions',
-          icon: Radio,
+          icon: BroadcastIcon,
         },
         {
           id: 'questions',
           label: 'Questions étudiants',
           to: '/teach/questions',
-          icon: MessageSquare,
+          icon: ChatCircleTextIcon,
           badgeCount: unansweredCount > 0 ? unansweredCount : undefined,
         },
       ],
@@ -263,19 +264,19 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
           id: 'books',
           label: 'Livres & Manuels',
           to: '/teach/books',
-          icon: BookMarked,
+          icon: BookBookmarkIcon,
         },
         {
           id: 'practical',
           label: 'Formations pratiques',
           to: '/teach/practical',
-          icon: Wrench,
+          icon: WrenchIcon,
         },
         {
           id: 'professional',
           label: 'Formations pro & DPC',
           to: '/teach/professional',
-          icon: Stethoscope,
+          icon: StethoscopeIcon,
         },
       ],
     },
@@ -308,7 +309,7 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
           onClick={onCloseSidebar}
           className="inline-flex h-9 w-9 -mr-2 items-center justify-center text-ink-inverse-muted hover:text-ink-inverse transition-colors cursor-pointer"
         >
-          <X className="h-4 w-4" strokeWidth={2} />
+          <XIcon className="h-4 w-4" />
         </button>
       </div>
 
@@ -365,7 +366,7 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
                               'h-4 w-4 shrink-0 transition-colors duration-200 ease-out',
                               isActive ? 'text-brand-azure' : 'text-brand-sky/80',
                             ].join(' ')}
-                            strokeWidth={isActive ? 2.1 : 1.8}
+                            weight={isActive ? 'bold' : 'regular'}
                             aria-hidden="true"
                           />
                           <span className="truncate">{item.label}</span>
@@ -397,10 +398,10 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
           className="w-full inline-flex items-center justify-between gap-2 px-[var(--space-3)] min-h-[40px] rounded-[12px] text-sm font-semibold text-ink-inverse hover:bg-white/10 transition-colors duration-200 cursor-pointer"
         >
           <span className="inline-flex items-center gap-2.5">
-            <GraduationCap className="h-4 w-4 text-brand-sky shrink-0" strokeWidth={1.85} />
+            <GraduationCapIcon className="h-4 w-4 text-brand-sky shrink-0" />
             <span>Vue étudiant</span>
           </span>
-          <ArrowRight className="h-3.5 w-3.5 text-ink-inverse-muted" />
+          <ArrowRightIcon className="h-3.5 w-3.5 text-ink-inverse-muted" />
         </button>
       </div>
     </div>
@@ -472,7 +473,7 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
               onClick={() => setMobileMenuOpen(true)}
               className="md:hidden inline-flex h-10 w-10 -ml-2 items-center justify-center text-brand-navy hover:text-brand-azure transition-colors cursor-pointer shrink-0"
             >
-              <Menu className="h-5 w-5" />
+              <ListIcon className="h-5 w-5" />
             </button>
 
             {!sidebarVisible && (
@@ -482,7 +483,7 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
                 onClick={() => setSidebarVisible(true)}
                 className="hidden md:inline-flex h-10 w-10 -ml-2 items-center justify-center text-brand-navy hover:text-brand-azure transition-colors cursor-pointer shrink-0"
               >
-                <Menu className="h-5 w-5" />
+                <ListIcon className="h-5 w-5" />
               </button>
             )}
 
@@ -506,7 +507,7 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
               variant="outline"
               size="sm"
               className="hidden sm:inline-flex !min-h-[38px]"
-              leftIcon={<GraduationCap className="h-4 w-4 text-brand-azure" />}
+              leftIcon={<GraduationCapIcon className="h-4 w-4 text-brand-azure" />}
               onClick={() => navigate('/learn')}
             >
               Vue étudiant
@@ -522,7 +523,7 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
                   className="inline-flex items-center gap-1.5 py-1 hover:opacity-85 transition-opacity cursor-pointer focus-visible:outline-none"
                 >
                   <Avatar name={fullName} src={user?.avatarUrl} size="sm" />
-                  <ChevronDown className="h-4 w-4 text-ink-muted hidden sm:block" />
+                  <CaretDownIcon className="h-4 w-4 text-ink-muted hidden sm:block" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
@@ -534,15 +535,15 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => navigate('/learn')}>
-                  <GraduationCap className="h-4 w-4 text-brand-azure" strokeWidth={1.75} />
+                  <GraduationCapIcon className="h-4 w-4 text-brand-azure" />
                   <span>Ouvrir la vue étudiant</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigate('/me')}>
-                  <UserIcon className="h-4 w-4 text-brand-azure" strokeWidth={1.75} />
+                  <UserIcon className="h-4 w-4 text-brand-azure" />
                   <span>Profil</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigate('/account')}>
-                  <Settings className="h-4 w-4 text-brand-azure" strokeWidth={1.75} />
+                  <GearSixIcon className="h-4 w-4 text-brand-azure" />
                   <span>Paramètres</span>
                 </DropdownMenuItem>
                 {USE_MOCKS && (
@@ -554,14 +555,14 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
                         navigate('/learn');
                       }}
                     >
-                      <GraduationCap className="h-4 w-4 text-ink-muted" strokeWidth={1.75} />
+                      <GraduationCapIcon className="h-4 w-4 text-ink-muted" />
                       <span>Basculer compte Étudiant</span>
                     </DropdownMenuItem>
                   </>
                 )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => void handleSignOut()}>
-                  <LogOut className="h-4 w-4 text-ink-muted" strokeWidth={1.75} />
+                  <SignOutIcon className="h-4 w-4 text-ink-muted" />
                   <span>Déconnexion</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>

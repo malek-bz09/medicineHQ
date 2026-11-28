@@ -1,25 +1,26 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@/i18n/navigation';
 import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  Clock,
-  Download,
-  FileDown,
-  Lock,
-  MessageSquare,
-  Pencil,
-  Play,
-  RefreshCw,
-  Send,
-  ShieldCheck,
-  Star,
-  Stethoscope,
-} from 'lucide-react';
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowsClockwiseIcon,
+  BookOpenIcon,
+  ChatCircleTextIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  DownloadSimpleIcon,
+  FileArrowDownIcon,
+  LockIcon,
+  PaperPlaneTiltIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  ShieldCheckIcon,
+  StarIcon,
+  StethoscopeIcon,
+} from '@phosphor-icons/react';
 import { resolveAssetUrl } from '@/assets/media';
 import { StudentShell } from '@/components/layout';
 import { LESSON_TYPE_LABELS, LessonTypeIcon } from '@/components/student/LessonTypeIcon';
@@ -37,17 +38,206 @@ import {
   askCourseQuestion,
   enrollInFreeCourse,
   getCourseById,
+  getEnrollments,
   isCourseUnlockedForYear,
   replyToStudentQuestion,
   requestCourseAccess,
   type Course,
+  type CourseDetailResponse,
   type CourseSupport,
   type Enrollment,
 } from '@/lib/api';
 import { USE_MOCKS } from '@/services/apiClient';
 
-export const CourseDetailPage: React.FC = () => {
-  const { courseId } = useParams<{ courseId: string }>();
+export interface CourseDetailPageProps {
+  embedded?: boolean;
+  courseIdProp?: string;
+  onClose?: () => void;
+}
+
+const isVideoCourseMedia = (url: string): boolean =>
+  /\.(?:mp4)(?:[?#]|$)/i.test(url);
+
+const isUploadedDocumentLesson = (lesson: Course['modules'][number]['lessons'][number]): boolean =>
+  Boolean(lesson.fileUrl && (lesson.type === 'file' || lesson.type === 'slides'));
+
+const EMBEDDED_COURSE_LABELS = {
+  openPdf: 'Ouvrir le PDF',
+  supports: 'Supports de cours',
+  noSupports: 'Aucun support complémentaire n’est rattaché à ce cours.',
+  download: 'Télécharger',
+  questions: 'Questions et réponses',
+  noQuestions: 'Aucune question n’a encore été posée sur ce cours.',
+  reviews: 'Avis des étudiants',
+  noReviews: 'Aucun avis pour le moment.',
+  ratingSuffix: '/5',
+};
+
+const COURSE_OVERVIEW_LABELS = {
+  objectivesAndContents: 'Objectifs et contenu',
+  includes: 'Ce que comprend le cours',
+  contentNotEntered: 'Le contenu sera renseigné par l’enseignant.',
+};
+
+interface CourseOverviewProps {
+  course: Course;
+  courseMetadata: string;
+  durationLabel: string | null;
+  mediaUrl?: string;
+  coverError: boolean;
+  onCoverError: () => void;
+  action?: React.ReactNode;
+}
+
+const CourseOverview: React.FC<CourseOverviewProps> = ({
+  course,
+  courseMetadata,
+  durationLabel,
+  mediaUrl,
+  coverError,
+  onCoverError,
+  action,
+}) => {
+  const summaryPoints = [
+    ...course.objectives,
+    ...course.modules.map((module) => module.description.trim() || module.title),
+  ]
+    .map((point) => point.trim())
+    .filter(Boolean)
+    .filter((point, index, points) => points.indexOf(point) === index)
+    .slice(0, 4);
+
+  return (
+    <section className="rounded-[var(--radius-xl)] bg-surface-primary p-4 sm:p-6">
+      <div className="relative aspect-video w-full overflow-hidden rounded-[var(--radius-xl)] bg-surface-deep">
+        {!coverError && mediaUrl && isVideoCourseMedia(course.coverUrl) ? (
+          <video
+            src={mediaUrl}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={`Vidéo de présentation : ${course.title}`}
+            onError={onCoverError}
+            className="h-full w-full object-contain"
+          />
+        ) : !coverError && mediaUrl ? (
+          <img
+            src={mediaUrl}
+            alt={course.title}
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
+            referrerPolicy="no-referrer"
+            onError={onCoverError}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center origami-grad-deep text-ink-inverse">
+            <StethoscopeIcon className="h-12 w-12" />
+          </div>
+        )}
+      </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1.5fr)_minmax(15rem,1fr)]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {courseMetadata && (
+              <span className="text-xs font-medium text-ink-muted">{courseMetadata}</span>
+            )}
+            {course.courseType === 'practical' ? (
+              <Badge variant="info" icon={<StethoscopeIcon className="h-3 w-3" />}>
+                Pratique
+              </Badge>
+            ) : (
+              <Badge variant="neutral" icon={<BookOpenIcon className="h-3 w-3" />}>
+                Théorique
+              </Badge>
+            )}
+          </div>
+
+          <h1 className="mt-2 text-2xl font-bold leading-tight text-ink-primary sm:text-3xl">
+            {course.title}
+          </h1>
+          {course.subtitle && course.subtitle !== course.description && (
+            <p className="mt-2 text-base text-ink-secondary">{course.subtitle}</p>
+          )}
+          {course.description && (
+            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
+              {course.description}
+            </p>
+          )}
+
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
+            <Avatar
+              name={course.teacherName}
+              src={course.teacherAvatarUrl}
+              size="md"
+            />
+            <div className="min-w-0">
+              {course.teacherName && (
+                <p className="text-sm font-bold text-ink-primary">{course.teacherName}</p>
+              )}
+              {(course.teacherTitle || course.teacherInstitution || course.specialty) && (
+                <p className="text-xs text-ink-muted">
+                  {[course.teacherTitle, course.teacherInstitution, course.specialty]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+            </div>
+            {durationLabel && (
+              <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-brand-sky/20 px-3 py-1 text-sm font-bold text-brand-azure">
+                <ClockIcon className="h-4 w-4" />
+                {durationLabel}
+              </span>
+            )}
+          </div>
+
+          {action && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-4">
+              {action}
+            </div>
+          )}
+        </div>
+
+        <aside className="border-t border-line-subtle pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+          <h2 className="text-sm font-bold text-ink-primary">
+            {course.objectives.length > 0
+              ? COURSE_OVERVIEW_LABELS.objectivesAndContents
+              : COURSE_OVERVIEW_LABELS.includes}
+          </h2>
+          {summaryPoints.length > 0 ? (
+            <ul className="mt-3 flex flex-col gap-2.5">
+              {summaryPoints.map((point) => (
+                <li key={point} className="flex items-start gap-2 text-sm text-ink-secondary">
+                  <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-azure" />
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-ink-muted">
+              {COURSE_OVERVIEW_LABELS.contentNotEntered}
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-line-subtle pt-3 text-xs text-ink-muted">
+            {course.modulesCount > 0 && <span>{course.modulesCount} modules</span>}
+            {course.lessonsCount > 0 && <span>{course.lessonsCount} leçons</span>}
+            {course.qcmCount > 0 && <span>{course.qcmCount} QCM</span>}
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+};
+
+export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
+  embedded = false,
+  courseIdProp,
+  onClose,
+}) => {
+  const params = useParams<{ courseId?: string; slug?: string }>();
+  const courseId = courseIdProp || params.courseId || params.slug;
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -61,10 +251,26 @@ export const CourseDetailPage: React.FC = () => {
       ? 'Enseignant MedHQ'
       : 'Étudiant MedHQ';
 
-  const [course, setCourse] = useState<Course | null>(null);
-  const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const courseDetailQueryKey = ['course-detail', user?.id, courseId];
+  const courseEnrollmentsQueryKey = ['course-enrollments', user?.id];
+  const courseQuery = useQuery({
+    queryKey: courseDetailQueryKey,
+    enabled: Boolean(courseId),
+    queryFn: async () => {
+      if (!courseId) throw new Error('Identifiant du cours manquant.');
+      const enrollments = await queryClient.ensureQueryData({
+        queryKey: courseEnrollmentsQueryKey,
+        queryFn: getEnrollments,
+      });
+      return getCourseById(courseId, enrollments);
+    },
+    placeholderData: keepPreviousData,
+  });
+  const course = courseQuery.data?.course ?? null;
+  const enrollment = courseQuery.data?.enrollment ?? null;
+  const isLoading = courseQuery.isLoading;
+  const error = courseQuery.error?.message ?? null;
   const [actionLoading, setActionLoading] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [coverError, setCoverError] = useState(false);
@@ -78,29 +284,35 @@ export const CourseDetailPage: React.FC = () => {
   const [qnaError, setQnaError] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [replySubmittingId, setReplySubmittingId] = useState<string | null>(null);
+  const courseMediaUrl = resolveAssetUrl(course?.coverUrl);
 
-  const loadCourse = useCallback(async () => {
+  const loadCourse = () => {
+    setCoverError(false);
+    return courseQuery.refetch();
+  };
+
+  const updateEnrollment = (updated: Enrollment) => {
+    queryClient.setQueryData<Enrollment[]>(
+      courseEnrollmentsQueryKey,
+      (current = []) => [
+        ...current.filter((item) => item.courseId !== updated.courseId),
+        updated,
+      ]
+    );
     if (!courseId) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await getCourseById(courseId);
-      setCourse(res.course);
-      setEnrollment(res.enrollment);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de charger la fiche de ce cours.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [courseId]);
+    queryClient.setQueryData<CourseDetailResponse>(
+      courseDetailQueryKey,
+      (current) => current && { ...current, enrollment: updated }
+    );
+  };
 
-  useEffect(() => {
-    void loadCourse();
-  }, [loadCourse]);
+  const updateCourse = (update: (current: Course) => Course) => {
+    if (!courseId) return;
+    queryClient.setQueryData<CourseDetailResponse>(
+      courseDetailQueryKey,
+      (current) => current && { ...current, course: update(current.course) }
+    );
+  };
 
   const handleEnrollFree = async () => {
     if (!course) return;
@@ -113,7 +325,7 @@ export const CourseDetailPage: React.FC = () => {
         studentAcademicYear,
         user?.role
       );
-      setEnrollment(updated);
+      updateEnrollment(updated);
       setActionFeedback('Inscription confirmée. Vous pouvez désormais suivre ce cours.');
     } catch (err) {
       setActionFeedback(
@@ -135,7 +347,7 @@ export const CourseDetailPage: React.FC = () => {
         studentAcademicYear,
         user?.role
       );
-      setEnrollment(updated);
+      updateEnrollment(updated);
       setActionFeedback(
         'Demande envoyée. Un administrateur activera votre accès après vérification.'
       );
@@ -153,7 +365,7 @@ export const CourseDetailPage: React.FC = () => {
     setActionLoading(true);
     try {
       const updated = await approveCourseAccessMock(course.id);
-      setEnrollment(updated);
+      updateEnrollment(updated);
       setActionFeedback('Accès accordé par l’administrateur.');
     } finally {
       setActionLoading(false);
@@ -195,9 +407,7 @@ export const CourseDetailPage: React.FC = () => {
         authorYear: studentAcademicYear,
         question: questionDraft,
       });
-      setCourse((prev) =>
-        prev ? { ...prev, qna: [created, ...prev.qna] } : prev
-      );
+      updateCourse((current) => ({ ...current, qna: [created, ...current.qna] }));
       setQuestionDraft('');
     } catch (err) {
       setQnaError(
@@ -218,10 +428,22 @@ export const CourseDetailPage: React.FC = () => {
 
   const durationHours = course ? Math.floor(course.durationMinutes / 60) : 0;
   const durationMins = course ? course.durationMinutes % 60 : 0;
-  const durationLabel =
-    durationHours > 0
+  const durationLabel = course
+    ? durationHours > 0
       ? `${durationHours}h ${durationMins > 0 ? `${durationMins}m` : ''}`
-      : `${durationMins} min`;
+      : durationMins > 0
+        ? `${durationMins} min`
+        : null
+    : null;
+  const courseMetadata = course
+    ? [
+        course.academicModule,
+        course.specialty,
+        course.academicYear,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
 
   const handleTeacherReply = async (questionId: string) => {
     const content = replyDrafts[questionId]?.trim() || '';
@@ -237,16 +459,12 @@ export const CourseDetailPage: React.FC = () => {
         name: studentFullName,
         specialty: user?.specialty,
       });
-      setCourse((prev) =>
-        prev
-          ? {
-              ...prev,
-              qna: prev.qna.map((item) =>
-                item.id === questionId ? { ...item, answer } : item
-              ),
-            }
-          : prev
-      );
+      updateCourse((current) => ({
+        ...current,
+        qna: current.qna.map((item) =>
+          item.id === questionId ? { ...item, answer } : item
+        ),
+      }));
       setReplyDrafts((prev) => ({ ...prev, [questionId]: '' }));
     } catch (err) {
       setQnaError(
@@ -257,6 +475,238 @@ export const CourseDetailPage: React.FC = () => {
     }
   };
 
+  if (embedded) {
+    return (
+      <div className="w-full">
+        {isLoading ? (
+          <div className="flex flex-col gap-4">
+            <div className="h-[260px] rounded-[var(--radius-xl)] bg-surface-primary animate-pulse border border-line-subtle" />
+            <div className="h-[160px] rounded-[var(--radius-xl)] bg-surface-primary animate-pulse border border-line-subtle" />
+          </div>
+        ) : error || !course ? (
+          <Alert
+            variant="danger"
+            title="Cours introuvable"
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
+                onClick={() => void loadCourse()}
+              >
+                Réessayer
+              </Button>
+            }
+          >
+            {error || 'Ce cours n’existe pas.'}
+          </Alert>
+        ) : (
+          <div className="flex flex-col gap-6">
+            <CourseOverview
+              course={course}
+              courseMetadata={courseMetadata}
+              durationLabel={durationLabel}
+              mediaUrl={courseMediaUrl}
+              coverError={coverError}
+              onCoverError={() => setCoverError(true)}
+              action={
+                <>
+                  <span className="text-base font-bold font-mono text-brand-navy">
+                    {course.isFree ? 'Gratuit' : `${course.priceAmount} ${course.currency}`}
+                  </span>
+                  {hasAccess ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      leftIcon={<PlayIcon className="h-4 w-4" />}
+                      disabled={!course.modules[0]?.lessons[0]}
+                      onClick={() => {
+                        const firstLesson = course.modules[0]?.lessons[0];
+                        if (firstLesson) {
+                          navigate(`/courses/${course.slug}/learn/${firstLesson.id}`);
+                        }
+                      }}
+                    >
+                      Reprendre la formation
+                    </Button>
+                  ) : course.isFree ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      leftIcon={<CheckCircleIcon className="h-4 w-4" />}
+                      isLoading={actionLoading}
+                      onClick={() => void handleEnrollFree()}
+                    >
+                      S’inscrire gratuitement
+                    </Button>
+                  ) : isPendingApproval ? (
+                    <Badge variant="warning" icon={<ClockIcon className="h-3 w-3" />}>
+                      En attente d’approbation
+                    </Badge>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      isLoading={actionLoading}
+                      onClick={() => void handleRequestPaidAccess()}
+                    >
+                      Demander l’accès
+                    </Button>
+                  )}
+                </>
+              }
+            />
+
+            {/* Syllabus */}
+            <Card variant="default" padding="md">
+              <h3 className="text-sm font-bold text-ink-primary mb-3">
+                Programme de la formation ({course.modulesCount} modules · {course.lessonsCount} leçons)
+              </h3>
+              <div className="flex flex-col gap-2.5">
+                {course.modules.map((mod, modIdx) => (
+                  <div key={mod.id} className="rounded-[var(--radius-md)] border border-line-subtle p-3 bg-white/60">
+                    <h4 className="text-xs font-bold text-brand-navy mb-2">
+                      Module {modIdx + 1} : {mod.title}
+                    </h4>
+                    <div className="flex flex-col gap-1">
+                      {mod.lessons.map((les) => (
+                        <div
+                          key={les.id}
+                          className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded bg-surface-secondary/50 hover:bg-surface-secondary origami-transition"
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <LessonTypeIcon type={les.type} className="h-3.5 w-3.5 text-brand-azure shrink-0" />
+                            <span className="truncate text-ink-primary font-medium">{les.title}</span>
+                          </div>
+                          {hasAccess ? (
+                            isUploadedDocumentLesson(les) ? (
+                              <a
+                                href={les.fileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-brand-azure hover:underline text-[11px] font-semibold shrink-0 ml-2"
+                              >
+                                {EMBEDDED_COURSE_LABELS.openPdf}
+                              </a>
+                            ) : (
+                              <Link
+                                to={`/courses/${course.slug}/learn/${les.id}`}
+                                className="text-brand-azure hover:underline text-[11px] font-semibold shrink-0 ml-2"
+                              >
+                                Ouvrir
+                              </Link>
+                            )
+                          ) : (
+                            <LockIcon className="h-3 w-3 text-ink-muted shrink-0 ml-2" />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card variant="default" padding="md">
+              <h2 className="text-base font-bold text-ink-primary mb-3">
+                {EMBEDDED_COURSE_LABELS.supports}
+              </h2>
+              {course.supports.length === 0 ? (
+                <p className="text-sm text-ink-muted">
+                  {EMBEDDED_COURSE_LABELS.noSupports}
+                </p>
+              ) : (
+                <ul className="divide-y divide-line-subtle">
+                  {course.supports.map((support) => (
+                    <li key={support.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <FileArrowDownIcon className="h-4 w-4 shrink-0 text-brand-azure" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-ink-primary">{support.title}</p>
+                          <p className="text-xs text-ink-muted">
+                            {support.format} · {support.sizeLabel}
+                          </p>
+                        </div>
+                      </div>
+                      {hasAccess ? (
+                        <Button variant="outline" size="sm" onClick={() => handleDownloadSupport(support)}>
+                          {EMBEDDED_COURSE_LABELS.download}
+                        </Button>
+                      ) : (
+                        <LockIcon className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-label="Réservé aux inscrits" />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <Card variant="default" padding="md">
+              <div className="mb-3 flex items-center gap-2">
+                <ChatCircleTextIcon className="h-4 w-4 text-brand-azure" />
+                <h2 className="text-base font-bold text-ink-primary">
+                  {EMBEDDED_COURSE_LABELS.questions}
+                </h2>
+              </div>
+              {course.qna.length === 0 ? (
+                <p className="text-sm text-ink-muted">
+                  {EMBEDDED_COURSE_LABELS.noQuestions}
+                </p>
+              ) : (
+                <div className="flex flex-col gap-4">
+                  {course.qna.map((item) => (
+                    <div key={item.id} className="border-b border-line-subtle pb-3 last:border-0 last:pb-0">
+                      <p className="text-xs font-semibold text-ink-primary">
+                        {item.authorName} · {item.authorYear}
+                      </p>
+                      <p className="mt-1 text-sm text-ink-secondary">{item.question}</p>
+                      {item.answer && (
+                        <p className="mt-2 border-l-2 border-brand-azure pl-3 text-sm text-ink-secondary">
+                          <span className="font-semibold text-brand-navy">
+                            {item.answer.responderName}:{' '}
+                          </span>
+                          {item.answer.content}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {course.reviewsEnabled && (
+              <Card variant="default" padding="md">
+                <h2 className="text-base font-bold text-ink-primary mb-3">
+                  {EMBEDDED_COURSE_LABELS.reviews}
+                </h2>
+                {course.reviews.length === 0 ? (
+                  <p className="text-sm text-ink-muted">{EMBEDDED_COURSE_LABELS.noReviews}</p>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {course.reviews.map((review) => (
+                      <div key={review.id} className="border-b border-line-subtle pb-3 last:border-0 last:pb-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-ink-primary">
+                            {review.studentName}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-azure">
+                            <StarIcon weight="fill" className="h-3.5 w-3.5" />
+                            {review.rating}{EMBEDDED_COURSE_LABELS.ratingSuffix}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm text-ink-secondary">{review.comment}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <StudentShell
       breadcrumb={
@@ -264,7 +714,7 @@ export const CourseDetailPage: React.FC = () => {
           to="/courses"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-azure hover:underline"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
           <span>Retour au catalogue</span>
         </Link>
       }
@@ -274,7 +724,7 @@ export const CourseDetailPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<Pencil className="h-3.5 w-3.5" />}
+              leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
               onClick={() => navigate(`/teach/courses?edit=${course.id}`)}
             >
               Modifier ce cours
@@ -282,7 +732,7 @@ export const CourseDetailPage: React.FC = () => {
             <Button
               variant="primary"
               size="sm"
-              rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+              rightIcon={<ArrowRightIcon className="h-3.5 w-3.5" />}
               onClick={() => navigate('/teach')}
             >
               Access dashboard
@@ -304,7 +754,7 @@ export const CourseDetailPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<RefreshCw className="h-4 w-4" />}
+              leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
               onClick={() => void loadCourse()}
             >
               Réessayer
@@ -317,104 +767,14 @@ export const CourseDetailPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-[var(--space-6)] items-start">
           {/* LEFT COLUMN: 1-8 from Course Details Spec */}
           <div className="lg:col-span-8 flex flex-col gap-[var(--space-6)]">
-            {/* 1. Course introduction & 2. Teacher profile */}
-            <Card variant="default" padding="none" className="overflow-hidden">
-              <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full bg-surface-deep border-b border-line-subtle overflow-hidden">
-                {!coverError && course.coverUrl ? (
-                  <img
-                    src={resolveAssetUrl(course.coverUrl)}
-                    alt={course.title}
-                    loading="eager"
-                    decoding="async"
-                    fetchPriority="high"
-                    referrerPolicy="no-referrer"
-                    onError={() => setCoverError(true)}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="h-full w-full origami-grad-deep flex items-center justify-center text-ink-inverse">
-                    <Stethoscope className="h-12 w-12" strokeWidth={1.5} />
-                  </div>
-                )}
-              </div>
-
-              <div className="p-[var(--space-6)]">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-[var(--space-3)]">
-                  <span className="text-xs font-medium text-ink-muted">
-                    {course.academicModule} · {course.specialty} · {course.academicYear} · {durationLabel}
-                  </span>
-                  {course.courseType === 'practical' ? (
-                    <Badge variant="info" icon={<Stethoscope className="h-3 w-3" />}>
-                      Pratique
-                    </Badge>
-                  ) : (
-                    <Badge variant="neutral" icon={<BookOpen className="h-3 w-3" />}>
-                      Théorique
-                    </Badge>
-                  )}
-                </div>
-
-                <h1 className="text-2xl sm:text-3xl font-bold text-ink-primary leading-tight">
-                  {course.title}
-                </h1>
-                <p className="mt-[var(--space-2)] text-base text-ink-secondary">
-                  {course.subtitle}
-                </p>
-
-                <p className="mt-[var(--space-4)] text-sm sm:text-base text-ink-secondary leading-relaxed">
-                  {course.description}
-                </p>
-
-                {/* 2. Teacher profile */}
-                <div className="mt-[var(--space-5)] pt-[var(--space-4)] border-t border-line-subtle flex items-center justify-between gap-[var(--space-3)] flex-wrap">
-                  <div className="flex items-center gap-[var(--space-3)] min-w-0">
-                    <Avatar
-                      name={course.teacherName}
-                      src={course.teacherAvatarUrl}
-                      size="md"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-ink-primary">
-                        {course.teacherName}
-                      </p>
-                      <p className="text-xs text-ink-muted">
-                        {course.teacherTitle} · {course.teacherInstitution}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-xs text-ink-muted">
-                    Publié par{' '}
-                    {course.uploadedByRole === 'admin'
-                      ? 'l’équipe pédagogique MedHQ'
-                      : 'un enseignant MedHQ'}
-                  </span>
-                </div>
-              </div>
-            </Card>
-
-            {/* 3. Learning objectives */}
-            {course.objectives.length > 0 && (
-              <Card variant="default" padding="md">
-                <h2 className="text-lg font-bold text-ink-primary mb-[var(--space-3)]">
-                  Objectifs d’apprentissage
-                </h2>
-                <ul className="grid grid-cols-1 gap-[var(--space-2)]">
-                  {course.objectives.map((obj) => (
-                    <li
-                      key={obj}
-                      className="flex items-start gap-[var(--space-2)] text-sm text-ink-secondary"
-                    >
-                      <CheckCircle2
-                        className="h-4 w-4 text-brand-azure shrink-0 mt-0.5"
-                        strokeWidth={1.85}
-                        aria-hidden="true"
-                      />
-                      <span>{obj}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            )}
+            <CourseOverview
+              course={course}
+              courseMetadata={courseMetadata}
+              durationLabel={durationLabel}
+              mediaUrl={courseMediaUrl}
+              coverError={coverError}
+              onCoverError={() => setCoverError(true)}
+            />
 
             {/* 4. Course curriculum & 5. Modules and lessons */}
             <section aria-labelledby="curriculum-heading">
@@ -424,7 +784,8 @@ export const CourseDetailPage: React.FC = () => {
                 </h2>
                 <span className="text-xs font-mono tabular-nums text-ink-muted">
                   {course.modulesCount} module{course.modulesCount > 1 ? 's' : ''} ·{' '}
-                  {course.lessonsCount} leçon{course.lessonsCount > 1 ? 's' : ''} · {durationLabel}
+                  {course.lessonsCount} leçon{course.lessonsCount > 1 ? 's' : ''}
+                  {durationLabel && <> · {durationLabel}</>}
                 </span>
               </div>
 
@@ -441,8 +802,8 @@ export const CourseDetailPage: React.FC = () => {
                           {mod.title}
                         </span>
                         <span className="text-xs font-normal text-ink-muted tabular-nums">
-                          {mod.lessons.length} leçon{mod.lessons.length > 1 ? 's' : ''} ·{' '}
-                          {mod.durationMinutes} min
+                          {mod.lessons.length} leçon{mod.lessons.length > 1 ? 's' : ''}
+                          {mod.durationMinutes > 0 && ` · ${mod.durationMinutes} min`}
                         </span>
                       </div>
                     </AccordionTrigger>
@@ -451,41 +812,59 @@ export const CourseDetailPage: React.FC = () => {
                         {mod.lessons.map((lesson) => {
                           const isCompleted =
                             enrollment?.completedLessonIds.includes(lesson.id) ?? false;
+                          const lessonRow = (
+                            <>
+                              <div className="flex items-center gap-[var(--space-3)] min-w-0">
+                                <LessonTypeIcon
+                                  type={lesson.type}
+                                  className="h-4 w-4 text-brand-azure shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-ink-primary truncate">
+                                    {lesson.title}
+                                  </p>
+                                  <p className="text-xs text-ink-muted">
+                                    {LESSON_TYPE_LABELS[lesson.type]}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-[var(--space-3)] shrink-0">
+                                {isCompleted && (
+                                  <CheckCircleIcon
+                                    className="h-4 w-4 text-brand-azure"
+                                    aria-label="Terminée"
+                                  />
+                                )}
+                                {lesson.durationMinutes > 0 && (
+                                  <span className="text-xs font-mono tabular-nums text-ink-muted">
+                                    {lesson.durationMinutes} min
+                                  </span>
+                                )}
+                              </div>
+                            </>
+                          );
 
                           return (
                             <li key={lesson.id}>
                               {hasAccess ? (
-                                <Link
-                                  to={`/courses/${course.id}/learn/${lesson.id}`}
-                                  className="flex items-center justify-between gap-[var(--space-3)] px-[var(--space-5)] py-[var(--space-3)] hover:bg-surface-secondary/70 origami-transition"
-                                >
-                                  <div className="flex items-center gap-[var(--space-3)] min-w-0">
-                                    <LessonTypeIcon
-                                      type={lesson.type}
-                                      className="h-4 w-4 text-brand-azure shrink-0"
-                                    />
-                                    <div className="min-w-0">
-                                      <p className="text-sm font-medium text-ink-primary truncate">
-                                        {lesson.title}
-                                      </p>
-                                      <p className="text-xs text-ink-muted">
-                                        {LESSON_TYPE_LABELS[lesson.type]}
-                                      </p>
-                                    </div>
-                                  </div>
-
-                                  <div className="flex items-center gap-[var(--space-3)] shrink-0">
-                                    {isCompleted && (
-                                      <CheckCircle2
-                                        className="h-4 w-4 text-brand-azure"
-                                        aria-label="Terminée"
-                                      />
-                                    )}
-                                    <span className="text-xs font-mono tabular-nums text-ink-muted">
-                                      {lesson.durationMinutes} min
-                                    </span>
-                                  </div>
-                                </Link>
+                                isUploadedDocumentLesson(lesson) ? (
+                                  <a
+                                    href={lesson.fileUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex items-center justify-between gap-[var(--space-3)] px-[var(--space-5)] py-[var(--space-3)] hover:bg-surface-secondary/70 origami-transition"
+                                  >
+                                    {lessonRow}
+                                  </a>
+                                ) : (
+                                  <Link
+                                    to={`/courses/${course.slug}/learn/${lesson.id}`}
+                                    className="flex items-center justify-between gap-[var(--space-3)] px-[var(--space-5)] py-[var(--space-3)] hover:bg-surface-secondary/70 origami-transition"
+                                  >
+                                    {lessonRow}
+                                  </Link>
+                                )
                               ) : (
                                 <div className="flex items-center justify-between gap-[var(--space-3)] px-[var(--space-5)] py-[var(--space-3)] opacity-80">
                                   <div className="flex items-center gap-[var(--space-3)] min-w-0">
@@ -504,10 +883,12 @@ export const CourseDetailPage: React.FC = () => {
                                   </div>
 
                                   <div className="flex items-center gap-[var(--space-3)] shrink-0">
-                                    <span className="text-xs font-mono tabular-nums text-ink-muted">
-                                      {lesson.durationMinutes} min
-                                    </span>
-                                    <Lock
+                                    {lesson.durationMinutes > 0 && (
+                                      <span className="text-xs font-mono tabular-nums text-ink-muted">
+                                        {lesson.durationMinutes} min
+                                      </span>
+                                    )}
+                                    <LockIcon
                                       className="h-3.5 w-3.5 text-ink-muted"
                                       aria-label="Verrouillée"
                                     />
@@ -551,7 +932,7 @@ export const CourseDetailPage: React.FC = () => {
                       className="py-[var(--space-3)] first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="flex items-start gap-3 min-w-0">
-                        <FileDown className="h-5 w-5 text-brand-azure shrink-0 mt-0.5" />
+                        <FileArrowDownIcon className="h-5 w-5 text-brand-azure shrink-0 mt-0.5" />
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-ink-primary truncate">
                             {support.title}
@@ -566,14 +947,14 @@ export const CourseDetailPage: React.FC = () => {
                         <Button
                           variant="outline"
                           size="sm"
-                          leftIcon={<Download className="h-3.5 w-3.5" />}
+                          leftIcon={<DownloadSimpleIcon className="h-3.5 w-3.5" />}
                           onClick={() => handleDownloadSupport(support)}
                         >
                           Télécharger
                         </Button>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted shrink-0">
-                          <Lock className="h-3.5 w-3.5" />
+                          <LockIcon className="h-3.5 w-3.5" />
                           <span>Réservé aux inscrits</span>
                         </span>
                       )}
@@ -586,7 +967,7 @@ export const CourseDetailPage: React.FC = () => {
             {/* 7. Student questions and answers */}
             <Card variant="default" padding="md">
               <div className="flex items-center gap-2 mb-[var(--space-4)]">
-                <MessageSquare className="h-5 w-5 text-brand-azure" strokeWidth={1.75} />
+                <ChatCircleTextIcon className="h-5 w-5 text-brand-azure" />
                 <h2 className="text-lg font-bold text-ink-primary">
                   Questions & réponses des étudiants
                 </h2>
@@ -610,7 +991,7 @@ export const CourseDetailPage: React.FC = () => {
                       variant="primary"
                       size="sm"
                       isLoading={qnaSubmitting}
-                      leftIcon={<Send className="h-3.5 w-3.5" />}
+                      leftIcon={<PaperPlaneTiltIcon className="h-3.5 w-3.5" />}
                     >
                       Envoyer la question
                     </Button>
@@ -670,7 +1051,7 @@ export const CourseDetailPage: React.FC = () => {
                               variant="primary"
                               size="sm"
                               isLoading={replySubmittingId === item.id}
-                              leftIcon={<Send className="h-3.5 w-3.5" />}
+                              leftIcon={<PaperPlaneTiltIcon className="h-3.5 w-3.5" />}
                               onClick={() => void handleTeacherReply(item.id)}
                             >
                               Publier la réponse
@@ -716,9 +1097,10 @@ export const CourseDetailPage: React.FC = () => {
                           </div>
                           <div className="flex items-center gap-0.5 text-brand-azure">
                             {Array.from({ length: rev.rating }).map((_, starIdx) => (
-                              <Star
+                              <StarIcon
                                 key={starIdx}
-                                className="h-3.5 w-3.5 fill-current"
+                                weight="fill"
+                                className="h-3.5 w-3.5"
                                 aria-hidden="true"
                               />
                             ))}
@@ -749,14 +1131,14 @@ export const CourseDetailPage: React.FC = () => {
                 </div>
 
                 {hasAccess && (
-                  <Badge variant="success" icon={<CheckCircle2 className="h-3.5 w-3.5" />}>
+                  <Badge variant="success" icon={<CheckCircleIcon className="h-3.5 w-3.5" />}>
                     {isTeacherPracticalAccess && enrollmentStatus !== 'access_granted'
                       ? 'Accès enseignant'
                       : 'Inscrit'}
                   </Badge>
                 )}
                 {isPendingApproval && (
-                  <Badge variant="warning" icon={<Clock className="h-3.5 w-3.5" />}>
+                  <Badge variant="warning" icon={<ClockIcon className="h-3.5 w-3.5" />}>
                     En attente
                   </Badge>
                 )}
@@ -785,7 +1167,7 @@ export const CourseDetailPage: React.FC = () => {
                     size="lg"
                     fullWidth
                     disabled
-                    leftIcon={<Lock className="h-4 w-4" />}
+                    leftIcon={<LockIcon className="h-4 w-4" />}
                   >
                     Pas encore débloquable
                   </Button>
@@ -796,8 +1178,8 @@ export const CourseDetailPage: React.FC = () => {
                     variant="primary"
                     size="lg"
                     fullWidth
-                    leftIcon={<Play className="h-4 w-4" />}
-                    onClick={() => navigate(`/courses/${course.id}/learn`)}
+                    leftIcon={<PlayIcon className="h-4 w-4" />}
+                    onClick={() => navigate(`/courses/${course.slug}/learn`)}
                   >
                     {isTeacherPracticalAccess && enrollmentStatus !== 'access_granted'
                       ? 'Ouvrir le cours pratique'
@@ -822,7 +1204,7 @@ export const CourseDetailPage: React.FC = () => {
                       size="sm"
                       fullWidth
                       isLoading={actionLoading}
-                      leftIcon={<ShieldCheck className="h-4 w-4" />}
+                      leftIcon={<ShieldCheckIcon className="h-4 w-4" />}
                       onClick={() => void handleSimulateAdminApproval()}
                     >
                       Simuler « Accès accordé » (Mock)
@@ -836,7 +1218,7 @@ export const CourseDetailPage: React.FC = () => {
                     size="lg"
                     fullWidth
                     isLoading={actionLoading}
-                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                    rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                     onClick={() => void handleEnrollFree()}
                   >
                     S’inscrire
@@ -852,7 +1234,7 @@ export const CourseDetailPage: React.FC = () => {
                     size="lg"
                     fullWidth
                     isLoading={actionLoading}
-                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                    rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                     onClick={() => void handleRequestPaidAccess()}
                   >
                     Demander l’accès
@@ -882,12 +1264,14 @@ export const CourseDetailPage: React.FC = () => {
                     {course.lessonsCount} leçons
                   </dd>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-ink-muted">Durée totale</dt>
-                  <dd className="font-semibold font-[var(--font-mono)] tabular-nums text-ink-primary">
-                    {durationLabel}
-                  </dd>
-                </div>
+                {durationLabel && (
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-ink-muted">Durée totale</dt>
+                    <dd className="font-semibold font-[var(--font-mono)] tabular-nums text-ink-primary">
+                      {durationLabel}
+                    </dd>
+                  </div>
+                )}
               </dl>
             </Card>
           </aside>

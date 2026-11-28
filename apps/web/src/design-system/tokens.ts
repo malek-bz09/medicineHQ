@@ -16,11 +16,14 @@ export const tokens = {
       sky: '#81C1D9',
       white: '#FFFFFF',
     },
+    sidebar: '#003A75',
     gradients: {
       lightStart: '#D6EAF6',
       lightEnd: '#84C1DA',
       deepStart: '#008CCB',
       deepEnd: '#003A75',
+      coursePanels:
+        'linear-gradient(135deg, color-mix(in srgb, var(--color-grad-deep-start) 20%, var(--color-surface-primary)), color-mix(in srgb, var(--color-grad-deep-end) 20%, var(--color-surface-primary)))',
     },
     surface: {
       canvas: '#F8FAFC',        // Off White background

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckCircle2, Mail, Shield } from 'lucide-react';
+import { CheckCircleIcon, EnvelopeSimpleIcon, ShieldIcon } from '@phosphor-icons/react';
 import { StudentShell } from '@/components/layout';
 import { Alert, Button, Card } from '@/components/ui';
 import { Checkbox } from '@/components/ui/shadcn/checkbox';
@@ -35,7 +35,7 @@ export const SettingsPage: React.FC = () => {
         <Card variant="default" padding="lg">
           <form onSubmit={handleSave} className="flex flex-col gap-[var(--space-5)]">
             <div className="flex items-center gap-2.5">
-              <Mail className="h-5 w-5 text-brand-azure" strokeWidth={1.75} />
+              <EnvelopeSimpleIcon className="h-5 w-5 text-brand-azure" />
               <h2 className="text-lg font-bold text-ink-primary">
                 {isTeacher
                   ? 'Notifications enseignant & créateur'
@@ -123,7 +123,7 @@ export const SettingsPage: React.FC = () => {
                 type="submit"
                 variant="primary"
                 size="md"
-                leftIcon={saved ? <CheckCircle2 className="h-4 w-4" /> : undefined}
+                leftIcon={saved ? <CheckCircleIcon className="h-4 w-4" /> : undefined}
               >
                 Enregistrer
               </Button>
@@ -133,7 +133,7 @@ export const SettingsPage: React.FC = () => {
 
         <Card variant="layered" padding="lg">
           <div className="flex items-center gap-2.5 mb-[var(--space-3)]">
-            <Shield className="h-5 w-5 text-brand-navy" strokeWidth={1.75} />
+            <ShieldIcon className="h-5 w-5 text-brand-navy" />
             <h2 className="text-lg font-bold text-ink-primary">Sécurité du compte</h2>
           </div>
           <Separator className="mb-[var(--space-4)]" />

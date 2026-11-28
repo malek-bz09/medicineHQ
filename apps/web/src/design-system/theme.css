@@ -10,6 +10,7 @@
   --color-brand-azure: #2563EB;
   --color-brand-sky: #81C1D9;
   --color-brand-white: #FFFFFF;
+  --color-sidebar: #003A75;
 
   /* Brand Gradients */
   --color-grad-light-start: #D6EAF6;
@@ -19,6 +20,7 @@
 
   --gradient-origami-light: linear-gradient(135deg, var(--color-grad-light-start) 0%, var(--color-grad-light-end) 100%);
   --gradient-origami-deep: linear-gradient(135deg, var(--color-grad-deep-start) 0%, var(--color-grad-deep-end) 100%);
+  --gradient-course-panels: linear-gradient(135deg, color-mix(in srgb, var(--color-grad-deep-start) 20%, var(--color-surface-primary)), color-mix(in srgb, var(--color-grad-deep-end) 20%, var(--color-surface-primary)));
   --gradient-origami-soft: linear-gradient(180deg, #FFFFFF 0%, #EFF6FF 100%);
 
   /* Surfaces */

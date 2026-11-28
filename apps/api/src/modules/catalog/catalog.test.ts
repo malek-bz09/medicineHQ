@@ -126,6 +126,7 @@ async function seedCatalogFixtures() {
         slug: 'catalog-cardio-pratique',
         title: 'Cardiologie pratique 100%_réel',
         description: "Lecture d'ECG",
+        objectives: ['Interpréter un ECG'],
         fieldId: fieldB,
         category: 'practical',
         academicYear: 3,
@@ -401,6 +402,7 @@ describe.skipIf(!hasTestDatabase)('catalogue API (spec §6 Catalogue, §7)', () 
       expect(courseDetailSchema.parse(detail)).toMatchObject({
         category: 'practical',
         academicYear: 3,
+        objectives: ['Interpréter un ECG'],
         canAccess: false,
         lockedReason: 'YEAR_REQUIRED',
       });

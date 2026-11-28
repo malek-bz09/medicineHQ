@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { Check, Clock, X } from 'lucide-react';
+import { CheckIcon, ClockIcon, XIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 import type { AccountStatus } from '@/types';
 
@@ -16,26 +16,26 @@ export function mapAccountStatusToSignupState(status?: AccountStatus): SignupSta
 const STATUS_CONFIG: Record<
   SignupStatusState,
   {
-    icon: typeof Clock;
+    icon: typeof ClockIcon;
     iconClass: string;
     title: string;
     sentence: string;
   }
 > = {
   pending: {
-    icon: Clock,
+    icon: ClockIcon,
     iconClass: 'text-[var(--color-semantic-warning-text)]',
     title: 'Compte en attente',
     sentence: 'Votre inscription est en cours de validation par notre équipe.',
   },
   success: {
-    icon: Check,
+    icon: CheckIcon,
     iconClass: 'text-[var(--color-semantic-success-text)]',
     title: 'Inscription validée',
     sentence: 'Votre compte est désormais actif et prêt à être utilisé.',
   },
   failed: {
-    icon: X,
+    icon: XIcon,
     iconClass: 'text-[var(--color-semantic-danger-text)]',
     title: 'Inscription refusée',
     sentence: 'Votre dossier d’inscription n’a pas pu être validé.',
@@ -71,13 +71,12 @@ export const SignupStatusCard: React.FC<SignupStatusCardProps> = ({
           aria-label="Fermer"
           className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-muted hover:bg-surface-secondary/80 hover:text-ink-primary origami-transition cursor-pointer"
         >
-          <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+          <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       )}
 
       <Icon
         className={cn('mx-auto h-9 w-9', config.iconClass)}
-        strokeWidth={2}
         aria-hidden="true"
       />
 

@@ -1,43 +1,39 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from '@/i18n/navigation';
+import React, { useState } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useParams } from '@/i18n/navigation';
 import {
-  ArrowRight,
-  BookOpen,
-  ChevronDown,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  SlidersHorizontal,
-} from 'lucide-react';
-import { StudentShell } from '@/components/layout';
+  ArrowCounterClockwiseIcon,
+  ArrowRightIcon,
+  ArrowsClockwiseIcon,
+  BookOpenIcon,
+  DotsThreeIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+} from '@phosphor-icons/react';
+import {
+  StudentFilterDropdown,
+  StudentFilterResetButton,
+  StudentShell,
+} from '@/components/layout';
 import { CourseCard } from '@/components/student/CourseCard';
+import { CourseDetailPage } from './CourseDetailPage';
 import { Alert, Button, Card, Input, Select } from '@/components/ui';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/shadcn/popover';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/shadcn/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
 import {
   getCourseFilterOptions,
   getCourses,
   getEnrollments,
-  type Course,
   type CourseFilters,
   type CourseType,
-  type Enrollment,
 } from '@/lib/api';
+import { USE_MOCKS } from '@/services/apiClient';
 
 const DEFAULT_FILTERS: CourseFilters = {
   search: '',
@@ -50,67 +46,21 @@ const DEFAULT_FILTERS: CourseFilters = {
   minPrice: undefined,
   maxPrice: undefined,
 };
+const COURSE_CATALOGUE_QUERY_KEY = ['course-catalogue'] as const;
+const COURSE_ENROLLMENTS_QUERY_KEY = ['course-enrollments'] as const;
 
-interface FilterDropdownTriggerProps {
-  label: string;
-  activeValue?: string;
-  isActive: boolean;
-  options: Array<{ value: string; label: string }>;
-  onSelect: (value: string) => void;
-  align?: 'start' | 'end';
+
+
+export interface CourseCataloguePageProps {
+  selectedSlug?: string;
 }
 
-const FilterDropdown: React.FC<FilterDropdownTriggerProps> = ({
-  label,
-  activeValue,
-  isActive,
-  options,
-  onSelect,
-  align = 'end',
+export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
+  selectedSlug: selectedSlugProp,
 }) => {
-  const selectedLabel = isActive
-    ? options.find((opt) => opt.value === activeValue)?.label || label
-    : label;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={[
-            'inline-flex items-center gap-1 py-1.5 text-xs sm:text-sm whitespace-nowrap origami-transition cursor-pointer focus-visible:outline-none',
-            isActive
-              ? 'font-semibold text-brand-navy'
-              : 'font-medium text-ink-secondary hover:text-brand-azure',
-          ].join(' ')}
-        >
-          <span className="truncate max-w-[110px] sm:max-w-[150px]">{selectedLabel}</span>
-          <ChevronDown
-            className={[
-              'h-3.5 w-3.5 shrink-0 transition-transform',
-              isActive ? 'text-brand-azure' : 'opacity-70',
-            ].join(' ')}
-            aria-hidden="true"
-          />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className="min-w-[210px] max-h-[300px] overflow-y-auto">
-        <DropdownMenuRadioGroup
-          value={activeValue || 'all'}
-          onValueChange={onSelect}
-        >
-          {options.map((opt) => (
-            <DropdownMenuRadioItem key={opt.value} value={opt.value}>
-              {opt.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
-
-export const CourseCataloguePage: React.FC = () => {
+  const params = useParams<{ slug?: string }>();
+  const activeSlug = selectedSlugProp || params.slug;
+  const hasSelection = Boolean(activeSlug);
   const { user } = useAuth();
   const navigate = useNavigate();
   const isTeacher = user?.role === 'teacher';
@@ -119,59 +69,57 @@ export const CourseCataloguePage: React.FC = () => {
     : user?.academicLevel || 'DFASM2 (5e année)';
 
   const [filters, setFilters] = useState<CourseFilters>(DEFAULT_FILTERS);
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-
-  const [academicYears, setAcademicYears] = useState<string[]>([]);
-  const [academicModules, setAcademicModules] = useState<string[]>([]);
-  const [specialties, setSpecialties] = useState<string[]>([]);
-  const [teachers, setTeachers] = useState<Array<{ id: string; name: string }>>([]);
-  const [priceBounds, setPriceBounds] = useState<{ min: number; max: number }>({
-    min: 0,
-    max: 100,
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const catalogueQueryKey = [...COURSE_CATALOGUE_QUERY_KEY, user?.id, filters];
+  const allCoursesQueryKey = [...COURSE_CATALOGUE_QUERY_KEY, user?.id, DEFAULT_FILTERS];
+  const enrollmentsQueryKey = [...COURSE_ENROLLMENTS_QUERY_KEY, user?.id];
+  const coursesQuery = useQuery({
+    queryKey: catalogueQueryKey,
+    queryFn: () => getCourses(filters),
+    placeholderData: keepPreviousData,
+  });
+  const enrollmentsQuery = useQuery({
+    queryKey: enrollmentsQueryKey,
+    queryFn: getEnrollments,
+  });
+  const filterOptionsQuery = useQuery({
+    queryKey: ['course-filter-options', user?.id],
+    queryFn: async () => {
+      const allCourses = await queryClient.fetchQuery({
+        queryKey: allCoursesQueryKey,
+        queryFn: () => getCourses(DEFAULT_FILTERS),
+      });
+      return getCourseFilterOptions(allCourses);
+    },
   });
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const courses = coursesQuery.data ?? [];
+  const enrollments = enrollmentsQuery.data ?? [];
+  const filterOptions = filterOptionsQuery.data;
+  const academicYears = filterOptions?.academicYears ?? [];
+  const academicModules = filterOptions?.academicModules ?? [];
+  const specialties = filterOptions?.specialties ?? [];
+  const teachers = filterOptions?.teachers ?? [];
+  const priceBounds = filterOptions?.priceBounds ?? { min: 0, max: 100 };
+  const isLoading = coursesQuery.isLoading || enrollmentsQuery.isLoading;
+  const error =
+    coursesQuery.error?.message ??
+    enrollmentsQuery.error?.message ??
+    filterOptionsQuery.error?.message ??
+    null;
 
-  useEffect(() => {
-    void getCourseFilterOptions().then((opts) => {
-      setAcademicYears(opts.academicYears);
-      setAcademicModules(opts.academicModules);
-      setSpecialties(opts.specialties);
-      setTeachers(opts.teachers);
-      setPriceBounds(opts.priceBounds);
-    });
-  }, []);
-
-  const loadCatalogue = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [courseList, enrollmentList] = await Promise.all([
-        getCourses(filters),
-        getEnrollments(),
-      ]);
-      setCourses(courseList);
-      setEnrollments(enrollmentList);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de charger le catalogue des cours.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [filters]);
-
-  useEffect(() => {
-    void loadCatalogue();
-  }, [loadCatalogue]);
+  const loadCatalogue = () => {
+    void Promise.all([
+      coursesQuery.refetch(),
+      enrollmentsQuery.refetch(),
+      filterOptionsQuery.refetch(),
+    ]);
+  };
 
   const activeMinPrice = filters.minPrice ?? priceBounds.min;
   const activeMaxPrice = filters.maxPrice ?? priceBounds.max;
+  const priceCurrency = USE_MOCKS ? '€' : 'DZD';
 
   const hasActiveFilters =
     Boolean(filters.search?.trim()) ||
@@ -183,7 +131,7 @@ export const CourseCataloguePage: React.FC = () => {
     filters.pricing !== 'all';
 
   const hiddenMobileFiltersCount = [
-    filters.academicModule !== 'all',
+    filters.courseType !== 'all',
     filters.teacherId !== 'all',
     filters.pricing !== 'all',
   ].filter(Boolean).length;
@@ -192,169 +140,136 @@ export const CourseCataloguePage: React.FC = () => {
     setFilters(DEFAULT_FILTERS);
   };
 
-  const getTarifTriggerLabel = () => {
-    if (filters.pricing === 'free') return 'Gratuit';
-    if (filters.pricing === 'paid') {
-      if (
-        typeof filters.minPrice === 'number' ||
-        typeof filters.maxPrice === 'number'
-      ) {
-        return `Payant · ${activeMinPrice}–${activeMaxPrice} €`;
-      }
-      return 'Payant';
-    }
-    return 'Tarif';
-  };
+  const catalogueFilterBar = (
+    <div className="flex flex-col gap-2.5">
+      {hasSelection && (
+        <h2 className="text-base font-bold text-brand-navy">Courses</h2>
+      )}
 
-  return (
-    <StudentShell
-      title="Catalogue des cours"
-      subtitle="Cours publiés par nos enseignants et administrateurs, filtrables selon votre programme."
-      headerAction={
-        isTeacher ? (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="primary"
-              size="md"
-              leftIcon={<Plus className="h-4 w-4" />}
-              onClick={() => navigate('/teach/courses?new=1')}
-            >
-              Créer un cours
-            </Button>
-            <Button
-              variant="outline"
-              size="md"
-              rightIcon={<ArrowRight className="h-4 w-4" />}
-              onClick={() => navigate('/teach')}
-            >
-              Access dashboard
-            </Button>
-          </div>
-        ) : undefined
-      }
-    >
-      {/* Sticky Search & Filters Bar — Fixed on top when scrolling down */}
-      <div className="sticky top-0 md:top-[64px] z-30 bg-surface-canvas/95 backdrop-blur-md py-[var(--space-3)] mb-[var(--space-6)] -mx-[var(--space-4)] px-[var(--space-4)] sm:-mx-[var(--space-6)] sm:px-[var(--space-6)] lg:-mx-[var(--space-8)] lg:px-[var(--space-8)] border-b border-line-subtle">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-[var(--space-3)] md:gap-[var(--space-4)]">
-          {/* Search bar in front of filters */}
-          <div className="w-full md:w-[200px] lg:w-[260px] xl:w-[320px] shrink-0">
-            <Input
-              placeholder="Rechercher un cours, un module..."
-              value={filters.search || ''}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, search: e.target.value }))
-              }
-              leftIcon={<Search className="h-4 w-4" strokeWidth={1.75} />}
-              aria-label="Rechercher dans le catalogue"
-            />
-          </div>
+      {/* Search bar in front of filters */}
+      <div className="w-full">
+        <Input
+          placeholder="Rechercher un cours, un module..."
+          value={filters.search || ''}
+          onChange={(e) =>
+            setFilters((prev) => ({ ...prev, search: e.target.value }))
+          }
+          leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
+          aria-label="Rechercher dans le catalogue"
+        />
+      </div>
 
-          {/* Desktop & Large Screens (md+): All 6 filters right-aligned directly on background */}
-          <div
-            role="region"
-            aria-label="Filtres du catalogue"
-            className="hidden md:flex flex-wrap items-center justify-end gap-x-[var(--space-4)] xl:gap-x-[var(--space-5)] gap-y-1.5 ml-auto"
-          >
-            <FilterDropdown
-              label="Année"
-              activeValue={filters.academicYear}
-              isActive={Boolean(filters.academicYear && filters.academicYear !== 'all')}
-              options={[
-                { value: 'all', label: 'Toutes les années' },
-                ...academicYears.map((y) => ({ value: y, label: y })),
-              ]}
-              onSelect={(value) =>
-                setFilters((prev) => ({ ...prev, academicYear: value }))
-              }
-            />
+      {/* Swipeable quick filters with additional options in the More menu */}
+      <div className="flex w-full min-w-0 items-center justify-between gap-2">
+        <div
+          role="region"
+          aria-label="Filtres rapides, faites défiler horizontalement"
+          tabIndex={0}
+          className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x"
+        >
+          <StudentFilterDropdown
+            label="Année"
+            align="start"
+            activeValue={filters.academicYear}
+            isActive={Boolean(
+              filters.academicYear && filters.academicYear !== 'all'
+            )}
+            options={[
+              { value: 'all', label: 'Toutes les années' },
+              ...academicYears.map((y) => ({ value: y, label: y })),
+            ]}
+            onSelect={(value) =>
+              setFilters((prev) => ({ ...prev, academicYear: value }))
+            }
+          />
 
-            <FilterDropdown
-              label="Module médical"
-              activeValue={filters.academicModule}
-              isActive={Boolean(
-                filters.academicModule && filters.academicModule !== 'all'
-              )}
-              options={[
-                { value: 'all', label: 'Tous les modules' },
-                ...academicModules.map((m) => ({ value: m, label: m })),
-              ]}
-              onSelect={(value) =>
-                setFilters((prev) => ({ ...prev, academicModule: value }))
-              }
-            />
+          <StudentFilterDropdown
+            label="Module médical"
+            align="start"
+            activeValue={filters.academicModule}
+            isActive={Boolean(
+              filters.academicModule && filters.academicModule !== 'all'
+            )}
+            options={[
+              { value: 'all', label: 'Tous les modules' },
+              ...academicModules.map((m) => ({ value: m, label: m })),
+            ]}
+            onSelect={(value) =>
+              setFilters((prev) => ({ ...prev, academicModule: value }))
+            }
+          />
 
-            <FilterDropdown
-              label="Spécialité"
-              activeValue={filters.specialty}
-              isActive={Boolean(filters.specialty && filters.specialty !== 'all')}
-              options={[
-                { value: 'all', label: 'Toutes les spécialités' },
-                ...specialties.map((s) => ({ value: s, label: s })),
-              ]}
-              onSelect={(value) =>
-                setFilters((prev) => ({ ...prev, specialty: value }))
-              }
-            />
+          <StudentFilterDropdown
+            label="Spécialité"
+            align="start"
+            activeValue={filters.specialty}
+            isActive={Boolean(filters.specialty && filters.specialty !== 'all')}
+            options={[
+              { value: 'all', label: 'Toutes les spécialités' },
+              ...specialties.map((s) => ({ value: s, label: s })),
+            ]}
+            onSelect={(value) =>
+              setFilters((prev) => ({ ...prev, specialty: value }))
+            }
+          />
 
-            <FilterDropdown
-              label="Enseignant"
-              activeValue={filters.teacherId}
-              isActive={Boolean(filters.teacherId && filters.teacherId !== 'all')}
-              options={[
-                { value: 'all', label: 'Tous les enseignants' },
-                ...teachers.map((t) => ({ value: t.id, label: t.name })),
-              ]}
-              onSelect={(value) =>
-                setFilters((prev) => ({ ...prev, teacherId: value }))
-              }
-            />
+          <Popover open={moreFiltersOpen} onOpenChange={setMoreFiltersOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label="Plus de filtres"
+                className={[
+                  'inline-flex shrink-0 items-center gap-1.5 py-1 px-2.5 rounded-[var(--radius-sm)] text-xs sm:text-sm whitespace-nowrap origami-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure',
+                  hiddenMobileFiltersCount > 0
+                    ? 'bg-brand-azure/10 font-bold text-brand-navy border border-brand-azure/30 shadow-xs'
+                    : 'font-medium text-ink-secondary hover:text-brand-navy hover:bg-surface-secondary/80 border border-transparent',
+                ].join(' ')}
+              >
+                <DotsThreeIcon className="h-3.5 w-3.5" />
+                <span>Plus de filtres</span>
+                {hiddenMobileFiltersCount > 0 && (
+                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-azure px-1 text-[10px] font-bold text-white font-mono tabular-nums">
+                    {hiddenMobileFiltersCount}
+                  </span>
+                )}
+              </button>
+            </PopoverTrigger>
 
-            <FilterDropdown
-              label="Format"
-              activeValue={filters.courseType}
-              isActive={Boolean(filters.courseType && filters.courseType !== 'all')}
-              options={[
-                { value: 'all', label: 'Tous les formats' },
-                { value: 'theoretical', label: 'Théorique' },
-                { value: 'practical', label: 'Pratique' },
-              ]}
-              onSelect={(value) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  courseType: value as CourseType | 'all',
-                }))
-              }
-            />
+            <PopoverContent align="end" sideOffset={8} className="w-[264px] p-3">
+              <div className="flex flex-col gap-3">
+                <Select
+                  label="Enseignant"
+                  value={filters.teacherId || 'all'}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, teacherId: e.target.value }))
+                  }
+                  options={[
+                    { value: 'all', label: 'Tous les enseignants' },
+                    ...teachers.map((t) => ({ value: t.id, label: t.name })),
+                  ]}
+                />
 
-            {/* Tarif Dropdown with Paid Price Range */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className={[
-                    'inline-flex items-center gap-1 py-1.5 text-sm whitespace-nowrap origami-transition cursor-pointer focus-visible:outline-none',
-                    filters.pricing && filters.pricing !== 'all'
-                      ? 'font-semibold text-brand-navy'
-                      : 'font-medium text-ink-secondary hover:text-brand-azure',
-                  ].join(' ')}
-                >
-                  <span>{getTarifTriggerLabel()}</span>
-                  <ChevronDown
-                    className={[
-                      'h-3.5 w-3.5 shrink-0 transition-transform',
-                      filters.pricing && filters.pricing !== 'all'
-                        ? 'text-brand-azure'
-                        : 'opacity-70',
-                    ].join(' ')}
-                    aria-hidden="true"
-                  />
-                </button>
-              </DropdownMenuTrigger>
+                <Select
+                  label="Format"
+                  value={filters.courseType || 'all'}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      courseType: e.target.value as CourseType | 'all',
+                    }))
+                  }
+                  options={[
+                    { value: 'all', label: 'Tous les formats' },
+                    { value: 'theoretical', label: 'Théorique' },
+                    { value: 'practical', label: 'Pratique' },
+                  ]}
+                />
 
-              <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuRadioGroup
+                <Select
+                  label="Tarif"
                   value={filters.pricing || 'all'}
-                  onValueChange={(value) => {
+                  onChange={(e) => {
+                    const value = e.target.value as 'all' | 'free' | 'paid';
                     if (value === 'paid') {
                       setFilters((prev) => ({
                         ...prev,
@@ -365,322 +280,158 @@ export const CourseCataloguePage: React.FC = () => {
                     } else {
                       setFilters((prev) => ({
                         ...prev,
-                        pricing: value as 'all' | 'free',
+                        pricing: value,
                         minPrice: undefined,
                         maxPrice: undefined,
                       }));
                     }
                   }}
-                >
-                  <DropdownMenuRadioItem value="all">
-                    Gratuit & Payant
-                  </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="free">Gratuit</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem
-                    value="paid"
-                    onSelect={(e) => e.preventDefault()}
-                  >
-                    Payant (plage de prix)
-                  </DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
+                  options={[
+                    { value: 'all', label: 'Gratuit & Payant' },
+                    { value: 'free', label: 'Gratuit' },
+                    { value: 'paid', label: 'Payant (plage de prix)' },
+                  ]}
+                />
 
                 {filters.pricing === 'paid' && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <div
-                      className="px-2.5 py-2 flex flex-col gap-3"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-ink-secondary">
-                          Fourchette de prix
-                        </span>
-                        <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-navy">
-                          {activeMinPrice} € – {activeMaxPrice} €
-                        </span>
-                      </div>
-
-                      <div className="flex flex-col gap-2">
-                        <label className="flex items-center justify-between gap-3 text-[11px] text-ink-muted">
-                          <span className="w-8 shrink-0">Min</span>
-                          <input
-                            type="range"
-                            min={priceBounds.min}
-                            max={priceBounds.max}
-                            step={5}
-                            value={activeMinPrice}
-                            aria-label="Prix minimum en euros"
-                            onChange={(e) => {
-                              const val = Number(e.target.value);
-                              setFilters((prev) => ({
-                                ...prev,
-                                minPrice: Math.min(val, activeMaxPrice),
-                              }));
-                            }}
-                            className="w-full accent-brand-azure cursor-pointer"
-                          />
-                          <span className="w-10 text-right font-mono tabular-nums text-ink-primary">
-                            {activeMinPrice} €
-                          </span>
-                        </label>
-
-                        <label className="flex items-center justify-between gap-3 text-[11px] text-ink-muted">
-                          <span className="w-8 shrink-0">Max</span>
-                          <input
-                            type="range"
-                            min={priceBounds.min}
-                            max={priceBounds.max}
-                            step={5}
-                            value={activeMaxPrice}
-                            aria-label="Prix maximum en euros"
-                            onChange={(e) => {
-                              const val = Number(e.target.value);
-                              setFilters((prev) => ({
-                                ...prev,
-                                maxPrice: Math.max(val, activeMinPrice),
-                              }));
-                            }}
-                            className="w-full accent-brand-azure cursor-pointer"
-                          />
-                          <span className="w-10 text-right font-mono tabular-nums text-ink-primary">
-                            {activeMaxPrice} €
-                          </span>
-                        </label>
-                      </div>
+                  <div className="p-2.5 rounded-[var(--radius-sm)] bg-surface-secondary/60 border border-line-subtle flex flex-col gap-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-medium text-ink-secondary">Fourchette</span>
+                      <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-navy">
+                        {activeMinPrice} {priceCurrency} – {activeMaxPrice} {priceCurrency}
+                      </span>
                     </div>
-                  </>
+
+                    <label className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+                      <span className="w-7 shrink-0">Min</span>
+                      <input
+                        type="range"
+                        min={priceBounds.min}
+                        max={priceBounds.max}
+                        step={5}
+                        value={activeMinPrice}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setFilters((prev) => ({
+                            ...prev,
+                            minPrice: Math.min(val, activeMaxPrice),
+                          }));
+                        }}
+                        className="w-full accent-brand-azure cursor-pointer"
+                      />
+                      <span className="w-9 text-right font-mono tabular-nums text-ink-primary">
+                        {activeMinPrice} {priceCurrency}
+                      </span>
+                    </label>
+
+                    <label className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+                      <span className="w-7 shrink-0">Max</span>
+                      <input
+                        type="range"
+                        min={priceBounds.min}
+                        max={priceBounds.max}
+                        step={5}
+                        value={activeMaxPrice}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setFilters((prev) => ({
+                            ...prev,
+                            maxPrice: Math.max(val, activeMinPrice),
+                          }));
+                        }}
+                        className="w-full accent-brand-azure cursor-pointer"
+                      />
+                      <span className="w-9 text-right font-mono tabular-nums text-ink-primary">
+                        {activeMaxPrice} {priceCurrency}
+                      </span>
+                    </label>
+                  </div>
                 )}
-              </DropdownMenuContent>
-            </DropdownMenu>
 
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                aria-label="Réinitialiser les filtres"
-                className="inline-flex items-center gap-1 py-1.5 text-xs font-semibold text-brand-azure hover:underline cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Réinitialiser</span>
-              </button>
-            )}
-          </div>
-
-          {/* Mobile (< md): Single-line filters fitting screen + "More filters" icon */}
-          <div className="flex md:hidden items-center justify-between gap-2 flex-nowrap">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <FilterDropdown
-                label="Année"
-                align="start"
-                activeValue={filters.academicYear}
-                isActive={Boolean(
-                  filters.academicYear && filters.academicYear !== 'all'
-                )}
-                options={[
-                  { value: 'all', label: 'Toutes les années' },
-                  ...academicYears.map((y) => ({ value: y, label: y })),
-                ]}
-                onSelect={(value) =>
-                  setFilters((prev) => ({ ...prev, academicYear: value }))
-                }
-              />
-
-              <FilterDropdown
-                label="Spécialité"
-                align="start"
-                activeValue={filters.specialty}
-                isActive={Boolean(filters.specialty && filters.specialty !== 'all')}
-                options={[
-                  { value: 'all', label: 'Toutes les spécialités' },
-                  ...specialties.map((s) => ({ value: s, label: s })),
-                ]}
-                onSelect={(value) =>
-                  setFilters((prev) => ({ ...prev, specialty: value }))
-                }
-              />
-
-              <FilterDropdown
-                label="Format"
-                align="end"
-                activeValue={filters.courseType}
-                isActive={Boolean(filters.courseType && filters.courseType !== 'all')}
-                options={[
-                  { value: 'all', label: 'Tous les formats' },
-                  { value: 'theoretical', label: 'Théorique' },
-                  { value: 'practical', label: 'Pratique' },
-                ]}
-                onSelect={(value) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    courseType: value as CourseType | 'all',
-                  }))
-                }
-              />
-            </div>
-
-            <Popover open={moreFiltersOpen} onOpenChange={setMoreFiltersOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Plus de filtres"
-                  className={[
-                    'relative inline-flex items-center gap-1.5 py-1.5 pl-2 text-xs font-medium shrink-0 cursor-pointer origami-transition',
-                    hiddenMobileFiltersCount > 0
-                      ? 'text-brand-navy font-semibold'
-                      : 'text-ink-secondary hover:text-brand-azure',
-                  ].join(' ')}
-                >
-                  <SlidersHorizontal className="h-4 w-4" strokeWidth={1.85} />
-                  <span>Plus</span>
-                  {hiddenMobileFiltersCount > 0 && (
-                    <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-azure px-1 text-[10px] font-bold text-ink-inverse font-mono tabular-nums">
-                      {hiddenMobileFiltersCount}
+                <div className="pt-2 border-t border-line-subtle flex items-center justify-between gap-2">
+                  {hasActiveFilters ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetFilters();
+                        setMoreFiltersOpen(false);
+                      }}
+                      className="text-xs font-semibold text-brand-azure hover:underline cursor-pointer"
+                    >
+                      Réinitialiser
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-ink-muted">
+                      {courses.length} résultat{courses.length > 1 ? 's' : ''}
                     </span>
                   )}
-                </button>
-              </PopoverTrigger>
-
-              <PopoverContent align="end" sideOffset={8} className="w-[264px] p-3">
-                <div className="flex flex-col gap-3">
-                  <Select
-                    label="Module médical"
-                    value={filters.academicModule || 'all'}
-                    onChange={(e) =>
-                      setFilters((prev) => ({ ...prev, academicModule: e.target.value }))
-                    }
-                    options={[
-                      { value: 'all', label: 'Tous les modules' },
-                      ...academicModules.map((m) => ({ value: m, label: m })),
-                    ]}
-                  />
-
-                  <Select
-                    label="Enseignant"
-                    value={filters.teacherId || 'all'}
-                    onChange={(e) =>
-                      setFilters((prev) => ({ ...prev, teacherId: e.target.value }))
-                    }
-                    options={[
-                      { value: 'all', label: 'Tous les enseignants' },
-                      ...teachers.map((t) => ({ value: t.id, label: t.name })),
-                    ]}
-                  />
-
-                  <Select
-                    label="Tarif"
-                    value={filters.pricing || 'all'}
-                    onChange={(e) => {
-                      const value = e.target.value as 'all' | 'free' | 'paid';
-                      if (value === 'paid') {
-                        setFilters((prev) => ({
-                          ...prev,
-                          pricing: 'paid',
-                          minPrice: prev.minPrice ?? priceBounds.min,
-                          maxPrice: prev.maxPrice ?? priceBounds.max,
-                        }));
-                      } else {
-                        setFilters((prev) => ({
-                          ...prev,
-                          pricing: value,
-                          minPrice: undefined,
-                          maxPrice: undefined,
-                        }));
-                      }
-                    }}
-                    options={[
-                      { value: 'all', label: 'Gratuit & Payant' },
-                      { value: 'free', label: 'Gratuit' },
-                      { value: 'paid', label: 'Payant (plage de prix)' },
-                    ]}
-                  />
-
-                  {filters.pricing === 'paid' && (
-                    <div className="p-2.5 rounded-[var(--radius-sm)] bg-surface-secondary/60 border border-line-subtle flex flex-col gap-2">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-medium text-ink-secondary">Fourchette</span>
-                        <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-navy">
-                          {activeMinPrice} € – {activeMaxPrice} €
-                        </span>
-                      </div>
-
-                      <label className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-                        <span className="w-7 shrink-0">Min</span>
-                        <input
-                          type="range"
-                          min={priceBounds.min}
-                          max={priceBounds.max}
-                          step={5}
-                          value={activeMinPrice}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setFilters((prev) => ({
-                              ...prev,
-                              minPrice: Math.min(val, activeMaxPrice),
-                            }));
-                          }}
-                          className="w-full accent-brand-azure cursor-pointer"
-                        />
-                        <span className="w-9 text-right font-mono tabular-nums text-ink-primary">
-                          {activeMinPrice} €
-                        </span>
-                      </label>
-
-                      <label className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-                        <span className="w-7 shrink-0">Max</span>
-                        <input
-                          type="range"
-                          min={priceBounds.min}
-                          max={priceBounds.max}
-                          step={5}
-                          value={activeMaxPrice}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setFilters((prev) => ({
-                              ...prev,
-                              maxPrice: Math.max(val, activeMinPrice),
-                            }));
-                          }}
-                          className="w-full accent-brand-azure cursor-pointer"
-                        />
-                        <span className="w-9 text-right font-mono tabular-nums text-ink-primary">
-                          {activeMaxPrice} €
-                        </span>
-                      </label>
-                    </div>
-                  )}
-
-                  <div className="pt-2 border-t border-line-subtle flex items-center justify-between gap-2">
-                    {hasActiveFilters ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          resetFilters();
-                          setMoreFiltersOpen(false);
-                        }}
-                        className="text-xs font-semibold text-brand-azure hover:underline cursor-pointer"
-                      >
-                        Réinitialiser
-                      </button>
-                    ) : (
-                      <span className="text-[11px] text-ink-muted">
-                        {courses.length} résultat{courses.length > 1 ? 's' : ''}
-                      </span>
-                    )}
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      className="!min-h-[32px] !px-3 text-xs"
-                      onClick={() => setMoreFiltersOpen(false)}
-                    >
-                      OK ({courses.length})
-                    </Button>
-                  </div>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="!min-h-[32px] !px-3 text-xs"
+                    onClick={() => setMoreFiltersOpen(false)}
+                  >
+                    OK ({courses.length})
+                  </Button>
                 </div>
-              </PopoverContent>
-            </Popover>
-          </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          <StudentFilterResetButton
+            onClick={resetFilters}
+            hasActiveFilters={hasActiveFilters}
+          />
         </div>
       </div>
+    </div>
+  );
+
+  return (
+    <StudentShell
+      fullHeightContent={hasSelection}
+      detailPanel={
+        activeSlug ? (
+          <CourseDetailPage embedded courseIdProp={activeSlug} />
+        ) : undefined
+      }
+      onCloseDetail={() => navigate('/courses')}
+      title={hasSelection ? undefined : 'Catalogue des cours'}
+      subtitle={
+        hasSelection
+          ? undefined
+          : 'Cours publiés par nos enseignants et administrateurs, filtrables selon votre programme.'
+      }
+      filterBar={catalogueFilterBar}
+      headerAction={
+        isTeacher ? (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="primary"
+              size="md"
+              leftIcon={<PlusIcon className="h-4 w-4" />}
+              onClick={() => navigate('/teach/courses?new=1')}
+            >
+              Créer un cours
+            </Button>
+            <Button
+              variant="outline"
+              size="md"
+              rightIcon={<ArrowRightIcon className="h-4 w-4" />}
+              onClick={() => navigate('/teach')}
+            >
+              Access dashboard
+            </Button>
+          </div>
+        ) : undefined
+      }
+    >
+      <div
+        className={[
+          'flex flex-col gap-4',
+          hasSelection ? 'lg:h-full lg:min-h-0 lg:flex-1' : '',
+        ].join(' ')}
+      >
 
       {/* Course Grid */}
       {isLoading ? (
@@ -700,7 +451,7 @@ export const CourseCataloguePage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<RefreshCw className="h-4 w-4" />}
+              leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
               onClick={() => void loadCatalogue()}
             >
               Réessayer
@@ -711,9 +462,8 @@ export const CourseCataloguePage: React.FC = () => {
         </Alert>
       ) : courses.length === 0 ? (
         <Card variant="layered" padding="lg" className="text-center">
-          <BookOpen
+          <BookOpenIcon
             className="h-9 w-9 text-brand-azure mx-auto mb-[var(--space-3)]"
-            strokeWidth={1.75}
           />
           <h2 className="text-lg font-bold text-ink-primary">
             Aucun cours ne correspond à vos critères
@@ -725,7 +475,7 @@ export const CourseCataloguePage: React.FC = () => {
             <Button
               variant="primary"
               size="sm"
-              leftIcon={<RotateCcw className="h-4 w-4" />}
+              leftIcon={<ArrowCounterClockwiseIcon className="h-4 w-4" />}
               onClick={resetFilters}
             >
               Réinitialiser les filtres
@@ -733,9 +483,16 @@ export const CourseCataloguePage: React.FC = () => {
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-5)]">
+        <div
+          className={
+            hasSelection
+              ? 'flex flex-col divide-y divide-line-subtle'
+              : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-5)]'
+          }
+        >
           {courses.map((course) => {
             const enrollment = enrollments.find((e) => e.courseId === course.id) || null;
+            const isSelected = course.id === activeSlug || course.slug === activeSlug;
             return (
               <CourseCard
                 key={course.id}
@@ -743,12 +500,15 @@ export const CourseCataloguePage: React.FC = () => {
                 enrollment={enrollment}
                 studentAcademicYear={studentAcademicYear}
                 showProgress={false}
+                compact={hasSelection}
+                isSelected={isSelected}
+                onSelect={(c) => navigate(`/courses/${c.slug}`)}
               />
             );
           })}
         </div>
       )}
-
+      </div>
     </StudentShell>
   );
 };

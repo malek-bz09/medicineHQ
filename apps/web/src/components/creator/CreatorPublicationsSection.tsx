@@ -2,17 +2,17 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  BookMarked,
-  Calendar,
-  MapPin,
-  Pencil,
-  Plus,
-  Search,
-  Stethoscope,
-  Trash2,
-  Users,
-  Wrench,
-} from 'lucide-react';
+  BookBookmarkIcon,
+  CalendarBlankIcon,
+  MagnifyingGlassIcon,
+  MapPinIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  StethoscopeIcon,
+  TrashIcon,
+  UsersIcon,
+  WrenchIcon,
+} from '@phosphor-icons/react';
 import {
   Alert,
   Badge,
@@ -309,7 +309,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
         : 'Publier une formation pro';
 
   const EmptyIcon =
-    mode === 'books' ? BookMarked : mode === 'practical' ? Wrench : Stethoscope;
+    mode === 'books' ? BookBookmarkIcon : mode === 'practical' ? WrenchIcon : StethoscopeIcon;
 
   const currentCount =
     mode === 'books'
@@ -329,7 +329,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
               placeholder="Rechercher par titre, spécialité..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              leftIcon={<Search className="h-4 w-4" />}
+              leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
             />
           </div>
 
@@ -359,7 +359,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
             <Button
               variant="primary"
               size="sm"
-              leftIcon={<Plus className="h-4 w-4" />}
+              leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={openCreateModal}
             >
               {ctaLabel}
@@ -370,7 +370,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
 
       {currentCount === 0 ? (
         <Card variant="layered" padding="lg" className="text-center">
-          <EmptyIcon className="h-9 w-9 text-brand-azure mx-auto mb-3" strokeWidth={1.75} />
+          <EmptyIcon className="h-9 w-9 text-brand-azure mx-auto mb-3" />
           <h2 className="text-lg font-bold text-ink-primary">
             Aucune publication pour le moment
           </h2>
@@ -381,7 +381,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
             variant="primary"
             size="sm"
             className="mt-4"
-            leftIcon={<Plus className="h-4 w-4" />}
+            leftIcon={<PlusIcon className="h-4 w-4" />}
             onClick={openCreateModal}
           >
             {ctaLabel}
@@ -419,7 +419,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                     <Button
                       variant="outline"
                       size="sm"
-                      leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                      leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                       onClick={() => openEditBook(book)}
                     >
                       Modifier
@@ -449,7 +449,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                         setFeedback(`Ouvrage « ${book.title} » supprimé.`);
                       }}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <TrashIcon className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -474,15 +474,15 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                     <p className="mt-1 text-sm text-ink-secondary">{item.objectives}</p>
                     <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-ink-muted">
                       <span className="inline-flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-brand-azure" />
+                        <MapPinIcon className="h-3.5 w-3.5 text-brand-azure" />
                         {item.location}
                       </span>
                       <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                        <Calendar className="h-3.5 w-3.5 text-brand-azure" />
+                        <CalendarBlankIcon className="h-3.5 w-3.5 text-brand-azure" />
                         {item.sessionDate} ({item.durationHours}h)
                       </span>
                       <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                        <Users className="h-3.5 w-3.5" />
+                        <UsersIcon className="h-3.5 w-3.5" />
                         {item.seatsBooked} / {item.seatsTotal} places
                       </span>
                       <span className="font-bold font-mono tabular-nums text-brand-navy">
@@ -495,7 +495,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                     <Button
                       variant="outline"
                       size="sm"
-                      leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                      leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                       onClick={() => openEditPractical(item)}
                     >
                       Modifier
@@ -529,7 +529,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                         setFeedback(`Atelier « ${item.title} » supprimé.`);
                       }}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <TrashIcon className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -566,7 +566,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                     <Button
                       variant="outline"
                       size="sm"
-                      leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                      leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                       onClick={() => openEditProfessional(item)}
                     >
                       Modifier
@@ -600,7 +600,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                         setFeedback(`Formation « ${item.title} » supprimée.`);
                       }}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <TrashIcon className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>

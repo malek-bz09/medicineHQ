@@ -1,22 +1,27 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useLocale } from 'next-intl';
 import { Link, useLocation, useNavigate } from '@/i18n/navigation';
 import {
-  ArrowRight,
-  BookOpen,
-  BriefcaseMedical,
-  ChevronDown,
-  ClipboardCheck,
-  Clock,
-  GraduationCap,
-  LogOut,
-  Settings,
-  Stethoscope,
-  User as UserIcon,
-} from 'lucide-react';
+  ArrowRightIcon,
+  BookOpenIcon,
+  CaretDownIcon,
+  ClockIcon,
+  ExamIcon,
+  FirstAidKitIcon,
+  GearSixIcon,
+  HouseIcon,
+  QuestionIcon,
+  SignOutIcon,
+  StethoscopeIcon,
+  UserIcon,
+  XIcon,
+  type IconWeight,
+} from '@phosphor-icons/react';
 import { Avatar, Button, MedHQLogo } from '@/components/ui';
 import { LanguageSwitch } from './LanguageSwitch';
+import { StudentSidebar } from './StudentSidebar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,6 +38,11 @@ export interface StudentShellProps {
   subtitle?: string;
   breadcrumb?: React.ReactNode;
   headerAction?: React.ReactNode;
+  filterBar?: React.ReactNode;
+  stickyHeader?: boolean;
+  fullHeightContent?: boolean;
+  detailPanel?: React.ReactNode;
+  onCloseDetail?: () => void;
   children: React.ReactNode;
 }
 
@@ -42,17 +52,25 @@ interface NavItem {
   mobileLabel: string;
   to: string;
   matchPrefixes: string[];
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  icon: React.ComponentType<{ className?: string; weight?: IconWeight; }>;
 }
 
-const STUDENT_NAV_ITEMS: NavItem[] = [
+const STUDENT_MOBILE_NAV_ITEMS: NavItem[] = [
+  {
+    id: 'my-learning',
+    label: 'Accueil',
+    mobileLabel: 'Accueil',
+    to: '/learn',
+    matchPrefixes: ['/learn'],
+    icon: HouseIcon,
+  },
   {
     id: 'courses',
     label: 'Cours',
     mobileLabel: 'Cours',
     to: '/courses',
     matchPrefixes: ['/courses'],
-    icon: BookOpen,
+    icon: BookOpenIcon,
   },
   {
     id: 'quizzes',
@@ -60,7 +78,7 @@ const STUDENT_NAV_ITEMS: NavItem[] = [
     mobileLabel: 'QCM',
     to: '/qcm',
     matchPrefixes: ['/qcm'],
-    icon: ClipboardCheck,
+    icon: ExamIcon,
   },
   {
     id: 'opportunities',
@@ -68,15 +86,15 @@ const STUDENT_NAV_ITEMS: NavItem[] = [
     mobileLabel: 'Offres',
     to: '/opportunities',
     matchPrefixes: ['/opportunities'],
-    icon: BriefcaseMedical,
+    icon: FirstAidKitIcon,
   },
   {
-    id: 'my-learning',
-    label: 'Mes cours',
-    mobileLabel: 'Mes cours',
-    to: '/learn',
-    matchPrefixes: ['/learn', '/learn', '/learn'],
-    icon: GraduationCap,
+    id: 'questions',
+    label: 'Questions',
+    mobileLabel: 'Questions',
+    to: '/questions',
+    matchPrefixes: ['/questions'],
+    icon: QuestionIcon,
   },
 ];
 
@@ -85,38 +103,46 @@ export const StudentShell: React.FC<StudentShellProps> = ({
   subtitle,
   breadcrumb,
   headerAction,
+  filterBar,
+  stickyHeader = true,
+  fullHeightContent = false,
+  detailPanel,
+  onCloseDetail,
   children,
 }) => {
   const { user, signOut, switchMockStatus } = useAuth();
+  const [isSidebarExpanded, setIsSidebarExpanded] = React.useState(false);
+  const [isMasterScrolled, setIsMasterScrolled] = React.useState(false);
+  const [masterPanelWidth, setMasterPanelWidth] = React.useState(420);
+  const mainPanelRef = React.useRef<HTMLElement>(null);
+  const masterPanelRef = React.useRef<HTMLDivElement>(null);
+  const masterScrollRef = React.useRef<HTMLDivElement>(null);
+  const resizeStartRef = React.useRef<{ x: number; width: number } | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const [isScrolled, setIsScrolled] = useState(false);
+  const locale = useLocale();
+  const isAr = locale === 'ar';
 
-  useEffect(() => {
-    let frameId = 0;
-    const updateScrollState = () => {
-      const y = window.scrollY;
-      setIsScrolled((prev) => {
-        if (!prev && y > 20) return true;
-        if (prev && y < 8) return false;
-        return prev;
-      });
-      frameId = 0;
+  React.useEffect(() => {
+    const scrollEl = masterScrollRef.current;
+    const checkScroll = () => {
+      const panelScrollTop = scrollEl?.scrollTop ?? 0;
+      const windowScrollTop =
+        window.scrollY || document.documentElement.scrollTop || 0;
+      setIsMasterScrolled(panelScrollTop > 8 || windowScrollTop > 8);
     };
 
-    const onScroll = () => {
-      if (!frameId) {
-        frameId = window.requestAnimationFrame(updateScrollState);
-      }
-    };
+    checkScroll();
+    scrollEl?.addEventListener('scroll', checkScroll, { passive: true });
+    window.addEventListener('scroll', checkScroll, { passive: true });
+    window.addEventListener('resize', checkScroll, { passive: true });
 
-    updateScrollState();
-    window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (frameId) window.cancelAnimationFrame(frameId);
+      scrollEl?.removeEventListener('scroll', checkScroll);
+      window.removeEventListener('scroll', checkScroll);
+      window.removeEventListener('resize', checkScroll);
     };
-  }, []);
+  }, [detailPanel, location.pathname]);
 
   const isTeacher = user?.role === 'teacher';
   const fullName = user
@@ -130,16 +156,61 @@ export const StudentShell: React.FC<StudentShellProps> = ({
       : 'Enseignant accrédité'
     : user?.academicLevel || 'DFASM2 (5e année)';
 
-  const isNavItemActive = (item: NavItem) =>
-    item.matchPrefixes.some((prefix) =>
-      prefix === '/learn' || prefix === '/learn' || prefix === '/learn'
-        ? location.pathname === prefix
-        : location.pathname.startsWith(prefix)
-    );
+  const isNavItemActive = (item: NavItem) => {
+    if (item.id === 'my-learning') {
+      return location.pathname === '/learn';
+    }
+    return item.matchPrefixes.some((prefix) => location.pathname.startsWith(prefix));
+  };
 
   const handleSignOut = async () => {
-    navigate('/', { replace: true });
     await signOut();
+    navigate('/', { replace: true });
+  };
+
+  const getMaxMasterPanelWidth = () => {
+    const layoutWidth = mainPanelRef.current?.getBoundingClientRect().width ?? 0;
+    if (window.matchMedia('(min-width: 80rem)').matches) {
+      return Math.min(420, layoutWidth);
+    }
+    if (window.matchMedia('(min-width: 64rem)').matches) {
+      return Math.min(380, layoutWidth);
+    }
+    return Math.max(260, Math.min(420, layoutWidth * 0.42));
+  };
+
+  const handleResizePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const width = masterPanelRef.current?.getBoundingClientRect().width;
+    if (width === undefined) return;
+    resizeStartRef.current = { x: event.clientX, width };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleResizePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const resizeStart = resizeStartRef.current;
+    if (!resizeStart) return;
+    const delta = isAr
+      ? resizeStart.x - event.clientX
+      : event.clientX - resizeStart.x;
+    setMasterPanelWidth(
+      Math.max(260, Math.min(getMaxMasterPanelWidth(), resizeStart.width + delta))
+    );
+  };
+
+  const handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const increaseKey = isAr ? 'ArrowLeft' : 'ArrowRight';
+    const decreaseKey = isAr ? 'ArrowRight' : 'ArrowLeft';
+    if (event.key !== increaseKey && event.key !== decreaseKey) return;
+    event.preventDefault();
+    const currentWidth =
+      masterPanelRef.current?.getBoundingClientRect().width ?? masterPanelWidth;
+    const delta = event.key === increaseKey ? 24 : -24;
+    setMasterPanelWidth(
+      Math.max(
+        260,
+        Math.min(getMaxMasterPanelWidth(), Math.min(masterPanelWidth, currentWidth) + delta)
+      )
+    );
   };
 
   const renderAvatarMenu = (compact = false) => (
@@ -156,9 +227,8 @@ export const StudentShell: React.FC<StudentShellProps> = ({
               <span className="hidden xl:inline text-xs font-semibold text-ink-primary max-w-[130px] truncate">
                 {fullName}
               </span>
-              <ChevronDown
+              <CaretDownIcon
                 className="h-4 w-4 text-ink-muted hidden sm:block"
-                strokeWidth={1.75}
                 aria-hidden="true"
               />
             </>
@@ -178,7 +248,7 @@ export const StudentShell: React.FC<StudentShellProps> = ({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => navigate('/teach')}>
-              <ArrowRight className="h-4 w-4 text-brand-azure" strokeWidth={1.75} />
+              <ArrowRightIcon className="h-4 w-4 text-brand-azure" />
               <span className="font-semibold text-brand-navy">Access dashboard</span>
             </DropdownMenuItem>
           </>
@@ -187,12 +257,12 @@ export const StudentShell: React.FC<StudentShellProps> = ({
         <DropdownMenuSeparator />
 
         <DropdownMenuItem onSelect={() => navigate('/me')}>
-          <UserIcon className="h-4 w-4 text-brand-azure" strokeWidth={1.75} />
+          <UserIcon className="h-4 w-4 text-brand-azure" />
           <span>Profil</span>
         </DropdownMenuItem>
 
         <DropdownMenuItem onSelect={() => navigate('/account')}>
-          <Settings className="h-4 w-4 text-brand-azure" strokeWidth={1.75} />
+          <GearSixIcon className="h-4 w-4 text-brand-azure" />
           <span>Paramètres</span>
         </DropdownMenuItem>
 
@@ -210,7 +280,7 @@ export const StudentShell: React.FC<StudentShellProps> = ({
                 }
               }}
             >
-              <Stethoscope className="h-4 w-4 text-brand-azure" strokeWidth={1.75} />
+              <StethoscopeIcon className="h-4 w-4 text-brand-azure" />
               <span>{isTeacher ? 'Basculer vue Étudiant' : 'Tester vue Enseignant'}</span>
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -219,7 +289,7 @@ export const StudentShell: React.FC<StudentShellProps> = ({
                 navigate('/onboarding/pending');
               }}
             >
-              <Clock className="h-4 w-4 text-ink-muted" strokeWidth={1.75} />
+              <ClockIcon className="h-4 w-4 text-ink-muted" />
               <span>Tester vue « En attente »</span>
             </DropdownMenuItem>
           </>
@@ -228,96 +298,31 @@ export const StudentShell: React.FC<StudentShellProps> = ({
         <DropdownMenuSeparator />
 
         <DropdownMenuItem onSelect={() => void handleSignOut()}>
-          <LogOut className="h-4 w-4 text-ink-muted" strokeWidth={1.75} />
+          <SignOutIcon className="h-4 w-4 text-ink-muted" />
           <span>Déconnexion</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 
+  const closeDetailButton = onCloseDetail ? (
+    <button
+      type="button"
+      aria-label={isAr ? 'إغلاق تفاصيل المقرر' : 'Fermer les détails du cours'}
+      onClick={onCloseDetail}
+      className="inline-flex h-8 w-8 items-center justify-center text-ink-muted hover:text-ink-primary origami-transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure"
+    >
+      <XIcon className="h-4 w-4" aria-hidden="true" />
+    </button>
+  ) : null;
+
   return (
-    <div className="min-h-screen flex flex-col bg-surface-canvas overflow-x-clip">
-      {/* Desktop Fixed Top Navbar — Matches Landing Page Navbar */}
-      <header
-        className={[
-          'hidden md:block fixed top-0 left-0 right-0 z-40 w-full py-1 transition-colors duration-300',
-          isScrolled ? 'bg-surface-canvas/75 backdrop-blur-sm' : 'pointer-events-none',
-        ].join(' ')}
-      >
-        <div className="mx-auto w-full max-w-[var(--container-max)] px-[var(--space-4)] sm:px-[var(--space-6)] lg:px-[var(--space-8)]">
-          <div
-            className={[
-              'relative md:flex md:items-center md:justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] items-center h-[56px] gap-3 lg:gap-6 pointer-events-auto',
-              'transition-[padding] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]',
-              isScrolled ? 'px-3.5 lg:px-[var(--space-5)]' : 'px-0',
-            ].join(' ')}
-          >
-            {/* Glassmorphic scroll backdrop matching landing navbar */}
-            <div
-              aria-hidden="true"
-              className={[
-                'absolute inset-0 -z-10 rounded-[var(--radius-md)]',
-                'bg-surface-primary/88 backdrop-blur-md border border-line-subtle shadow-[var(--shadow-soft)]',
-                'transition-[opacity,transform] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform]',
-                isScrolled ? 'opacity-100 scale-100' : 'opacity-0 scale-[0.985]',
-              ].join(' ')}
-            />
-
-            {/* Left: Logo */}
-            <div className="justify-self-start shrink-0">
-              <Link
-                to="/learn"
-                className="inline-flex items-center whitespace-nowrap shrink-0 rounded-[var(--radius-sm)]"
-                aria-label="MedHQ · Mes cours"
-              >
-                <MedHQLogo size="sm" />
-              </Link>
-            </div>
-
-            {/* Center: Plain navigation links directly on background (NOT buttons) */}
-            <nav
-              aria-label={isTeacher ? 'Navigation principale enseignant' : 'Navigation principale étudiant'}
-              className="justify-self-center flex items-center gap-4 lg:gap-7 text-[13px] lg:text-sm"
-            >
-              {STUDENT_NAV_ITEMS.map((item) => {
-                const active = isNavItemActive(item);
-                return (
-                  <Link
-                    key={item.id}
-                    to={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    className={[
-                      'whitespace-nowrap shrink-0 py-1 origami-transition',
-                      active
-                        ? 'font-semibold text-brand-navy'
-                        : 'font-medium text-ink-secondary hover:text-brand-azure',
-                    ].join(' ')}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-
-            {/* Right: Creator Dashboard shortcut (for teachers) + Avatar Dropdown Menu */}
-            <div className="justify-self-end flex items-center gap-2.5 shrink-0">
-              <LanguageSwitch />
-              {isTeacher && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  className="!min-h-[36px] !px-3 lg:!px-3.5 text-xs"
-                  rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-                  onClick={() => navigate('/teach')}
-                >
-                  Access dashboard
-                </Button>
-              )}
-              {renderAvatarMenu(false)}
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className="student-shell min-h-screen flex flex-col bg-surface-canvas overflow-x-clip">
+      {/* Desktop Fixed Left Sidebar */}
+      <StudentSidebar
+        onExpandedChange={setIsSidebarExpanded}
+        onSignOut={handleSignOut}
+      />
 
       {/* Mobile Compact Top Strip (Logo + Creator Shortcut + Avatar Menu) */}
       <div className="md:hidden w-full pt-[var(--space-3)] pb-[var(--space-1)] px-[var(--space-4)] flex items-center justify-between gap-3">
@@ -335,7 +340,7 @@ export const StudentShell: React.FC<StudentShellProps> = ({
               variant="primary"
               size="sm"
               className="!min-h-[36px] !px-3 text-xs"
-              rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+              rightIcon={<ArrowRightIcon className="h-3.5 w-3.5" />}
               onClick={() => navigate('/teach')}
             >
               Access dashboard
@@ -345,43 +350,166 @@ export const StudentShell: React.FC<StudentShellProps> = ({
         </div>
       </div>
 
-      {/* Main Content Area */}
-      <main className="flex-1 min-w-0 pt-[var(--space-3)] md:pt-[76px] pb-24 md:pb-[var(--space-10)]">
-        <div className="mx-auto w-full max-w-[var(--container-max)] px-[var(--space-4)] sm:px-[var(--space-6)] lg:px-[var(--space-8)] py-[var(--space-4)] lg:py-[var(--space-8)]">
-          {(breadcrumb || title || subtitle || headerAction) && (
-            <div className="mb-[var(--space-6)] flex flex-col sm:flex-row sm:items-end justify-between gap-[var(--space-4)]">
-              <div className="min-w-0 max-w-3xl">
-                {breadcrumb && (
-                  <div className="mb-[var(--space-2)] text-xs font-medium text-ink-muted">
-                    {breadcrumb}
-                  </div>
-                )}
-                {title && (
-                  <h1 className="text-2xl sm:text-3xl font-bold text-ink-primary leading-tight">
-                    {title}
-                  </h1>
-                )}
-                {subtitle && (
-                  <p className="mt-[var(--space-1)] text-sm sm:text-base text-ink-secondary">
-                    {subtitle}
-                  </p>
-                )}
-              </div>
-              {headerAction && <div className="shrink-0">{headerAction}</div>}
-            </div>
-          )}
+      {/* Main Content Area — Offset for collapsed sidebar on desktop */}
+      <main
+        ref={mainPanelRef}
+        className={[
+          'flex-1 min-w-0 pt-[var(--space-3)] pb-24 md:fixed md:top-[var(--space-3)] md:bottom-[var(--space-3)] md:flex md:gap-[var(--space-3)] md:overflow-hidden md:p-0 md:transition-[left,right] md:duration-250 md:ease-out motion-reduce:transition-none',
+          detailPanel ? 'course-detail-open' : '',
+          isAr
+            ? isSidebarExpanded
+              ? 'md:left-[var(--space-3)] md:right-[224px]'
+              : 'md:left-[var(--space-3)] md:right-[88px]'
+            : isSidebarExpanded
+              ? 'md:left-[224px] md:right-[var(--space-3)]'
+              : 'md:left-[88px] md:right-[var(--space-3)]',
+        ].join(' ')}
+        style={
+          detailPanel
+            ? ({
+                '--course-list-width': `${masterPanelWidth}px`,
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
+        <div
+          ref={masterPanelRef}
+          className={[
+            'course-list-panel md:relative md:flex md:h-full md:flex-none md:min-w-0 md:flex-col md:overflow-hidden md:rounded-[var(--radius-xl)] md:shadow-[var(--shadow-soft)] md:transition-[width] md:duration-300 student-content-panel',
+            detailPanel ? '' : 'md:w-full',
+          ].join(' ')}
+        >
+          <div className="relative md:min-h-0 md:flex-1">
+            <div ref={masterScrollRef} className="md:h-full md:overflow-y-auto md:no-scrollbar">
+              {(breadcrumb || title || subtitle || headerAction || filterBar || !detailPanel) && (
+                <div
+                  data-scrolled={stickyHeader && isMasterScrolled ? 'true' : 'false'}
+                  className={[
+                    stickyHeader
+                      ? 'sticky top-0 z-30 border-b transition-[background-color,border-color,box-shadow,backdrop-filter] duration-250 ease-out motion-reduce:transition-none'
+                      : 'relative',
+                    stickyHeader && isMasterScrolled
+                      ? 'student-header-frosted-sky backdrop-blur-[2px] border-brand-sky/50 shadow-[var(--shadow-soft)]'
+                      : stickyHeader
+                        ? 'bg-transparent border-transparent'
+                        : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  <div className="mx-auto w-full max-w-[var(--container-max)] px-[var(--space-4)] pt-[var(--space-4)] pb-[var(--space-3)]">
+                    {(breadcrumb || title || subtitle || headerAction || !detailPanel) && (
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-[var(--space-3)] sm:gap-[var(--space-4)]">
+                        <div className="min-w-0 flex-1 max-w-3xl">
+                          {breadcrumb && (
+                            <div className="mb-[var(--space-2)] text-xs font-medium text-ink-muted">
+                              {breadcrumb}
+                            </div>
+                          )}
+                          {title && (
+                            <h1 className="text-2xl sm:text-3xl font-bold text-ink-primary leading-tight">
+                              {title}
+                            </h1>
+                          )}
+                          {subtitle && (
+                            <p className="mt-[var(--space-1)] text-sm sm:text-base text-ink-secondary">
+                              {subtitle}
+                            </p>
+                          )}
+                        </div>
+                        {(headerAction || !detailPanel) && (
+                          <div className="flex flex-col items-end gap-2 shrink-0">
+                            {!detailPanel && (
+                              <div className="hidden md:flex items-center gap-2 shrink-0">
+                                <LanguageSwitch />
+                                {renderAvatarMenu(true)}
+                              </div>
+                            )}
+                            {headerAction && <div className="shrink-0">{headerAction}</div>}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
-          {children}
+                    {filterBar && (
+                      <div
+                        className={
+                          breadcrumb || title || subtitle || headerAction
+                            ? 'mt-[var(--space-4)]'
+                            : ''
+                        }
+                      >
+                        {filterBar}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div
+                className={[
+                  'mx-auto w-full max-w-[var(--container-max)] px-[var(--space-4)] pb-[var(--space-4)] pt-[var(--space-2)]',
+                  fullHeightContent ? 'lg:flex lg:flex-col' : '',
+                ].join(' ')}
+              >
+                {children}
+              </div>
+            </div>
+            <div aria-hidden="true" className="student-content-edge-bottom" />
+          </div>
         </div>
+
+        {detailPanel && (
+          <>
+            <div
+              role="separator"
+              aria-label={isAr ? 'تغيير عرض قائمة الدورات' : 'Redimensionner la liste des cours'}
+              aria-orientation="vertical"
+              aria-valuemin={260}
+              aria-valuemax={420}
+              aria-valuenow={Math.round(masterPanelWidth)}
+              tabIndex={0}
+              onPointerDown={handleResizePointerDown}
+              onPointerMove={handleResizePointerMove}
+              onPointerUp={() => {
+                resizeStartRef.current = null;
+              }}
+              onPointerCancel={() => {
+                resizeStartRef.current = null;
+              }}
+              onKeyDown={handleResizeKeyDown}
+              className="hidden md:flex w-4 -mx-3.5 shrink-0 touch-none cursor-col-resize items-center justify-center rounded-full outline-none hover:bg-brand-azure/10 focus-visible:ring-2 focus-visible:ring-brand-azure"
+            >
+              <span className="h-10 w-0.5 rounded-full bg-brand-navy/35" />
+            </div>
+            <div className="md:relative md:flex md:h-full md:min-w-0 md:flex-1 md:flex-col md:overflow-hidden md:rounded-[var(--radius-xl)] md:shadow-[var(--shadow-soft)] student-content-panel">
+              <div className="hidden md:flex absolute top-[var(--space-3)] right-[var(--space-4)] z-20 items-center gap-2">
+                {isAr && closeDetailButton}
+                <LanguageSwitch />
+                {renderAvatarMenu(true)}
+                {!isAr && closeDetailButton}
+              </div>
+              <div className="relative md:min-h-0 md:flex-1">
+                <div className="md:h-full md:overflow-y-auto md:no-scrollbar">
+                  <div className="mx-auto w-full max-w-[var(--container-max)] p-[var(--space-4)]">
+                    {detailPanel}
+                  </div>
+                </div>
+                <div aria-hidden="true" className="student-content-edge-top" />
+                <div aria-hidden="true" className="student-content-edge-bottom" />
+              </div>
+            </div>
+          </>
+        )}
       </main>
 
-      {/* Mobile Fixed Bottom Floating Glass Dock — Matches Landing Page Mobile Navbar */}
+      {/* Mobile Fixed Bottom Floating Glass Dock */}
       <nav
         aria-label={isTeacher ? 'Navigation mobile enseignant' : 'Navigation mobile étudiant'}
         className="md:hidden fixed bottom-3 left-3 right-3 z-40 rounded-[var(--radius-lg)] bg-surface-primary/88 backdrop-blur-md border border-line-subtle shadow-[var(--shadow-elevated)] px-[var(--space-2)] py-[var(--space-1)]"
       >
-        <div className="grid grid-cols-4 items-center">
-          {STUDENT_NAV_ITEMS.map((item) => {
+        <div className="grid grid-cols-5 items-center">
+          {STUDENT_MOBILE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isNavItemActive(item);
             return (
@@ -398,10 +526,10 @@ export const StudentShell: React.FC<StudentShellProps> = ({
               >
                 <Icon
                   className="h-5 w-5"
-                  strokeWidth={active ? 2.1 : 1.75}
+                  weight={active ? 'bold' : 'regular'}
                   aria-hidden="true"
                 />
-                <span className="text-[11px] font-medium whitespace-nowrap">
+                <span className="text-[10px] font-medium whitespace-nowrap">
                   {item.mobileLabel}
                 </span>
               </Link>

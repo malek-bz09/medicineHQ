@@ -1,3 +1,6 @@
+import type { LessonContent, LessonProgress } from '@mhq/contracts';
+import { apiRequest, USE_MOCKS } from '@/services/apiClient';
+import { API_ENDPOINTS } from '@/services/endpoints';
 import {
   loadStoredCourseQuestions,
   loadStoredCourses,
@@ -5,6 +8,7 @@ import {
   mockDelay,
   saveStoredEnrollments,
 } from './mockStore';
+import { getCourseById, getEnrollments } from './courses';
 import { computeCourseProgress } from './progress';
 import type { Course, Enrollment, Lesson, LessonPlayerResponse, Module } from './types';
 
@@ -23,6 +27,66 @@ export async function getLessonPlayerData(
   lessonId?: string,
   isTeacher = false
 ): Promise<LessonPlayerResponse> {
+  if (!USE_MOCKS) {
+    const { course, enrollment: storedEnrollment } = await getCourseById(courseId);
+    const ordered = flattenLessons(course.modules);
+    if (ordered.length === 0) {
+      throw new Error('Aucune leçon disponible dans ce cours.');
+    }
+
+    const enrollment: Enrollment = storedEnrollment ?? {
+      id: course.id,
+      courseId: course.id,
+      studentId: '',
+      status: 'access_granted',
+      enrolledAt: new Date().toISOString(),
+      completedLessonIds: [],
+      progressPercent: 0,
+    };
+    const targetId = lessonId || enrollment.lastLessonId || ordered[0].lesson.id;
+    const activeIdx = ordered.findIndex((item) => item.lesson.id === targetId);
+    if (activeIdx < 0) throw new Error('Cette leçon ne fait pas partie du cours.');
+    const activeItem = ordered[activeIdx];
+    const content = await apiRequest<LessonContent>(
+      API_ENDPOINTS.LEARNING.LESSON_CONTENT(activeItem.lesson.id)
+    );
+    const previousLessonId = activeIdx > 0 ? ordered[activeIdx - 1].lesson.id : null;
+    const nextLessonId =
+      activeIdx < ordered.length - 1 ? ordered[activeIdx + 1].lesson.id : null;
+    const completedLessonIds = content.completed
+      ? Array.from(new Set([...enrollment.completedLessonIds, content.id]))
+      : enrollment.completedLessonIds;
+    const activeLesson: Lesson = {
+      ...activeItem.lesson,
+      type: content.type,
+      summary: 'description' in content ? content.description ?? '' : activeItem.lesson.summary,
+      fileUrl: 'fileUrl' in content ? content.fileUrl ?? undefined : undefined,
+      articleBody: 'articleBody' in content ? content.articleBody ?? undefined : undefined,
+      externalUrl: 'externalUrl' in content ? content.externalUrl ?? undefined : undefined,
+      youtubeVideoId: 'youtubeVideoId' in content ? content.youtubeVideoId : undefined,
+      durationSec: 'durationSec' in content ? content.durationSec : null,
+      positionSec: content.positionSec,
+      completed: content.completed,
+      durationMinutes:
+        'durationSec' in content && content.durationSec
+          ? Math.ceil(content.durationSec / 60)
+          : activeItem.lesson.durationMinutes,
+    };
+
+    return {
+      course,
+      enrollment: {
+        ...enrollment,
+        completedLessonIds,
+        lastLessonId: activeLesson.id,
+      },
+      activeModule: activeItem.module,
+      activeLesson,
+      previousLessonId,
+      nextLessonId,
+    };
+  }
+
   await mockDelay(180);
 
   const storedCourse = loadStoredCourses().find(
@@ -118,6 +182,27 @@ export async function markLessonComplete(
   lessonId: string,
   completed = true
 ): Promise<Enrollment> {
+  if (!USE_MOCKS) {
+    if (!completed) {
+      throw new Error('Une leçon terminée ne peut pas être marquée comme non terminée.');
+    }
+    const progress = await apiRequest<LessonProgress>(
+      API_ENDPOINTS.LEARNING.LESSON_PROGRESS(lessonId),
+      { method: 'PUT', body: { completed: true } }
+    );
+    const enrollment = (await getEnrollments()).find(
+      (item) => item.courseId === courseId
+    );
+    if (!enrollment) throw new Error('Inscription introuvable pour ce cours.');
+    return {
+      ...enrollment,
+      completedLessonIds: Array.from(
+        new Set([...enrollment.completedLessonIds, ...(progress.completed ? [lessonId] : [])])
+      ),
+      lastLessonId: lessonId,
+    };
+  }
+
   await mockDelay(120);
 
   const course = loadStoredCourses().find((c) => c.id === courseId);

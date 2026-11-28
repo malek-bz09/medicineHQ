@@ -2,31 +2,31 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight,
-  BookOpen,
-  Check,
-  ChevronDown,
-  ClipboardList,
-  CreditCard,
-  Eye,
-  EyeOff,
-  FileText,
-  GraduationCap,
-  LayoutDashboard,
-  LockKeyhole,
-  LogOut,
-  Menu,
-  Search,
-  Settings,
-  Shield,
-  Upload,
-  Users,
-  Wallet,
-  X,
-  CircleAlert,
-  CheckCircle2,
-  Clock3,
-} from 'lucide-react';
+  ArrowRightIcon,
+  BookOpenIcon,
+  CaretDownIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  ClipboardTextIcon,
+  ClockIcon,
+  CreditCardIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  FileTextIcon,
+  GearSixIcon,
+  GraduationCapIcon,
+  ListIcon,
+  LockKeyIcon,
+  MagnifyingGlassIcon,
+  ShieldIcon,
+  SignOutIcon,
+  SquaresFourIcon,
+  UploadSimpleIcon,
+  UsersIcon,
+  WalletIcon,
+  WarningCircleIcon,
+  XIcon,
+} from '@phosphor-icons/react';
 import { useLocale } from 'next-intl';
 import { Link, useNavigate, usePathname } from '@/i18n/navigation';
 import { useAuth } from '@/hooks/useAuth';
@@ -358,19 +358,19 @@ const NAV: {
   superOnly?: boolean;
   icon: React.ElementType;
 }[] = [
-  { id: 'overview', permission: 'view_overview', icon: LayoutDashboard },
-  { id: 'creators', permission: 'review_accounts', icon: GraduationCap },
-  { id: 'students', permission: 'review_accounts', icon: Users },
-  { id: 'courses', permission: 'review_courses', icon: BookOpen },
-  { id: 'import', permission: 'review_courses', icon: Upload },
-  { id: 'access', permission: 'manage_access', icon: LockKeyhole },
-  { id: 'opportunities', permission: 'review_opportunities', icon: ClipboardList },
-  { id: 'payments', permission: 'view_payments', icon: CreditCard },
-  { id: 'payouts', permission: 'view_payouts', icon: Wallet },
-  { id: 'commissions', permission: 'view_commissions', icon: Wallet },
-  { id: 'reports', permission: 'view_reports', icon: FileText },
-  { id: 'team', superOnly: true, icon: Shield },
-  { id: 'settings', superOnly: true, icon: Settings },
+  { id: 'overview', permission: 'view_overview', icon: SquaresFourIcon },
+  { id: 'creators', permission: 'review_accounts', icon: GraduationCapIcon },
+  { id: 'students', permission: 'review_accounts', icon: UsersIcon },
+  { id: 'courses', permission: 'review_courses', icon: BookOpenIcon },
+  { id: 'import', permission: 'review_courses', icon: UploadSimpleIcon },
+  { id: 'access', permission: 'manage_access', icon: LockKeyIcon },
+  { id: 'opportunities', permission: 'review_opportunities', icon: ClipboardTextIcon },
+  { id: 'payments', permission: 'view_payments', icon: CreditCardIcon },
+  { id: 'payouts', permission: 'view_payouts', icon: WalletIcon },
+  { id: 'commissions', permission: 'view_commissions', icon: WalletIcon },
+  { id: 'reports', permission: 'view_reports', icon: FileTextIcon },
+  { id: 'team', superOnly: true, icon: ShieldIcon },
+  { id: 'settings', superOnly: true, icon: GearSixIcon },
 ];
 
 const ACCOUNT_SEED: QueueAccount[] = [
@@ -821,7 +821,7 @@ export function AdminDashboardPage() {
               onClick={() => setMobileOpen(true)}
               className="md:hidden inline-flex h-10 w-10 -ml-2 items-center justify-center text-brand-navy hover:text-brand-azure transition-colors cursor-pointer shrink-0"
             >
-              <Menu className="h-5 w-5" />
+              <ListIcon className="h-5 w-5" />
             </button>
             {!sidebarVisible && (
               <button
@@ -830,7 +830,7 @@ export function AdminDashboardPage() {
                 onClick={() => setSidebarVisible(true)}
                 className="hidden md:inline-flex h-10 w-10 -ml-2 items-center justify-center text-brand-navy hover:text-brand-azure transition-colors cursor-pointer shrink-0"
               >
-                <Menu className="h-5 w-5" />
+                <ListIcon className="h-5 w-5" />
               </button>
             )}
             <div className="min-w-0 flex items-center gap-2 text-xs sm:text-sm">
@@ -852,7 +852,7 @@ export function AdminDashboardPage() {
               variant="outline"
               size="sm"
               className="hidden sm:inline-flex !min-h-[38px]"
-              leftIcon={<GraduationCap className="h-4 w-4 text-brand-azure" />}
+              leftIcon={<GraduationCapIcon className="h-4 w-4 text-brand-azure" />}
               onClick={() => navigate('/learn')}
             >
               {locale === 'ar' ? 'واجهة الطالب' : 'Vue étudiant'}
@@ -865,7 +865,7 @@ export function AdminDashboardPage() {
                   className="inline-flex items-center gap-1.5 py-1 hover:opacity-85 transition-opacity cursor-pointer focus-visible:outline-none"
                 >
                   <Avatar name={`${user.firstName} ${user.lastName}`} size="sm" />
-                  <ChevronDown className="h-4 w-4 text-ink-muted hidden sm:block" />
+                  <CaretDownIcon className="h-4 w-4 text-ink-muted hidden sm:block" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
@@ -881,16 +881,16 @@ export function AdminDashboardPage() {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => navigate('/learn')}>
-                  <GraduationCap className="h-4 w-4 text-brand-azure" strokeWidth={1.75} />
+                  <GraduationCapIcon className="h-4 w-4 text-brand-azure" />
                   <span>{locale === 'ar' ? 'واجهة الطالب' : 'Ouvrir la vue étudiant'}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigate('/account')}>
-                  <Settings className="h-4 w-4 text-brand-azure" strokeWidth={1.75} />
+                  <GearSixIcon className="h-4 w-4 text-brand-azure" />
                   <span>{locale === 'ar' ? 'الإعدادات' : 'Paramètres'}</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => void handleSignOut()}>
-                  <LogOut className="h-4 w-4 text-ink-muted" strokeWidth={1.75} />
+                  <SignOutIcon className="h-4 w-4 text-ink-muted" />
                   <span>{locale === 'ar' ? 'تسجيل الخروج' : 'Déconnexion'}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -917,7 +917,7 @@ export function AdminDashboardPage() {
                     role="status"
                     className="mb-5 flex items-center gap-2 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800"
                   >
-                    <CheckCircle2 className="h-4 w-4" />
+                    <CheckCircleIcon className="h-4 w-4" />
                     {toast}
                   </div>
                 )}
@@ -1171,7 +1171,7 @@ function Sidebar({
           onClick={onClose}
           className="inline-flex h-9 w-9 -mr-2 items-center justify-center text-ink-inverse-muted hover:text-ink-inverse transition-colors cursor-pointer"
         >
-          <X className="h-4 w-4" strokeWidth={2} />
+          <XIcon className="h-4 w-4" />
         </button>
       </div>
       <div className="px-[var(--space-5)] py-[var(--space-4)] border-b border-white/10 bg-white/[0.04]">
@@ -1229,7 +1229,7 @@ function Sidebar({
                               'h-4 w-4 shrink-0 transition-colors duration-200 ease-out',
                               isActive ? 'text-brand-azure' : 'text-brand-sky/80',
                             ].join(' ')}
-                            strokeWidth={isActive ? 2.1 : 1.8}
+                            weight={isActive ? 'bold' : 'regular'}
                             aria-hidden="true"
                           />
                           <span className="truncate">{t(id)}</span>
@@ -1250,10 +1250,10 @@ function Sidebar({
           className="w-full inline-flex items-center justify-between gap-2 px-[var(--space-3)] min-h-[40px] rounded-[12px] text-sm font-semibold text-ink-inverse hover:bg-white/10 transition-colors duration-200 cursor-pointer"
         >
           <span className="inline-flex items-center gap-2.5">
-            <GraduationCap className="h-4 w-4 text-brand-sky shrink-0" strokeWidth={1.85} />
+            <GraduationCapIcon className="h-4 w-4 text-brand-sky shrink-0" />
             <span>{t('student')}</span>
           </span>
-          <ArrowRight className="h-3.5 w-3.5 text-ink-inverse-muted" />
+          <ArrowRightIcon className="h-3.5 w-3.5 text-ink-inverse-muted" />
         </Link>
       </div>
     </div>
@@ -1295,21 +1295,21 @@ function Overview({
     {
       label: t('accountsWaiting'),
       value: pendingAccounts,
-      icon: Users,
+      icon: UsersIcon,
       path: '/admin/accounts',
       visible: canView('creators') || canView('students'),
     },
     {
       label: t('coursesWaiting'),
       value: pendingCourses,
-      icon: BookOpen,
+      icon: BookOpenIcon,
       path: '/admin/courses',
       visible: canView('courses'),
     },
     {
       label: t('opportunitiesWaiting'),
       value: pendingOpportunities,
-      icon: ClipboardList,
+      icon: ClipboardTextIcon,
       path: '/admin/opportunities',
       visible: canView('opportunities'),
     },
@@ -1325,7 +1325,7 @@ function Overview({
             </p>
           </div>
           {summary.length > 0 && (
-            <Badge variant="warning" icon={<Clock3 className="h-3 w-3" />}>
+            <Badge variant="warning" icon={<ClockIcon className="h-3 w-3" />}>
               {t('actionRequired')}
             </Badge>
           )}
@@ -1345,7 +1345,7 @@ function Overview({
                 <Icon className="h-5 w-5 text-brand-azure" />
               </div>
               <div className="mt-4 flex items-center gap-1 border-t border-line-subtle pt-3 text-xs font-semibold text-brand-azure">
-                {t('quickLinks')} <ArrowRight className="h-3 w-3" />
+                {t('quickLinks')} <ArrowRightIcon className="h-3 w-3" />
               </div>
             </Card>
           </button>
@@ -1426,7 +1426,7 @@ function AccountsPage({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('search')}
-          leftIcon={<Search className="h-4 w-4" />}
+          leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
         />
         <select
           value={filter}
@@ -1525,7 +1525,7 @@ function AccountsPage({
                           onClick={(event) => event.preventDefault()}
                           className="inline-flex items-center gap-1 rounded bg-surface-secondary px-2 py-1 text-brand-azure hover:underline"
                         >
-                          <FileText className="h-3 w-3" />
+                          <FileTextIcon className="h-3 w-3" />
                           {doc} <span className="text-ink-muted">{t('documentDemo')}</span>
                         </a>
                       ))}
@@ -1539,7 +1539,7 @@ function AccountsPage({
                   <div className="flex flex-wrap items-start gap-2 xl:max-w-[350px] xl:justify-end">
                     {account.status !== 'approved' && (
                       <Button size="sm" onClick={() => approve(account.id, 'approved')}>
-                        <Check className="h-4 w-4" />
+                        <CheckIcon className="h-4 w-4" />
                         {t('approve')}
                       </Button>
                     )}
@@ -1625,7 +1625,7 @@ function CoursesPage({
                   variant="outline"
                   onClick={() => setExpanded(expanded === course.id ? null : course.id)}
                 >
-                  {t('preview')} <ChevronDown className="h-4 w-4" />
+                  {t('preview')} <CaretDownIcon className="h-4 w-4" />
                 </Button>
                 {course.status === 'submitted' && (
                   <>
@@ -1671,7 +1671,7 @@ function CoursesPage({
                   <ul className="space-y-2">
                     {course.checks.map((check) => (
                       <li key={check} className="flex items-center gap-2 text-sm">
-                        <CheckCircle2 className="h-4 w-4 text-green-600" />
+                        <CheckCircleIcon className="h-4 w-4 text-green-600" />
                         {check}
                       </li>
                     ))}
@@ -1778,7 +1778,7 @@ function PlaylistPage({
     <Card className="max-w-3xl">
       <div className="mb-4 flex items-center gap-3">
         <div className="rounded-lg bg-red-50 p-3 text-red-600">
-          <Upload className="h-5 w-5" />
+          <UploadSimpleIcon className="h-5 w-5" />
         </div>
         <div>
           <h2 className="font-bold">{t('import')}</h2>
@@ -2074,9 +2074,9 @@ function TeamPage({
                     >
                       <span>{t(id)}</span>
                       {enabled ? (
-                        <Eye className="h-4 w-4" aria-label={t('view')} />
+                        <EyeIcon className="h-4 w-4" aria-label={t('view')} />
                       ) : (
-                        <EyeOff className="h-4 w-4" aria-label={t('hide')} />
+                        <EyeSlashIcon className="h-4 w-4" aria-label={t('hide')} />
                       )}
                     </button>
                   );
@@ -2160,7 +2160,7 @@ function SettingsPage({ t }: { t: (key: string) => string }) {
   return (
     <Card className="max-w-2xl">
       <div className="flex items-start gap-3">
-        <Settings className="mt-1 h-5 w-5 text-brand-azure" />
+        <GearSixIcon className="mt-1 h-5 w-5 text-brand-azure" />
         <div>
           <h2 className="font-bold">{t('settings')}</h2>
           <p className="mt-2 text-sm text-ink-secondary">{t('settingsDemo')}</p>
@@ -2177,7 +2177,7 @@ function Empty({ text }: { text: string }) {
   return (
     <div className="grid min-h-48 place-items-center p-8 text-center">
       <div>
-        <CircleAlert className="mx-auto h-6 w-6 text-ink-muted" />
+        <WarningCircleIcon className="mx-auto h-6 w-6 text-ink-muted" />
         <p className="mt-3 text-sm text-ink-muted">{text}</p>
       </div>
     </div>
@@ -2188,7 +2188,7 @@ function AccessMessage({ title, text }: { title: string; text: string }) {
   return (
     <main className="grid min-h-screen place-items-center bg-surface-canvas p-6">
       <Card className="max-w-md text-center">
-        <Shield className="mx-auto h-8 w-8 text-brand-azure" />
+        <ShieldIcon className="mx-auto h-8 w-8 text-brand-azure" />
         <h1 className="mt-3 text-xl font-bold">{title}</h1>
         <p className="mt-2 text-sm text-ink-secondary">{text}</p>
       </Card>
@@ -2224,7 +2224,7 @@ function Modal({
             {title}
           </h2>
           <button type="button" onClick={close} aria-label="Close">
-            <X className="h-4 w-4" />
+            <XIcon className="h-4 w-4" />
           </button>
         </div>
         {children}

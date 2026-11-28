@@ -303,6 +303,110 @@ html,
   transform: scale(1);
 }
 
+/* Glass Panel Container Utility */
+.glass-panel {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: var(--shadow-soft);
+}
+
+@media (prefers-color-scheme: dark) {
+  .glass-panel {
+    background-color: rgba(15, 33, 61, 0.85);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+}
+
+.student-shell .glass-panel {
+  background-color: var(--color-surface-primary);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.student-shell .student-content-panel {
+  background: var(--gradient-course-panels);
+}
+
+.student-header-frosted-sky {
+  background-color: color-mix(in srgb, var(--color-brand-sky) 42%, rgba(255, 255, 255, 0.55));
+}
+
+.student-filter-bar {
+  position: relative;
+  margin-bottom: var(--space-4);
+}
+
+.student-filter-bar--bleed {
+  margin-right: 0;
+  margin-left: 0;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+@media (min-width: 48rem) {
+  .student-shell .course-detail-open {
+    --course-list-limit: max(260px, min(42%, var(--course-list-width)));
+  }
+
+  .student-shell .course-detail-open .course-list-panel {
+    width: var(--course-list-limit);
+  }
+}
+
+@media (min-width: 64rem) {
+  .student-shell .course-detail-open {
+    --course-list-limit: max(260px, min(380px, var(--course-list-width)));
+  }
+
+  .student-shell .course-detail-open .course-list-panel {
+    width: var(--course-list-limit);
+  }
+}
+
+@media (min-width: 80rem) {
+  .student-shell .course-detail-open {
+    --course-list-limit: max(260px, min(420px, var(--course-list-width)));
+  }
+
+  .student-shell .course-detail-open .course-list-panel {
+    width: var(--course-list-limit);
+  }
+}
+
+@media (min-width: 48rem) {
+  .student-content-edge-top,
+  .student-content-edge-bottom {
+    position: absolute;
+    z-index: 1;
+    right: 0;
+    left: 0;
+    height: 2rem;
+    pointer-events: none;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .student-content-edge-top {
+    top: 0;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-grad-deep-start) 20%, var(--color-surface-primary)),
+      transparent
+    );
+  }
+
+  .student-content-edge-bottom {
+    bottom: 0;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--color-grad-deep-end) 20%, var(--color-surface-primary)),
+      transparent
+    );
+  }
+}
+
 @keyframes notif-pulse {
   from {
     transform: scale(1);

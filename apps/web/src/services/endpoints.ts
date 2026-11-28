@@ -19,10 +19,17 @@ export const API_ENDPOINTS = {
     COURSE_BY_SLUG: (slug: string) => `/courses/${slug}`,
     TEACHER_BY_ID: (id: string) => `/teachers/${id}`,
   },
+  LEARNING: {
+    ENROLLMENTS: '/me/enrollments',
+    ENROLL: (courseId: string) => `/courses/${courseId}/enroll`,
+    LESSON_CONTENT: (lessonId: string) => `/lessons/${lessonId}`,
+    LESSON_PROGRESS: (lessonId: string) => `/lessons/${lessonId}/progress`,
+  },
   ONBOARDING: {
     PROFILE: '/me/onboarding',
     UPLOAD_DOCUMENT: '/uploads',
   },
+  UPLOADS: '/uploads',
   LANDING: {
     CATEGORIES: '/fields',
     OPPORTUNITIES: '/opportunities',
@@ -33,13 +40,14 @@ export const API_ENDPOINTS = {
     OVERVIEW: '/teacher/overview',
     COURSES: '/teacher/courses',
     COURSE_BY_ID: (courseId: string) => `/teacher/courses/${courseId}`,
+    COURSE_SUBMIT: (courseId: string) => `/teacher/courses/${courseId}/submit`,
+    COURSE_ORDER: (courseId: string) => `/teacher/courses/${courseId}/order`,
     COURSE_MODULES: (courseId: string) => `/teacher/courses/${courseId}/modules`,
-    MODULE_BY_ID: (courseId: string, moduleId: string) =>
-      `/teacher/courses/${courseId}/modules/${moduleId}`,
-    MODULE_LESSONS: (courseId: string, moduleId: string) =>
-      `/teacher/courses/${courseId}/modules/${moduleId}/lessons`,
-    LESSON_BY_ID: (courseId: string, moduleId: string, lessonId: string) =>
-      `/teacher/courses/${courseId}/modules/${moduleId}/lessons/${lessonId}`,
+    MODULE_BY_ID: (_courseId: string, moduleId: string) => `/teacher/modules/${moduleId}`,
+    MODULE_LESSONS: (_courseId: string, moduleId: string) =>
+      `/teacher/modules/${moduleId}/lessons`,
+    LESSON_BY_ID: (_courseId: string, _moduleId: string, lessonId: string) =>
+      `/teacher/lessons/${lessonId}`,
     COURSE_SUPPORTS: (courseId: string) => `/teacher/courses/${courseId}/supports`,
     LIVE_SESSIONS: '/teacher/live-sessions',
     LIVE_SESSION_BY_ID: (sessionId: string) => `/teacher/live-sessions/${sessionId}`,

@@ -2,16 +2,16 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  Calendar,
-  Clock,
-  ExternalLink,
-  Pencil,
-  Play,
-  Plus,
-  Radio,
-  Trash2,
-  Users,
-} from 'lucide-react';
+  ArrowSquareOutIcon,
+  BroadcastIcon,
+  CalendarBlankIcon,
+  ClockIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  PlusIcon,
+  TrashIcon,
+  UsersIcon,
+} from '@phosphor-icons/react';
 import { Alert, Badge, Button, Card, Input, Select, Textarea } from '@/components/ui';
 import {
   Dialog,
@@ -188,7 +188,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
           <Button
             variant="primary"
             size="sm"
-            leftIcon={<Plus className="h-4 w-4" />}
+            leftIcon={<PlusIcon className="h-4 w-4" />}
             onClick={openCreate}
           >
             Planifier un Live
@@ -198,7 +198,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
 
       {filtered.length === 0 ? (
         <Card variant="layered" padding="lg" className="text-center">
-          <Radio className="h-9 w-9 text-brand-azure mx-auto mb-3" strokeWidth={1.75} />
+          <BroadcastIcon className="h-9 w-9 text-brand-azure mx-auto mb-3" />
           <h2 className="text-lg font-bold text-ink-primary">Aucune session live</h2>
           <p className="mt-1 text-sm text-ink-muted">
             Planifiez un atelier clinique ou un webinaire interactif avec vos étudiants.
@@ -207,7 +207,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
             variant="primary"
             size="sm"
             className="mt-4"
-            leftIcon={<Plus className="h-4 w-4" />}
+            leftIcon={<PlusIcon className="h-4 w-4" />}
             onClick={openCreate}
           >
             Planifier une session
@@ -233,15 +233,15 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
 
                   <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-ink-muted">
                     <span className="inline-flex items-center gap-1.5 text-brand-navy font-semibold">
-                      <Calendar className="h-3.5 w-3.5 text-brand-azure" />
+                      <CalendarBlankIcon className="h-3.5 w-3.5 text-brand-azure" />
                       {session.scheduledDate} · {session.scheduledTime}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5" />
+                      <ClockIcon className="h-3.5 w-3.5" />
                       {session.durationMinutes} min
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <Users className="h-3.5 w-3.5" />
+                      <UsersIcon className="h-3.5 w-3.5" />
                       {session.registeredCount} / {session.maxParticipants} inscrits
                     </span>
                     <a
@@ -251,7 +251,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
                       className="inline-flex items-center gap-1 text-brand-azure hover:underline font-sans"
                     >
                       <span>Lien visio</span>
-                      <ExternalLink className="h-3 w-3" />
+                      <ArrowSquareOutIcon className="h-3 w-3" />
                     </a>
                   </div>
                 </div>
@@ -261,7 +261,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
                     <Button
                       variant="primary"
                       size="sm"
-                      leftIcon={<Play className="h-3.5 w-3.5" />}
+                      leftIcon={<PlayIcon className="h-3.5 w-3.5" />}
                       onClick={() => void handleStatusChange(session.id, 'live')}
                     >
                       Démarrer le live
@@ -279,7 +279,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
                   <Button
                     variant="outline"
                     size="sm"
-                    leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                    leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                     onClick={() => openEdit(session)}
                   >
                     Modifier
@@ -300,7 +300,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
                     aria-label="Supprimer la session"
                     onClick={() => void handleDelete(session)}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <TrashIcon className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

@@ -1,5 +1,5 @@
-import { CourseDetailPage } from '@/components/pages/student/CourseDetailPage';
+import { CourseCataloguePage } from '@/components/pages/student/CourseCataloguePage';
 
 export default function Page() {
-  return <CourseDetailPage />;
+  return <CourseCataloguePage />;
 }

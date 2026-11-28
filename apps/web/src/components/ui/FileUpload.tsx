@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useId, useRef, useState } from 'react';
-import { FileText, Trash2, UploadCloud } from 'lucide-react';
+import { CloudArrowUpIcon, FileTextIcon, TrashIcon } from '@phosphor-icons/react';
 import { Spinner } from './Spinner';
 import { Button } from './button';
 
@@ -123,7 +123,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           {isUploading ? (
             <Spinner size="lg" tone="brand" />
           ) : (
-            <UploadCloud className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
+            <CloudArrowUpIcon className="h-8 w-8" aria-hidden="true" />
           )}
         </div>
 
@@ -156,7 +156,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
               className="flex items-center justify-between gap-[var(--space-3)] rounded-[var(--radius-sm)] border border-line-subtle bg-surface-primary px-[var(--space-3)] py-[var(--space-2)]"
             >
               <div className="flex items-center gap-[var(--space-3)] min-w-0">
-                <FileText className="h-4 w-4 text-brand-azure shrink-0" aria-hidden="true" />
+                <FileTextIcon className="h-4 w-4 text-brand-azure shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-ink-primary truncate">
                     {item.name}
@@ -174,7 +174,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                 aria-label={`Supprimer ${item.name}`}
                 className="!px-2 text-ink-muted hover:text-[var(--color-semantic-danger-text)]"
               >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <TrashIcon className="h-4 w-4" aria-hidden="true" />
               </Button>
             </li>
           ))}

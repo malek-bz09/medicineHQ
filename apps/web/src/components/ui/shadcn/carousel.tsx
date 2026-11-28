@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
@@ -267,7 +267,7 @@ function CarouselPrevious({
       onClick={scrollPrev}
       {...props}
     >
-      <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+      <ArrowLeftIcon className="h-4 w-4" />
       <span className="sr-only">Diapositive précédente</span>
     </Button>
   );
@@ -298,7 +298,7 @@ function CarouselNext({
       onClick={scrollNext}
       {...props}
     >
-      <ArrowRight className="h-4 w-4" strokeWidth={2} />
+      <ArrowRightIcon className="h-4 w-4" />
       <span className="sr-only">Diapositive suivante</span>
     </Button>
   );

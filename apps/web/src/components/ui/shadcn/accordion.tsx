@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import * as AccordionPrimitive from '@radix-ui/react-accordion';
-import { ChevronDown } from 'lucide-react';
+import { CaretDownIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 const Accordion = AccordionPrimitive.Root;
@@ -39,9 +39,8 @@ const AccordionTrigger = React.forwardRef<
       {...props}
     >
       {children}
-      <ChevronDown
+      <CaretDownIcon
         className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200"
-        strokeWidth={1.75}
         aria-hidden="true"
       />
     </AccordionPrimitive.Trigger>

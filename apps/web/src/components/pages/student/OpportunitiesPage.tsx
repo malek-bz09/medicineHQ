@@ -1,25 +1,26 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
-  ArrowRight,
-  BriefcaseMedical,
-  Calendar,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  MapPin,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  Stethoscope,
-} from 'lucide-react';
-import { StudentShell } from '@/components/layout';
+  ArrowCounterClockwiseIcon,
+  ArrowRightIcon,
+  ArrowsClockwiseIcon,
+  CalendarBlankIcon,
+  FirstAidKitIcon,
+  MagnifyingGlassIcon,
+  MapPinIcon,
+  PlusIcon,
+  StethoscopeIcon,
+} from '@phosphor-icons/react';
+import {
+  StudentFilterDropdown,
+  StudentFilterResetButton,
+  StudentShell,
+} from '@/components/layout';
 import {
   Alert,
   Badge,
@@ -36,13 +37,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/shadcn/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/shadcn/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
 import {
   createOpportunity,
@@ -65,63 +59,6 @@ const DEFAULT_FILTERS: OpportunityFilters = {
   specialty: 'all',
   authorRole: 'all',
   search: '',
-};
-
-interface OpportunityFilterDropdownProps {
-  label: string;
-  activeValue?: string;
-  isActive: boolean;
-  options: Array<{ value: string; label: string }>;
-  onSelect: (value: string) => void;
-}
-
-const OpportunityFilterDropdown: React.FC<OpportunityFilterDropdownProps> = ({
-  label,
-  activeValue,
-  isActive,
-  options,
-  onSelect,
-}) => {
-  const selectedLabel = isActive
-    ? options.find((opt) => opt.value === activeValue)?.label || label
-    : label;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={[
-            'inline-flex items-center gap-1 py-1.5 text-xs sm:text-sm whitespace-nowrap shrink-0 origami-transition cursor-pointer focus-visible:outline-none',
-            isActive
-              ? 'font-semibold text-brand-navy'
-              : 'font-medium text-ink-secondary hover:text-brand-azure',
-          ].join(' ')}
-        >
-          <span className="truncate max-w-[150px]">{selectedLabel}</span>
-          <ChevronDown
-            className={[
-              'h-3.5 w-3.5 shrink-0 transition-transform',
-              isActive ? 'text-brand-azure' : 'opacity-70',
-            ].join(' ')}
-            aria-hidden="true"
-          />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[200px] max-h-[300px] overflow-y-auto">
-        <DropdownMenuRadioGroup
-          value={activeValue || 'all'}
-          onValueChange={onSelect}
-        >
-          {options.map((opt) => (
-            <DropdownMenuRadioItem key={opt.value} value={opt.value}>
-              {opt.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
 };
 
 const postOpportunitySchema = z.object({
@@ -153,11 +90,6 @@ export const OpportunitiesPage: React.FC = () => {
   const [postDialogOpen, setPostDialogOpen] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
 
-  // Mobile horizontal scroll state + arrow indicator
-  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
-
   const {
     register,
     handleSubmit,
@@ -186,19 +118,6 @@ export const OpportunitiesPage: React.FC = () => {
   useEffect(() => {
     void loadFilterOptions();
   }, [loadFilterOptions]);
-
-  const updateScrollArrows = useCallback(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 4);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  }, []);
-
-  useEffect(() => {
-    updateScrollArrows();
-    window.addEventListener('resize', updateScrollArrows);
-    return () => window.removeEventListener('resize', updateScrollArrows);
-  }, [updateScrollArrows, types, specialties]);
 
   const loadOpportunities = useCallback(async () => {
     setIsLoading(true);
@@ -264,7 +183,7 @@ export const OpportunitiesPage: React.FC = () => {
 
   const renderFilterOptions = () => (
     <>
-      <OpportunityFilterDropdown
+      <StudentFilterDropdown
         label="Catégorie"
         activeValue={filters.type}
         isActive={Boolean(filters.type && filters.type !== 'all')}
@@ -280,7 +199,7 @@ export const OpportunitiesPage: React.FC = () => {
         }
       />
 
-      <OpportunityFilterDropdown
+      <StudentFilterDropdown
         label="Spécialité"
         activeValue={filters.specialty}
         isActive={Boolean(filters.specialty && filters.specialty !== 'all')}
@@ -291,7 +210,7 @@ export const OpportunitiesPage: React.FC = () => {
         onSelect={(value) => setFilters((prev) => ({ ...prev, specialty: value }))}
       />
 
-      <OpportunityFilterDropdown
+      <StudentFilterDropdown
         label="Publié par"
         activeValue={filters.authorRole}
         isActive={Boolean(filters.authorRole && filters.authorRole !== 'all')}
@@ -308,98 +227,52 @@ export const OpportunitiesPage: React.FC = () => {
         }
       />
 
-      {hasActiveFilters && (
-        <button
-          type="button"
-          onClick={resetFilters}
-          className="inline-flex items-center gap-1 py-1.5 text-xs font-semibold text-brand-azure hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Réinitialiser</span>
-        </button>
-      )}
+      <StudentFilterResetButton onClick={resetFilters} hasActiveFilters={hasActiveFilters} />
     </>
+  );
+
+  const opportunitiesFilterBar = (
+    <div className="flex flex-col gap-2.5">
+      {/* Search */}
+      <div className="w-full">
+        <Input
+          placeholder="Rechercher par établissement, spécialité, ville..."
+          value={filters.search || ''}
+          onChange={(e) =>
+            setFilters((prev) => ({ ...prev, search: e.target.value }))
+          }
+          leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
+          aria-label="Rechercher une opportunité"
+        />
+      </div>
+
+      {/* Filters row — scrollable on mobile, inline on desktop */}
+      <div
+        role="region"
+        aria-label="Filtres des opportunités"
+        className="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x"
+      >
+        {renderFilterOptions()}
+      </div>
+    </div>
   );
 
   return (
     <StudentShell
       title="Opportunités académiques & cliniques"
       subtitle="Parcourez les stages hospitaliers, projets de recherche, tutorats ECOS et congrès ouverts aux étudiants."
+      filterBar={opportunitiesFilterBar}
       headerAction={
         <Button
           variant="primary"
           size="md"
-          leftIcon={<Plus className="h-4 w-4" />}
+          leftIcon={<PlusIcon className="h-4 w-4" />}
           onClick={() => setPostDialogOpen(true)}
         >
           Publier une opportunité
         </Button>
       }
     >
-      {/* Sticky Search & Filters Bar — Identical to Courses & QCM Bank */}
-      <div className="sticky top-0 md:top-[64px] z-30 bg-surface-canvas/95 backdrop-blur-md py-[var(--space-3)] mb-[var(--space-6)] -mx-[var(--space-4)] px-[var(--space-4)] sm:-mx-[var(--space-6)] sm:px-[var(--space-6)] lg:-mx-[var(--space-8)] lg:px-[var(--space-8)] border-b border-line-subtle">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-[var(--space-3)] md:gap-[var(--space-4)]">
-          {/* Search bar in front of filters */}
-          <div className="w-full md:w-[230px] lg:w-[290px] xl:w-[340px] shrink-0">
-            <Input
-              placeholder="Rechercher par établissement, spécialité, ville..."
-              value={filters.search || ''}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, search: e.target.value }))
-              }
-              leftIcon={<Search className="h-4 w-4" strokeWidth={1.75} />}
-              aria-label="Rechercher une opportunité"
-            />
-          </div>
-
-          {/* Desktop & Large Screens (md+): Same style as Courses & QCM Bank filters */}
-          <div
-            role="region"
-            aria-label="Filtres des opportunités"
-            className="hidden md:flex flex-wrap items-center justify-end gap-x-[var(--space-4)] xl:gap-x-[var(--space-5)] gap-y-1.5 ml-auto"
-          >
-            {renderFilterOptions()}
-          </div>
-
-          {/* Mobile (< md): Horizontally scrollable options with scroll arrow reminder */}
-          <div className="relative md:hidden flex items-center">
-            {canScrollLeft && (
-              <button
-                type="button"
-                aria-label="Faire défiler les filtres vers la gauche"
-                onClick={() =>
-                  scrollContainerRef.current?.scrollBy({ left: -120, behavior: 'smooth' })
-                }
-                className="absolute left-0 z-10 inline-flex items-center justify-center h-7 w-6 bg-gradient-to-r from-surface-canvas via-surface-canvas/90 to-transparent text-brand-azure cursor-pointer"
-              >
-                <ChevronLeft className="h-4 w-4" strokeWidth={2} />
-              </button>
-            )}
-
-            <div
-              ref={scrollContainerRef}
-              onScroll={updateScrollArrows}
-              className="flex items-center gap-5 overflow-x-auto no-scrollbar w-full pr-8 pl-1"
-            >
-              {renderFilterOptions()}
-            </div>
-
-            {canScrollRight && (
-              <button
-                type="button"
-                aria-label="Faire défiler les filtres vers la droite"
-                onClick={() =>
-                  scrollContainerRef.current?.scrollBy({ left: 120, behavior: 'smooth' })
-                }
-                className="absolute right-0 z-10 inline-flex items-center justify-end h-7 w-8 bg-gradient-to-l from-surface-canvas via-surface-canvas/90 to-transparent text-brand-azure cursor-pointer"
-              >
-                <ChevronRight className="h-4 w-4" strokeWidth={2} />
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
       {isLoading ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--space-5)]">
           {[1, 2, 3, 4].map((idx) => (
@@ -417,7 +290,7 @@ export const OpportunitiesPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<RefreshCw className="h-4 w-4" />}
+              leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
               onClick={() => void loadOpportunities()}
             >
               Réessayer
@@ -428,9 +301,8 @@ export const OpportunitiesPage: React.FC = () => {
         </Alert>
       ) : opportunities.length === 0 ? (
         <Card variant="layered" padding="lg" className="text-center">
-          <BriefcaseMedical
+          <FirstAidKitIcon
             className="h-9 w-9 text-brand-azure mx-auto mb-[var(--space-3)]"
-            strokeWidth={1.75}
           />
           <h2 className="text-lg font-bold text-ink-primary">
             Aucune opportunité dans cette catégorie
@@ -442,7 +314,7 @@ export const OpportunitiesPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<RotateCcw className="h-4 w-4" />}
+              leftIcon={<ArrowCounterClockwiseIcon className="h-4 w-4" />}
               onClick={resetFilters}
             >
               Tout afficher
@@ -450,7 +322,7 @@ export const OpportunitiesPage: React.FC = () => {
             <Button
               variant="primary"
               size="sm"
-              leftIcon={<Plus className="h-4 w-4" />}
+              leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={() => setPostDialogOpen(true)}
             >
               Publier une opportunité
@@ -472,7 +344,7 @@ export const OpportunitiesPage: React.FC = () => {
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-[var(--space-3)]">
-                    <Badge variant="info" icon={<BriefcaseMedical className="h-3 w-3" />}>
+                    <Badge variant="info" icon={<FirstAidKitIcon className="h-3 w-3" />}>
                       {OPPORTUNITY_TYPE_LABELS[opp.type]}
                     </Badge>
                     <span className="text-xs text-ink-muted">{opp.publishedAt}</span>
@@ -486,12 +358,12 @@ export const OpportunitiesPage: React.FC = () => {
                     <span className="font-medium text-ink-secondary">{opp.organization}</span>
                     <span aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1">
-                      <Stethoscope className="h-3.5 w-3.5 text-brand-azure" />
+                      <StethoscopeIcon className="h-3.5 w-3.5 text-brand-azure" />
                       {opp.specialty}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5" />
+                      <MapPinIcon className="h-3.5 w-3.5" />
                       {opp.location}
                     </span>
                   </div>
@@ -511,7 +383,7 @@ export const OpportunitiesPage: React.FC = () => {
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
+                          <CalendarBlankIcon className="h-3 w-3" />
                           Clôture : {opp.deadline}
                         </span>
                       </>
@@ -520,7 +392,7 @@ export const OpportunitiesPage: React.FC = () => {
 
                   <span className="inline-flex items-center gap-1 font-semibold text-brand-azure shrink-0">
                     <span>Détails</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRightIcon className="h-3.5 w-3.5" />
                   </span>
                 </div>
               </Card>

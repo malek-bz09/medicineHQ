@@ -3,17 +3,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from '@/i18n/navigation';
 import {
-  ArrowLeft,
-  BriefcaseMedical,
-  Building2,
-  Calendar,
-  CheckCircle2,
-  Mail,
-  MapPin,
-  RefreshCw,
-  Send,
-  Stethoscope,
-} from 'lucide-react';
+  ArrowLeftIcon,
+  ArrowsClockwiseIcon,
+  BuildingsIcon,
+  CalendarBlankIcon,
+  CheckCircleIcon,
+  EnvelopeSimpleIcon,
+  FirstAidKitIcon,
+  MapPinIcon,
+  PaperPlaneTiltIcon,
+  StethoscopeIcon,
+} from '@phosphor-icons/react';
 import { StudentShell } from '@/components/layout';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import {
@@ -66,7 +66,7 @@ export const OpportunityDetailPage: React.FC = () => {
           to="/opportunities"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-azure hover:underline"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
           <span>Retour aux opportunités</span>
         </Link>
       }
@@ -81,7 +81,7 @@ export const OpportunityDetailPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<RefreshCw className="h-4 w-4" />}
+              leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
               onClick={() => void loadOpportunity()}
             >
               Réessayer
@@ -96,7 +96,7 @@ export const OpportunityDetailPage: React.FC = () => {
           <div className="lg:col-span-8 flex flex-col gap-[var(--space-6)]">
             <Card variant="default" padding="lg">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-[var(--space-4)]">
-                <Badge variant="info" icon={<BriefcaseMedical className="h-3.5 w-3.5" />}>
+                <Badge variant="info" icon={<FirstAidKitIcon className="h-3.5 w-3.5" />}>
                   {OPPORTUNITY_TYPE_LABELS[opportunity.type]}
                 </Badge>
                 <span className="text-xs text-ink-muted">
@@ -110,15 +110,15 @@ export const OpportunityDetailPage: React.FC = () => {
 
               <div className="mt-[var(--space-4)] flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-secondary">
                 <span className="inline-flex items-center gap-1.5">
-                  <Building2 className="h-4 w-4 text-brand-azure" />
+                  <BuildingsIcon className="h-4 w-4 text-brand-azure" />
                   {opportunity.organization}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-4 w-4 text-brand-azure" />
+                  <MapPinIcon className="h-4 w-4 text-brand-azure" />
                   {opportunity.location}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Stethoscope className="h-4 w-4 text-brand-azure" />
+                  <StethoscopeIcon className="h-4 w-4 text-brand-azure" />
                   {opportunity.specialty}
                 </span>
               </div>
@@ -144,7 +144,7 @@ export const OpportunityDetailPage: React.FC = () => {
                           key={item}
                           className="flex items-start gap-2 text-sm text-ink-secondary"
                         >
-                          <CheckCircle2 className="h-4 w-4 text-brand-azure shrink-0 mt-0.5" />
+                          <CheckCircleIcon className="h-4 w-4 text-brand-azure shrink-0 mt-0.5" />
                           <span>{item}</span>
                         </li>
                       ))}
@@ -163,7 +163,7 @@ export const OpportunityDetailPage: React.FC = () => {
                           key={req}
                           className="flex items-start gap-2 text-sm text-ink-secondary"
                         >
-                          <CheckCircle2 className="h-4 w-4 text-brand-navy shrink-0 mt-0.5" />
+                          <CheckCircleIcon className="h-4 w-4 text-brand-navy shrink-0 mt-0.5" />
                           <span>{req}</span>
                         </li>
                       ))}
@@ -193,7 +193,7 @@ export const OpportunityDetailPage: React.FC = () => {
                   <div>
                     <dt className="text-xs text-ink-muted">Date limite</dt>
                     <dd className="font-semibold text-ink-primary inline-flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-brand-azure" />
+                      <CalendarBlankIcon className="h-3.5 w-3.5 text-brand-azure" />
                       {opportunity.deadline}
                     </dd>
                   </div>
@@ -202,7 +202,7 @@ export const OpportunityDetailPage: React.FC = () => {
                   <div>
                     <dt className="text-xs text-ink-muted">Contact académique</dt>
                     <dd className="font-semibold text-brand-azure inline-flex items-center gap-1.5 break-all">
-                      <Mail className="h-3.5 w-3.5 shrink-0" />
+                      <EnvelopeSimpleIcon className="h-3.5 w-3.5 shrink-0" />
                       {opportunity.contactEmail}
                     </dd>
                   </div>
@@ -218,7 +218,7 @@ export const OpportunityDetailPage: React.FC = () => {
                   variant="primary"
                   size="lg"
                   fullWidth
-                  leftIcon={<Send className="h-4 w-4" />}
+                  leftIcon={<PaperPlaneTiltIcon className="h-4 w-4" />}
                   onClick={() => setApplied(true)}
                 >
                   Manifester mon intérêt

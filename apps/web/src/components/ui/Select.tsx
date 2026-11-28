@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useId } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { CaretDownIcon } from '@phosphor-icons/react';
 
 export interface SelectOption {
   value: string;
@@ -87,7 +87,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             ))}
           </select>
 
-          <ChevronDown
+          <CaretDownIcon
             className="pointer-events-none absolute right-[var(--space-3)] h-4 w-4 text-ink-muted"
             aria-hidden="true"
           />

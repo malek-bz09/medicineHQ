@@ -9,7 +9,16 @@ import {
   MagnifyingGlassIcon,
   PaperPlaneTiltIcon,
 } from '@phosphor-icons/react';
-import { Alert, Badge, Button, Card, Input, Textarea } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FilterBar,
+  FilterTabButton,
+  Input,
+  Textarea,
+} from '@/components/ui';
 import {
   replyToStudentQuestion,
   type CreatorQuestionThread,
@@ -82,44 +91,39 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
       {error && <Alert variant="danger">{error}</Alert>}
       {feedback && <Alert variant="success">{feedback}</Alert>}
 
-      <Card variant="default" padding="sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="w-full md:w-[300px]">
+      <Card variant="frosted" padding="sm">
+        <FilterBar
+          navLabel="Filtres des questions"
+          search={
             <Input
               placeholder="Rechercher une question, un étudiant..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
+              aria-label="Rechercher une question"
             />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: `Toutes (${questions.length})` },
-                { id: 'unanswered', label: `En attente (${unansweredCount})` },
-                {
-                  id: 'answered',
-                  label: `Répondues (${questions.length - unansweredCount})`,
-                },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                className={[
-                  'px-3 min-h-[36px] rounded-[var(--radius-sm)] text-xs font-semibold font-mono tabular-nums origami-transition cursor-pointer',
-                  filter === tab.id
-                    ? 'bg-surface-secondary text-brand-navy border border-[var(--color-semantic-info-border)]'
-                    : 'text-ink-secondary hover:bg-surface-canvas',
-                ].join(' ')}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
+          }
+        >
+          {(
+            [
+              { id: 'all', label: `Toutes (${questions.length})` },
+              { id: 'unanswered', label: `En attente (${unansweredCount})` },
+              {
+                id: 'answered',
+                label: `Répondues (${questions.length - unansweredCount})`,
+              },
+            ] as const
+          ).map((tab) => (
+            <FilterTabButton
+              key={tab.id}
+              isActive={filter === tab.id}
+              className="font-mono tabular-nums"
+              onClick={() => setFilter(tab.id)}
+            >
+              {tab.label}
+            </FilterTabButton>
+          ))}
+        </FilterBar>
       </Card>
 
       {filtered.length === 0 ? (

@@ -12,7 +12,17 @@ import {
   TrashIcon,
   UsersIcon,
 } from '@phosphor-icons/react';
-import { Alert, Badge, Button, Card, Input, Select, Textarea } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FilterBar,
+  FilterTabButton,
+  Input,
+  Select,
+  Textarea,
+} from '@/components/ui';
 import {
   Dialog,
   DialogContent,
@@ -157,43 +167,38 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
     <div className="flex flex-col gap-[var(--space-5)]">
       {feedback && <Alert variant="success">{feedback}</Alert>}
 
-      <Card variant="default" padding="sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: 'Toutes' },
-                { id: 'scheduled', label: 'Planifiées' },
-                { id: 'live', label: 'En direct' },
-                { id: 'completed', label: 'Terminées' },
-                { id: 'cancelled', label: 'Annulées' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={[
-                  'px-3 min-h-[36px] rounded-[var(--radius-sm)] text-xs font-semibold origami-transition cursor-pointer',
-                  statusFilter === tab.id
-                    ? 'bg-surface-secondary text-brand-navy border border-[var(--color-semantic-info-border)]'
-                    : 'text-ink-secondary hover:bg-surface-canvas',
-                ].join(' ')}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<PlusIcon className="h-4 w-4" />}
-            onClick={openCreate}
-          >
-            Planifier un Live
-          </Button>
-        </div>
+      <Card variant="frosted" padding="sm">
+        <FilterBar
+          navLabel="Filtres des sessions live"
+          rightSlot={
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<PlusIcon className="h-4 w-4" />}
+              onClick={openCreate}
+            >
+              Planifier un Live
+            </Button>
+          }
+        >
+          {(
+            [
+              { id: 'all', label: 'Toutes' },
+              { id: 'scheduled', label: 'Planifiées' },
+              { id: 'live', label: 'En direct' },
+              { id: 'completed', label: 'Terminées' },
+              { id: 'cancelled', label: 'Annulées' },
+            ] as const
+          ).map((tab) => (
+            <FilterTabButton
+              key={tab.id}
+              isActive={statusFilter === tab.id}
+              onClick={() => setStatusFilter(tab.id)}
+            >
+              {tab.label}
+            </FilterTabButton>
+          ))}
+        </FilterBar>
       </Card>
 
       {filtered.length === 0 ? (

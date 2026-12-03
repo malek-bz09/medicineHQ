@@ -1,12 +1,12 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { usePathname } from '@/i18n/navigation';
 
-const SHELL_PREFIXES = ['/admin', '/courses', '/learn', '/opportunities', '/questions'];
+const SHELL_PREFIXES = ['/admin', '/courses', '/learn', '/opportunities', '/questions', '/teach'];
 
 function hasDedicatedNavigation(path: string): boolean {
-  if (path === '/teach' || path === '/me' || path === '/account' || path === '/qcm') {
+  if (path === '/me' || path === '/account' || path === '/qcm') {
     return true;
   }
 
@@ -37,7 +37,9 @@ export function LocaleChrome({
   return (
     <div className="flex min-h-dvh flex-col">
       {!hasShellNavigation && !isLandingPage && header}
-      <div className="flex-1">{children}</div>
+      <div className="flex-1">
+        <Suspense fallback={null}>{children}</Suspense>
+      </div>
       {!hasShellNavigation && !isLandingPage && footer}
     </div>
   );

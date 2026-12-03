@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLocale } from 'next-intl';
 import { useNavigate, useParams } from '@/i18n/navigation';
 import {
   ArrowCounterClockwiseIcon,
@@ -13,13 +14,18 @@ import {
   PencilSimpleIcon,
   PlusIcon,
 } from '@phosphor-icons/react';
-import {
-  StudentFilterDropdown,
-  StudentFilterResetButton,
-  StudentShell,
-} from '@/components/layout';
+import { StudentShell } from '@/components/layout';
 import { QuizRunnerPage } from './QuizRunnerPage';
-import { Alert, Badge, Button, Card, Input } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FilterBar,
+  FilterDropdown,
+  FilterResetButton,
+  Input,
+} from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import {
   getQuizFilterOptions,
@@ -55,6 +61,8 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
   const activeQuizId = selectedQuizIdProp || params.id;
   const hasSelection = Boolean(activeQuizId);
   const navigate = useNavigate();
+  const locale = useLocale();
+  const isAr = locale === 'ar';
   const { user } = useAuth();
   const isTeacher = user?.role === 'teacher';
 
@@ -109,7 +117,7 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
 
   const renderFilterOptions = () => (
     <>
-      <StudentFilterDropdown
+      <FilterDropdown
         label="Spécialité"
         activeValue={filters.specialty}
         isActive={Boolean(filters.specialty && filters.specialty !== 'all')}
@@ -120,7 +128,7 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
         onSelect={(value) => setFilters((prev) => ({ ...prev, specialty: value }))}
       />
 
-      <StudentFilterDropdown
+      <FilterDropdown
         label="Année"
         activeValue={filters.academicYear}
         isActive={Boolean(filters.academicYear && filters.academicYear !== 'all')}
@@ -131,7 +139,7 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
         onSelect={(value) => setFilters((prev) => ({ ...prev, academicYear: value }))}
       />
 
-      <StudentFilterDropdown
+      <FilterDropdown
         label="Difficulté"
         activeValue={filters.difficulty}
         isActive={Boolean(filters.difficulty && filters.difficulty !== 'all')}
@@ -147,7 +155,7 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
         }
       />
 
-      <StudentFilterDropdown
+      <FilterDropdown
         label="Statut"
         activeValue={filters.attemptStatus}
         isActive={Boolean(filters.attemptStatus && filters.attemptStatus !== 'all')}
@@ -164,43 +172,39 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
         }
       />
 
-      <StudentFilterResetButton onClick={resetFilters} hasActiveFilters={hasActiveFilters} />
+      <FilterResetButton onClick={resetFilters} hasActiveFilters={hasActiveFilters} />
     </>
   );
 
   const quizFilterBar = (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
       {hasSelection && (
         <h2 className="text-base font-bold text-brand-navy">QCM</h2>
       )}
 
-      {/* Search */}
-      <div className="w-full">
-        <Input
-          placeholder="Rechercher un QCM par thème, spécialité..."
-          value={filters.search || ''}
-          onChange={(e) =>
-            setFilters((prev) => ({ ...prev, search: e.target.value }))
-          }
-          leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
-          aria-label="Rechercher un QCM"
-        />
-      </div>
-
-      {/* Filters row — scrollable on mobile, inline on desktop */}
-      <div
-        role="region"
-        aria-label="Filtres de la banque QCM"
-        className="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x"
+      <FilterBar
+        navLabel="Filtres de la banque QCM"
+        search={
+          <Input
+            placeholder="Rechercher un QCM par thème, spécialité..."
+            value={filters.search || ''}
+            onChange={(e) =>
+              setFilters((prev) => ({ ...prev, search: e.target.value }))
+            }
+            leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
+            aria-label="Rechercher un QCM"
+          />
+        }
       >
         {renderFilterOptions()}
-      </div>
+      </FilterBar>
     </div>
   );
 
   return (
     <StudentShell
       fullHeightContent={hasSelection}
+      masterListLabel={isAr ? 'الاختبارات' : 'les QCM'}
       detailPanel={
         activeQuizId ? (
           <QuizRunnerPage
@@ -219,24 +223,14 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
       filterBar={quizFilterBar}
       headerAction={
         isTeacher ? (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="primary"
-              size="md"
-              leftIcon={<PlusIcon className="h-4 w-4" />}
-              onClick={() => navigate('/teach/quizzes?new=1')}
-            >
-              Créer un QCM
-            </Button>
-            <Button
-              variant="outline"
-              size="md"
-              rightIcon={<ArrowRightIcon className="h-4 w-4" />}
-              onClick={() => navigate('/teach')}
-            >
-              Access dashboard
-            </Button>
-          </div>
+          <Button
+            variant="primary"
+            size="md"
+            leftIcon={<PlusIcon className="h-4 w-4" />}
+            onClick={() => navigate('/teach/quizzes?new=1')}
+          >
+            Créer un QCM
+          </Button>
         ) : undefined
       }
     >

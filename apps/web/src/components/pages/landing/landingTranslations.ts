@@ -4,6 +4,7 @@ export interface LandingTranslations {
   hero: {
     badge: string;
     title: string;
+    titleParts: [string, string, string];
     subtitle: string;
     ctaLearn: string;
     ctaDiscover: string;
@@ -73,6 +74,7 @@ export const LANDING_STRINGS_FR: LandingTranslations = {
   hero: {
     badge: 'Plateforme universitaire · Étudiants & Enseignants en médecine',
     title: 'Apprenez. Pratiquez. Partagez votre savoir.',
+    titleParts: ['Apprenez.', 'Pratiquez.', 'Partagez votre savoir.'],
     subtitle:
       'MedHQ réunit étudiants et enseignants en médecine : apprenez par la pratique, entraînez-vous avec les QCM, et partagez votre expertise.',
     ctaLearn: 'Commencer à apprendre',
@@ -150,6 +152,7 @@ export const LANDING_STRINGS_AR: LandingTranslations = {
   hero: {
     badge: 'منصة جامعية · لطلاب وأساتذة الطب',
     title: 'تعلّم. تدرّب. وشارك معارفك الطبية.',
+    titleParts: ['تعلّم.', 'تدرّب.', 'وشارك معارفك الطبية.'],
     subtitle:
       'تجمع MedHQ بين طلاب الطب وأساتذته: تعلّم بالممارسة السريرية، وتدرّب مع بنك أسئلة QCM التفاعلي، وشارك خبراتك الأكاديمية.',
     ctaLearn: 'ابدأ التعلم الآن',

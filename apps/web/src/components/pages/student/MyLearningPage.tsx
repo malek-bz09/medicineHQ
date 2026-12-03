@@ -12,14 +12,17 @@ import {
   FirstAidKitIcon,
   GraduationCapIcon,
   PlayIcon,
-  PlusIcon,
   QuestionIcon,
 } from '@phosphor-icons/react';
 import { resolveAssetUrl } from '@/assets/media';
 import { StudentShell } from '@/components/layout';
+import {
+  CardCornerMoleculeBackdrop,
+  type CardBackdropVariant,
+} from '@/components/creator/OverviewIllustrations';
 import { CourseCard } from '@/components/student/CourseCard';
 import { LESSON_TYPE_LABELS, LessonTypeIcon } from '@/components/student/LessonTypeIcon';
-import { Alert, Badge, Button, Card } from '@/components/ui';
+import { Alert, Badge, Button, Card, ScrollSlideUp, type ScrollSlideUpDelayStep } from '@/components/ui';
 import { Progress } from '@/components/ui/shadcn/progress';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -62,8 +65,12 @@ export const MyLearningPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (isTeacher) {
+      navigate('/teach', { replace: true });
+      return;
+    }
     void loadMyLearning();
-  }, [loadMyLearning]);
+  }, [isTeacher, loadMyLearning, navigate]);
 
   const continueProgress = data?.continueLearning
     ? computeCourseProgress(
@@ -72,7 +79,16 @@ export const MyLearningPage: React.FC = () => {
       )
     : null;
 
-  const quickShortcuts = [
+  const quickShortcuts: {
+    id: string;
+    labelFr: string;
+    labelAr: string;
+    descFr: string;
+    descAr: string;
+    icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+    to: string;
+    backdrop: CardBackdropVariant;
+  }[] = [
     {
       id: 'courses',
       labelFr: 'Catalogue des cours',
@@ -81,7 +97,7 @@ export const MyLearningPage: React.FC = () => {
       descAr: 'استكشف الوحدات النظرية والسريرية',
       icon: BookOpenIcon,
       to: '/courses',
-      color: 'text-brand-azure',
+      backdrop: 'helix',
     },
     {
       id: 'qcm',
@@ -91,7 +107,7 @@ export const MyLearningPage: React.FC = () => {
       descAr: 'تدرب على ملفات سريرية واختبر معلوماتك',
       icon: ExamIcon,
       to: '/qcm',
-      color: 'text-emerald-600',
+      backdrop: 'pulse',
     },
     {
       id: 'opportunities',
@@ -101,7 +117,7 @@ export const MyLearningPage: React.FC = () => {
       descAr: 'عروض المستشفيات والتدريبات والأطروحات',
       icon: FirstAidKitIcon,
       to: '/opportunities',
-      color: 'text-indigo-600',
+      backdrop: 'rings',
     },
     {
       id: 'questions',
@@ -111,7 +127,7 @@ export const MyLearningPage: React.FC = () => {
       descAr: 'اطرح استفساراتك وتابع إجابات الأساتذة',
       icon: QuestionIcon,
       to: '/questions',
-      color: 'text-amber-600',
+      backdrop: 'molecules',
     },
   ];
 
@@ -128,55 +144,36 @@ export const MyLearningPage: React.FC = () => {
           ? 'مرحباً بك في مساحتك التعليمية. واصل تقدمك في دراستك الطبية.'
           : 'Ravi de vous revoir. Poursuivez votre formation médicale là où vous vous étiez arrêté.'
       }
-      headerAction={
-        isTeacher ? (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="outline"
-              size="md"
-              leftIcon={<PlusIcon className="h-4 w-4" />}
-              onClick={() => navigate('/teach/courses?new=1')}
-            >
-              Créer un cours
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              rightIcon={<ArrowRightIcon className="h-4 w-4" />}
-              onClick={() => navigate('/teach')}
-            >
-              Access dashboard
-            </Button>
-          </div>
-        ) : undefined
-      }
     >
       <div className="flex flex-col gap-[var(--space-6)] sm:gap-[var(--space-8)]">
         {/* Quick Access Shortcuts Grid */}
         <section aria-label={isAr ? 'الوصول السريع' : 'Accès rapide'}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {quickShortcuts.map((item) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--space-4)]">
+            {quickShortcuts.map((item, idx) => {
               const Icon = item.icon;
+              const delayStep = Math.min(idx + 1, 4) as ScrollSlideUpDelayStep;
               return (
-                <Link
-                  key={item.id}
-                  to={item.to}
-                  className="glass-panel group rounded-[var(--radius-xl)] p-4 origami-transition hover:shadow-[var(--shadow-elevated)] hover:-translate-y-0.5 flex items-start gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure"
-                >
-                  <div
-                    className={`shrink-0 flex items-center justify-center pt-0.5 ${item.color} group-hover:scale-110 transition-transform`}
+                <ScrollSlideUp key={item.id} className="w-full h-full" delayStep={delayStep}>
+                  <Link
+                    to={item.to}
+                    className="origami-grad-sky group relative overflow-hidden rounded-[var(--radius-xl)] border border-transparent p-4 text-brand-navy shadow-[var(--shadow-soft)] origami-transition hover:shadow-[var(--shadow-elevated)] hover:border-brand-azure/60 hover:-translate-y-0.5 flex items-start gap-3.5 h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure"
                   >
-                    <Icon className="h-6 w-6" aria-hidden="true" />
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-sm font-bold text-ink-primary group-hover:text-brand-azure truncate transition-colors">
-                      {isAr ? item.labelAr : item.labelFr}
-                    </span>
-                    <span className="text-xs text-ink-muted line-clamp-1 mt-0.5">
-                      {isAr ? item.descAr : item.descFr}
-                    </span>
-                  </div>
-                </Link>
+                    <CardCornerMoleculeBackdrop variant={item.backdrop} tone="sky" />
+
+                    <Icon
+                      className="relative z-10 h-6 w-6 shrink-0 mt-0.5 text-brand-azure group-hover:scale-110 transition-transform"
+                      aria-hidden={true}
+                    />
+                    <div className="relative z-10 flex flex-col min-w-0">
+                      <span className="text-sm font-bold text-brand-navy group-hover:text-brand-azure truncate transition-colors">
+                        {isAr ? item.labelAr : item.labelFr}
+                      </span>
+                      <span className="text-xs text-brand-navy/75 line-clamp-1 mt-0.5">
+                        {isAr ? item.descAr : item.descFr}
+                      </span>
+                    </div>
+                  </Link>
+                </ScrollSlideUp>
               );
             })}
           </div>
@@ -184,12 +181,18 @@ export const MyLearningPage: React.FC = () => {
 
         {isLoading ? (
           <div className="flex flex-col gap-[var(--space-6)]">
-            <div className="glass-panel h-[220px] rounded-[var(--radius-xl)] animate-pulse" />
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-5)]">
+            <Card
+              variant="default"
+              padding="none"
+              className="h-[220px] rounded-[var(--radius-xl)] animate-pulse shadow-[var(--shadow-soft)]"
+            />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-4)]">
               {[1, 2, 3].map((idx) => (
-                <div
+                <Card
                   key={idx}
-                  className="glass-panel h-[310px] rounded-[var(--radius-xl)] animate-pulse"
+                  variant="default"
+                  padding="none"
+                  className="h-[310px] rounded-[var(--radius-xl)] animate-pulse shadow-[var(--shadow-soft)]"
                 />
               ))}
             </div>
@@ -215,8 +218,13 @@ export const MyLearningPage: React.FC = () => {
           <div className="flex flex-col gap-[var(--space-8)] sm:gap-[var(--space-10)]">
             {/* 1. Large Continue Learning Card */}
             <section aria-label="Continuer l’apprentissage">
+              <ScrollSlideUp className="w-full" delayStep={0}>
               {data.continueLearning && continueProgress ? (
-                <div className="glass-panel rounded-[var(--radius-xl)] p-5 sm:p-6 lg:p-7 shadow-[var(--shadow-soft)] overflow-hidden">
+                <Card
+                  variant="default"
+                  padding="none"
+                  className="rounded-[var(--radius-xl)] p-5 sm:p-6 lg:p-7 shadow-[var(--shadow-soft)] overflow-hidden"
+                >
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-[var(--space-6)] items-center">
                     <div className="lg:col-span-4 aspect-[16/9] rounded-[var(--radius-md)] overflow-hidden bg-surface-secondary border border-line-subtle">
                       <img
@@ -293,9 +301,13 @@ export const MyLearningPage: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                </div>
+                </Card>
               ) : (
-                <div className="glass-panel rounded-[var(--radius-xl)] p-6 sm:p-8">
+                <Card
+                  variant="default"
+                  padding="none"
+                  className="rounded-[var(--radius-xl)] p-6 sm:p-8 shadow-[var(--shadow-soft)]"
+                >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--space-4)]">
                     <div>
                       <h2 className="text-lg font-bold text-ink-primary">
@@ -322,8 +334,9 @@ export const MyLearningPage: React.FC = () => {
                       {isAr ? 'استكشاف المقررات' : 'Explorer les cours'}
                     </Button>
                   </div>
-                </div>
+                </Card>
               )}
+              </ScrollSlideUp>
             </section>
 
             {/* 2. Enrolled Courses In Progress */}
@@ -342,21 +355,30 @@ export const MyLearningPage: React.FC = () => {
               </div>
 
               {data.inProgressCourses.length === 0 ? (
-                <div className="glass-panel rounded-[var(--radius-xl)] p-6 text-center text-sm text-ink-muted">
+                <Card
+                  variant="default"
+                  padding="none"
+                  className="rounded-[var(--radius-xl)] p-6 text-center text-sm text-ink-muted shadow-[var(--shadow-soft)]"
+                >
                   {isAr
                     ? 'ليس لديك أي دورة قيد الدراسة حالياً.'
                     : 'Aucun cours en cours. Choisissez un cours dans le catalogue pour commencer.'}
-                </div>
+                </Card>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-5)]">
-                  {data.inProgressCourses.map(({ course, enrollment }) => (
-                    <CourseCard
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-4)]">
+                  {data.inProgressCourses.map(({ course, enrollment }, idx) => (
+                    <ScrollSlideUp
                       key={course.id}
-                      course={course}
-                      enrollment={enrollment}
-                      studentAcademicYear={studentAcademicYear}
-                      showProgress={true}
-                    />
+                      className="w-full h-full"
+                      delayStep={(idx % 3) as ScrollSlideUpDelayStep}
+                    >
+                      <CourseCard
+                        course={course}
+                        enrollment={enrollment}
+                        studentAcademicYear={studentAcademicYear}
+                        showProgress={true}
+                      />
+                    </ScrollSlideUp>
                   ))}
                 </div>
               )}
@@ -377,15 +399,20 @@ export const MyLearningPage: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-5)]">
-                  {data.completedCourses.map(({ course, enrollment }) => (
-                    <CourseCard
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-4)]">
+                  {data.completedCourses.map(({ course, enrollment }, idx) => (
+                    <ScrollSlideUp
                       key={course.id}
-                      course={course}
-                      enrollment={enrollment}
-                      studentAcademicYear={studentAcademicYear}
-                      showProgress={true}
-                    />
+                      className="w-full h-full"
+                      delayStep={(idx % 3) as ScrollSlideUpDelayStep}
+                    >
+                      <CourseCard
+                        course={course}
+                        enrollment={enrollment}
+                        studentAcademicYear={studentAcademicYear}
+                        showProgress={true}
+                      />
+                    </ScrollSlideUp>
                   ))}
                 </div>
               </section>

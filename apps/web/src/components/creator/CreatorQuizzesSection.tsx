@@ -18,7 +18,16 @@ import {
   UploadSimpleIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
-import { Alert, Badge, Button, Card, Input, Select, Textarea } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FilterBar,
+  Input,
+  Select,
+  Textarea,
+} from '@/components/ui';
 import {
   Dialog,
   DialogContent,
@@ -546,36 +555,39 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
     <div className="flex flex-col gap-[var(--space-5)]">
       {feedback && <Alert variant="success">{feedback}</Alert>}
 
-      <Card variant="default" padding="sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="w-full sm:w-[320px]">
+      <Card variant="frosted" padding="sm">
+        <FilterBar
+          search={
             <Input
               placeholder="Rechercher une série QCM..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
+              aria-label="Rechercher une série QCM"
             />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<UploadSimpleIcon className="h-4 w-4" />}
-              onClick={openUploadDialog}
-            >
-              Téléverser un QCM
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<PlusIcon className="h-4 w-4" />}
-              onClick={openCreate}
-            >
-              Créer un QCM
-            </Button>
-          </div>
-        </div>
+          }
+          rightSlot={
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                className="!bg-white/60 hover:!bg-white/85 border-brand-navy/15"
+                leftIcon={<UploadSimpleIcon className="h-4 w-4" />}
+                onClick={openUploadDialog}
+              >
+                Téléverser un QCM
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<PlusIcon className="h-4 w-4" />}
+                onClick={openCreate}
+              >
+                Créer un QCM
+              </Button>
+            </>
+          }
+        />
       </Card>
 
       {filtered.length === 0 ? (

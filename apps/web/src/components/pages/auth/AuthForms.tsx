@@ -115,9 +115,7 @@ export const SignInForm: React.FC<SignInFormProps> = ({
       setSession(res.user, res.token);
       onSuccess?.();
       navigate(
-        res.user.role === 'admin' || res.user.role === 'super_admin'
-          ? '/admin'
-          : getDestinationForAccountStatus(res.user.status),
+        getDestinationForAccountStatus(res.user.status, res.user.role),
         { replace: true },
       );
     } catch (err) {

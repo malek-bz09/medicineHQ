@@ -8,9 +8,11 @@ import {
   type TeacherCourseList,
 } from '@mhq/contracts';
 import {
+  loadQuizAttemptHistory,
   loadStoredBooks,
   loadStoredCourseQuestions,
   loadStoredCourses,
+  loadStoredEnrollments,
   loadStoredLiveSessions,
   loadStoredPracticalTrainings,
   loadStoredProfessionalTrainings,
@@ -30,12 +32,17 @@ import { mapApiCourse } from './courseMappers';
 import type {
   BookPublication,
   Course,
+  CourseCompletionStat,
   CourseSupport,
   CourseUpsertPayload,
+  CreatorCourseReviewSummary,
+  CreatorOverviewAnalytics,
   CreatorOverviewData,
   CreatorQuestionThread,
   CreatorRevenueSummary,
+  Enrollment,
   Lesson,
+  LessonRetentionPoint,
   LessonUpsertPayload,
   LiveSession,
   LiveSessionStatus,
@@ -46,7 +53,11 @@ import type {
   ProfessionalTraining,
   PublicationStatus,
   Quiz,
+  QuizAttemptHistoryEntry,
+  QuizAttemptTimelinePoint,
+  QuizPerformanceStat,
   QuizUpsertPayload,
+  RatingBucketStat,
 } from './types';
 
 export interface TeacherIdentity {
@@ -274,8 +285,355 @@ function computeRevenueSummary(): CreatorRevenueSummary {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 37. Creator Overview                                                       */
+/* 37. Creator Overview & Real Analytics Computation                          */
 /* -------------------------------------------------------------------------- */
+
+export function computeCreatorAnalytics(
+  teacherCourses: Course[],
+  quizzes: Quiz[],
+  enrollments: Enrollment[],
+  attemptHistory: QuizAttemptHistoryEntry[]
+): CreatorOverviewAnalytics {
+  // 1. Course completion & lesson drop-off analysis
+  const allEnrollmentPercentages: number[] = [];
+  let totalCompletedEnrollments = 0;
+  let pendingEnrollmentsCount = 0;
+  let totalLessonsCompletedCount = 0;
+  let totalLessonsExpectedCount = 0;
+
+  const courseStats: CourseCompletionStat[] = teacherCourses
+    .map((course) => {
+      const courseEnrollments = enrollments.filter((e) => e.courseId === course.id);
+      pendingEnrollmentsCount += courseEnrollments.filter(
+        (e) => e.status === 'pending_admin_approval'
+      ).length;
+
+      const activeEnrollments = courseEnrollments.filter(
+        (e) => e.status === 'access_granted'
+      );
+      const orderedLessons = course.modules
+        .slice()
+        .sort((a, b) => a.order - b.order)
+        .flatMap((mod) => mod.lessons.slice().sort((a, b) => a.order - b.order));
+      const lessonsCount = orderedLessons.length || course.lessonsCount;
+      const totalCourseDuration = orderedLessons.reduce(
+        (sum, lesson) => sum + Math.max(1, lesson.durationMinutes || 1),
+        0
+      );
+
+      let elapsedDuration = 0;
+      const baseRetentionSeries: LessonRetentionPoint[] = orderedLessons.map((lesson, idx) => {
+        elapsedDuration += Math.max(1, lesson.durationMinutes || 1);
+        const cumulativeProgramPercent =
+          totalCourseDuration > 0
+            ? Math.round((elapsedDuration / totalCourseDuration) * 100)
+            : Math.round(((idx + 1) / Math.max(1, orderedLessons.length)) * 100);
+
+        if (activeEnrollments.length === 0) {
+          return {
+            lessonId: lesson.id,
+            order: idx + 1,
+            title: lesson.title,
+            retentionPercent: 0,
+            cumulativeProgramPercent,
+            durationMinutes: lesson.durationMinutes,
+          };
+        }
+
+        const completedLessonUsers = activeEnrollments.filter((e) =>
+          e.completedLessonIds.includes(lesson.id)
+        ).length;
+        return {
+          lessonId: lesson.id,
+          order: idx + 1,
+          title: lesson.title,
+          retentionPercent: Math.round((completedLessonUsers / activeEnrollments.length) * 100),
+          cumulativeProgramPercent,
+          durationMinutes: lesson.durationMinutes,
+        };
+      });
+
+      if (activeEnrollments.length === 0) {
+        return {
+          courseId: course.id,
+          courseTitle: course.title,
+          enrolledCount: 0,
+          completedCount: 0,
+          lessonsCount,
+          completionRatePercent: null,
+          dropOffLessonTitle: null,
+          dropOffLessonOrder: null,
+          dropOffRetentionPercent: null,
+          lessonRetentionSeries: baseRetentionSeries,
+        };
+      }
+
+      const coursePercentages = activeEnrollments.map((enrollment) => {
+        if (orderedLessons.length > 0) {
+          const completedSet = new Set(enrollment.completedLessonIds);
+          const doneCount = orderedLessons.filter((lesson) => completedSet.has(lesson.id)).length;
+          totalLessonsCompletedCount += doneCount;
+          totalLessonsExpectedCount += orderedLessons.length;
+          return Math.round((doneCount / orderedLessons.length) * 100);
+        }
+        return Math.max(0, Math.min(100, Math.round(enrollment.progressPercent)));
+      });
+
+      coursePercentages.forEach((pct) => allEnrollmentPercentages.push(pct));
+      const completedCount = coursePercentages.filter((pct) => pct >= 100).length;
+      totalCompletedEnrollments += completedCount;
+
+      const completionRatePercent = Math.round(
+        coursePercentages.reduce((sum, pct) => sum + pct, 0) / coursePercentages.length
+      );
+
+      let dropOffLessonTitle: string | null = null;
+      let dropOffLessonOrder: number | null = null;
+      let dropOffRetentionPercent: number | null = null;
+
+      if (baseRetentionSeries.length > 0) {
+        let maxDrop = 0;
+        let dropIdx = -1;
+        baseRetentionSeries.forEach((point, idx) => {
+          const previousRetention =
+            idx === 0 ? 100 : baseRetentionSeries[idx - 1].retentionPercent;
+          const drop = previousRetention - point.retentionPercent;
+          if (drop > maxDrop) {
+            maxDrop = drop;
+            dropIdx = idx;
+          }
+        });
+
+        if (dropIdx >= 0) {
+          dropOffLessonTitle = baseRetentionSeries[dropIdx].title;
+          dropOffLessonOrder = baseRetentionSeries[dropIdx].order;
+          dropOffRetentionPercent = baseRetentionSeries[dropIdx].retentionPercent;
+        }
+      }
+
+      return {
+        courseId: course.id,
+        courseTitle: course.title,
+        enrolledCount: activeEnrollments.length,
+        completedCount,
+        lessonsCount,
+        completionRatePercent,
+        dropOffLessonTitle,
+        dropOffLessonOrder,
+        dropOffRetentionPercent,
+        lessonRetentionSeries: baseRetentionSeries,
+      };
+    })
+    .sort((a, b) => b.enrolledCount - a.enrolledCount);
+
+  const averageCompletionPercent =
+    allEnrollmentPercentages.length > 0
+      ? Math.round(
+          allEnrollmentPercentages.reduce((sum, pct) => sum + pct, 0) /
+            allEnrollmentPercentages.length
+        )
+      : null;
+
+  // 2. QCM scores, retake rates & chronological attempt timeline
+  const quizById = new Map<string, Quiz>();
+  quizzes.forEach((quiz) => quizById.set(quiz.id, quiz));
+
+  const historyByQuiz = new Map<string, QuizAttemptHistoryEntry[]>();
+  attemptHistory.forEach((entry) => {
+    const existing = historyByQuiz.get(entry.quizId) ?? [];
+    existing.push(entry);
+    historyByQuiz.set(entry.quizId, existing);
+  });
+
+  let totalQuizAttemptsCount = 0;
+  let totalQuizRetakesCount = 0;
+  let totalQuizScoreSum = 0;
+  let retakenQuizzesCount = 0;
+
+  const collectedTeacherAttempts: QuizAttemptHistoryEntry[] = [];
+
+  const quizItems: QuizPerformanceStat[] = quizzes
+    .map((quiz) => {
+      let entries = historyByQuiz.get(quiz.id) ?? [];
+      if (entries.length === 0 && quiz.lastAttempt) {
+        entries = [
+          {
+            id: `last_${quiz.id}`,
+            quizId: quiz.id,
+            studentId: 'current_student',
+            ...quiz.lastAttempt,
+          },
+        ];
+      }
+
+      entries.forEach((entry) => collectedTeacherAttempts.push(entry));
+
+      const attemptsByStudent = new Map<string, number>();
+      entries.forEach((entry) => {
+        const key = entry.studentId ?? 'current_student';
+        attemptsByStudent.set(key, (attemptsByStudent.get(key) ?? 0) + 1);
+      });
+
+      let retakesCount = 0;
+      attemptsByStudent.forEach((count) => {
+        if (count > 1) retakesCount += count - 1;
+      });
+
+      const attemptsCount = entries.length;
+      const scoreSum = entries.reduce((sum, entry) => sum + entry.percentage, 0);
+      totalQuizAttemptsCount += attemptsCount;
+      totalQuizRetakesCount += retakesCount;
+      totalQuizScoreSum += scoreSum;
+      if (retakesCount > 0) retakenQuizzesCount += 1;
+
+      return {
+        quizId: quiz.id,
+        title: quiz.title,
+        specialty: quiz.specialty,
+        attemptsCount,
+        retakesCount,
+        averageScorePercent:
+          attemptsCount > 0 ? Math.round(scoreSum / attemptsCount) : null,
+        retakeRatePercent:
+          attemptsCount > 0 ? Math.round((retakesCount / attemptsCount) * 100) : null,
+      };
+    })
+    .sort((a, b) => {
+      if ((b.attemptsCount > 0 ? 1 : 0) !== (a.attemptsCount > 0 ? 1 : 0)) {
+        return b.attemptsCount > 0 ? 1 : -1;
+      }
+      if ((b.retakeRatePercent ?? -1) !== (a.retakeRatePercent ?? -1)) {
+        return (b.retakeRatePercent ?? -1) - (a.retakeRatePercent ?? -1);
+      }
+      return (a.averageScorePercent ?? 101) - (b.averageScorePercent ?? 101);
+    });
+
+  const chronologicalAttempts = collectedTeacherAttempts
+    .slice()
+    .sort((a, b) => new Date(a.completedAt).getTime() - new Date(b.completedAt).getTime());
+
+  const seenByStudentQuiz = new Map<string, number>();
+  let runningAttempts = 0;
+  let runningRetakes = 0;
+
+  const timeline: QuizAttemptTimelinePoint[] = chronologicalAttempts
+    .slice(-8)
+    .map((entry, idx) => {
+      const key = `${entry.quizId}:${entry.studentId ?? 'current_student'}`;
+      const priorCount = seenByStudentQuiz.get(key) ?? 0;
+      seenByStudentQuiz.set(key, priorCount + 1);
+      runningAttempts += 1;
+      if (priorCount >= 1) runningRetakes += 1;
+
+      const retakeRatePercent = Math.round((runningRetakes / runningAttempts) * 100);
+      const quizTitle = quizById.get(entry.quizId)?.title ?? 'QCM';
+
+      return {
+        id: entry.id,
+        label: `Essai ${idx + 1}`,
+        quizTitle,
+        scorePercent: entry.percentage,
+        retakeRatePercent,
+        completedAt: entry.completedAt,
+      };
+    });
+
+  // 3. Course ratings & student satisfaction reviews
+  const allReviews: CreatorCourseReviewSummary[] = [];
+  let ratedCoursesCount = 0;
+
+  teacherCourses.forEach((course) => {
+    const courseReviews = course.reviews ?? [];
+    if (courseReviews.length > 0 && (course.reviewsEnabled || courseReviews.length > 0)) {
+      ratedCoursesCount += 1;
+      courseReviews.forEach((review) => {
+        allReviews.push({
+          id: review.id,
+          courseId: course.id,
+          courseTitle: course.title,
+          studentName: review.studentName,
+          studentYear: review.studentYear,
+          rating: review.rating,
+          comment: review.comment,
+          createdAt: review.createdAt,
+        });
+      });
+    }
+  });
+
+  const totalReviewsCount = allReviews.length;
+  const averageRating =
+    totalReviewsCount > 0
+      ? Number(
+          (
+            allReviews.reduce((sum, review) => sum + review.rating, 0) / totalReviewsCount
+          ).toFixed(1)
+        )
+      : null;
+  const positiveSharePercent =
+    totalReviewsCount > 0
+      ? Math.round(
+          (allReviews.filter((review) => review.rating >= 4).length / totalReviewsCount) * 100
+        )
+      : null;
+
+  const fiveStarCount = allReviews.filter((r) => r.rating >= 5).length;
+  const fourStarCount = allReviews.filter((r) => r.rating === 4).length;
+  const lowStarCount = allReviews.filter((r) => r.rating <= 3).length;
+
+  const breakdown: RatingBucketStat[] = [
+    {
+      label: '5 étoiles',
+      count: fiveStarCount,
+      percent: totalReviewsCount > 0 ? Math.round((fiveStarCount / totalReviewsCount) * 100) : 0,
+    },
+    {
+      label: '4 étoiles',
+      count: fourStarCount,
+      percent: totalReviewsCount > 0 ? Math.round((fourStarCount / totalReviewsCount) * 100) : 0,
+    },
+    {
+      label: '≤ 3 étoiles',
+      count: lowStarCount,
+      percent: totalReviewsCount > 0 ? Math.round((lowStarCount / totalReviewsCount) * 100) : 0,
+    },
+  ];
+
+  return {
+    completion: {
+      activeEnrollmentsCount: allEnrollmentPercentages.length,
+      completedCount: totalCompletedEnrollments,
+      pendingEnrollmentsCount,
+      totalLessonsCompletedCount,
+      totalLessonsExpectedCount,
+      averageCompletionPercent,
+      courses: courseStats,
+    },
+    quizzes: {
+      totalAttemptsCount: totalQuizAttemptsCount,
+      retakesCount: totalQuizRetakesCount,
+      averageScorePercent:
+        totalQuizAttemptsCount > 0
+          ? Math.round(totalQuizScoreSum / totalQuizAttemptsCount)
+          : null,
+      retakeRatePercent:
+        totalQuizAttemptsCount > 0
+          ? Math.round((totalQuizRetakesCount / totalQuizAttemptsCount) * 100)
+          : null,
+      retakenQuizzesCount,
+      items: quizItems,
+      timeline,
+    },
+    satisfaction: {
+      averageRating,
+      totalReviewsCount,
+      positiveSharePercent,
+      ratedCoursesCount,
+      breakdown,
+      recentReviews: allReviews.slice(0, 3),
+    },
+  };
+}
 
 export async function getCreatorOverview(teacherId = 'tch_01'): Promise<CreatorOverviewData> {
   if (!USE_MOCKS) {
@@ -284,6 +642,7 @@ export async function getCreatorOverview(teacherId = 'tch_01'): Promise<CreatorO
   await mockDelay(120);
 
   const teacherCourses = getTeacherOwnedCourses(loadStoredCourses(), teacherId);
+  const teacherCourseIds = new Set(teacherCourses.map((c) => c.id));
   const publishedCoursesCount = teacherCourses.filter(
     (c) => (c.publishStatus ?? 'published') === 'published'
   ).length;
@@ -305,9 +664,17 @@ export async function getCreatorOverview(teacherId = 'tch_01'): Promise<CreatorO
   const practical = loadStoredPracticalTrainings().filter((p) => p.teacherId === teacherId);
   const professional = loadStoredProfessionalTrainings().filter((p) => p.teacherId === teacherId);
   const quizzes = loadStoredQuizzes().filter(
-    (q) => q.teacherId === teacherId || q.courseId === 'crs_cardio_ecg'
+    (q) => q.teacherId === teacherId || (q.courseId ? teacherCourseIds.has(q.courseId) : false)
   );
   const revenue = computeRevenueSummary();
+  const enrollments = loadStoredEnrollments();
+  const attemptHistory = loadQuizAttemptHistory();
+  const analytics = computeCreatorAnalytics(
+    teacherCourses,
+    quizzes,
+    enrollments,
+    attemptHistory
+  );
 
   return {
     publishedCoursesCount,
@@ -322,6 +689,7 @@ export async function getCreatorOverview(teacherId = 'tch_01'): Promise<CreatorO
     recentCourses: teacherCourses.slice(0, 4),
     upcomingSessions: upcomingSessions.slice(0, 3),
     pendingQuestions: pendingQuestions.slice(0, 4),
+    analytics,
   };
 }
 

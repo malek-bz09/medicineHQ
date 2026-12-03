@@ -16,16 +16,15 @@ import {
   PlusIcon,
   StethoscopeIcon,
 } from '@phosphor-icons/react';
-import {
-  StudentFilterDropdown,
-  StudentFilterResetButton,
-  StudentShell,
-} from '@/components/layout';
+import { StudentShell } from '@/components/layout';
 import {
   Alert,
   Badge,
   Button,
   Card,
+  FilterBar,
+  FilterDropdown,
+  FilterResetButton,
   Input,
   Select,
   Textarea,
@@ -183,7 +182,7 @@ export const OpportunitiesPage: React.FC = () => {
 
   const renderFilterOptions = () => (
     <>
-      <StudentFilterDropdown
+      <FilterDropdown
         label="Catégorie"
         activeValue={filters.type}
         isActive={Boolean(filters.type && filters.type !== 'all')}
@@ -199,7 +198,7 @@ export const OpportunitiesPage: React.FC = () => {
         }
       />
 
-      <StudentFilterDropdown
+      <FilterDropdown
         label="Spécialité"
         activeValue={filters.specialty}
         isActive={Boolean(filters.specialty && filters.specialty !== 'all')}
@@ -210,7 +209,7 @@ export const OpportunitiesPage: React.FC = () => {
         onSelect={(value) => setFilters((prev) => ({ ...prev, specialty: value }))}
       />
 
-      <StudentFilterDropdown
+      <FilterDropdown
         label="Publié par"
         activeValue={filters.authorRole}
         isActive={Boolean(filters.authorRole && filters.authorRole !== 'all')}
@@ -227,14 +226,14 @@ export const OpportunitiesPage: React.FC = () => {
         }
       />
 
-      <StudentFilterResetButton onClick={resetFilters} hasActiveFilters={hasActiveFilters} />
+      <FilterResetButton onClick={resetFilters} hasActiveFilters={hasActiveFilters} />
     </>
   );
 
   const opportunitiesFilterBar = (
-    <div className="flex flex-col gap-2.5">
-      {/* Search */}
-      <div className="w-full">
+    <FilterBar
+      navLabel="Filtres des opportunités"
+      search={
         <Input
           placeholder="Rechercher par établissement, spécialité, ville..."
           value={filters.search || ''}
@@ -244,17 +243,10 @@ export const OpportunitiesPage: React.FC = () => {
           leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
           aria-label="Rechercher une opportunité"
         />
-      </div>
-
-      {/* Filters row — scrollable on mobile, inline on desktop */}
-      <div
-        role="region"
-        aria-label="Filtres des opportunités"
-        className="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x"
-      >
-        {renderFilterOptions()}
-      </div>
-    </div>
+      }
+    >
+      {renderFilterOptions()}
+    </FilterBar>
   );
 
   return (

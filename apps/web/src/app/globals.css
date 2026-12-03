@@ -157,6 +157,12 @@
   background: var(--gradient-origami-soft);
 }
 
+.origami-grad-sky {
+  background: color-mix(in srgb, var(--color-sidebar) 18%, transparent);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
 /* 45-degree subtle folded corner accent for origami layers */
 .origami-fold-corner {
   position: relative;
@@ -303,39 +309,60 @@ html,
   transform: scale(1);
 }
 
-/* Glass Panel Container Utility */
-.glass-panel {
-  background-color: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--color-border-subtle);
-  box-shadow: var(--shadow-soft);
-}
-
-@media (prefers-color-scheme: dark) {
-  .glass-panel {
-    background-color: rgba(15, 33, 61, 0.85);
-    border-color: rgba(255, 255, 255, 0.1);
-  }
-}
-
-.student-shell .glass-panel {
-  background-color: var(--color-surface-primary);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
+.student-content-panel,
 .student-shell .student-content-panel {
-  background: var(--gradient-course-panels);
+  background-color: #cde3f5;
+  background-image: url('/assets/aistudio/bg_9cc4cac4.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 .student-header-frosted-sky {
-  background-color: color-mix(in srgb, var(--color-brand-sky) 42%, rgba(255, 255, 255, 0.55));
+  background-color: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
 }
 
 .student-filter-bar {
   position: relative;
-  margin-bottom: var(--space-4);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.student-filter-search {
+  width: clamp(138px, 34%, 250px);
+  flex-shrink: 0;
+}
+
+.student-filter-search input {
+  min-height: 38px;
+  height: 38px;
+  background-color: rgba(255, 255, 255, 0.55);
+}
+
+.student-filter-nav {
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem;
+  overflow-x: auto;
+  white-space: nowrap;
+  touch-action: pan-x;
+}
+
+.student-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
 }
 
 .student-filter-bar--bleed {
@@ -347,7 +374,7 @@ html,
 
 @media (min-width: 48rem) {
   .student-shell .course-detail-open {
-    --course-list-limit: max(260px, min(42%, var(--course-list-width)));
+    --course-list-limit: max(240px, min(38%, var(--course-list-width)));
   }
 
   .student-shell .course-detail-open .course-list-panel {
@@ -392,7 +419,7 @@ html,
     top: 0;
     background: linear-gradient(
       to bottom,
-      color-mix(in srgb, var(--color-grad-deep-start) 20%, var(--color-surface-primary)),
+      rgba(214, 234, 246, 0.35),
       transparent
     );
   }
@@ -401,7 +428,7 @@ html,
     bottom: 0;
     background: linear-gradient(
       to top,
-      color-mix(in srgb, var(--color-grad-deep-end) 20%, var(--color-surface-primary)),
+      rgba(176, 212, 238, 0.28),
       transparent
     );
   }
@@ -416,13 +443,66 @@ html,
   }
 }
 
+@keyframes dashboard-slide-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 75vh, 0);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.dashboard-enter {
+  animation: dashboard-slide-up 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dashboard-enter-1 {
+  animation-delay: 35ms;
+}
+
+.dashboard-enter-2 {
+  animation-delay: 75ms;
+}
+
+.dashboard-enter-3 {
+  animation-delay: 115ms;
+}
+
+.dashboard-enter-4 {
+  animation-delay: 155ms;
+}
+
+.dashboard-enter-5 {
+  animation-delay: 210ms;
+}
+
+.dashboard-enter-6 {
+  animation-delay: 265ms;
+}
+
+.dashboard-enter-7 {
+  animation-delay: 320ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .dashboard-enter {
+    animation: none !important;
+  }
+  .dashboard-scroll-hidden {
+    opacity: 1 !important;
   }
 }

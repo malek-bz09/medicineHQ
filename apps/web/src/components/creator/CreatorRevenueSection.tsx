@@ -80,12 +80,25 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-[var(--space-6)]">
+    <div className="relative z-10 flex flex-col gap-[var(--space-6)] pb-[var(--space-8)]">
+      <div className="max-w-3xl md:pe-40">
+        <h1 className="text-2xl sm:text-3xl font-bold text-ink-primary leading-tight">
+          Revenus &amp; Virements
+        </h1>
+        <p className="mt-[var(--space-1)] text-sm sm:text-base text-ink-secondary">
+          Consultez vos encaissements mensuels, le détail des ventes et demandez vos virements bancaires.
+        </p>
+      </div>
+
       {feedback && <Alert variant="success">{feedback}</Alert>}
 
       {/* 4 Financial KPIs — 2-Row Structured Cards + Tabular Monospace */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-[var(--space-4)]">
-        <Card variant="default" padding="md" className="flex flex-col justify-between gap-3">
+        <Card
+          variant="glass-interactive"
+          padding="md"
+          className="flex flex-col justify-between gap-3"
+        >
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <span className="block text-xs font-semibold text-ink-muted">Revenu brut cumulé</span>
@@ -95,7 +108,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
               {revenue.grossRevenue.toLocaleString('fr-FR')} €
             </p>
           </div>
-          <div className="pt-2.5 border-t border-line-subtle flex items-center justify-between gap-2 text-xs">
+          <div className="pt-2.5 border-t border-brand-navy/10 flex items-center justify-between gap-2 text-xs">
             <span className="text-ink-secondary">Commandes</span>
             <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-navy">
               {revenue.salesCount}
@@ -103,7 +116,11 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
           </div>
         </Card>
 
-        <Card variant="default" padding="md" className="flex flex-col justify-between gap-3">
+        <Card
+          variant="glass-interactive"
+          padding="md"
+          className="flex flex-col justify-between gap-3"
+        >
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <span className="block text-xs font-semibold text-ink-muted">
@@ -115,7 +132,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
               {revenue.netRevenue.toLocaleString('fr-FR')} €
             </p>
           </div>
-          <div className="pt-2.5 border-t border-line-subtle flex items-center justify-between gap-2 text-xs">
+          <div className="pt-2.5 border-t border-brand-navy/10 flex items-center justify-between gap-2 text-xs">
             <span className="text-ink-secondary">Ce mois-ci</span>
             <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-azure">
               {revenue.monthRevenue.toLocaleString('fr-FR')} €
@@ -124,9 +141,9 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
         </Card>
 
         <Card
-          variant="layered"
+          variant="glass-elevated"
           padding="md"
-          className="border border-[var(--color-semantic-info-border)] flex flex-col justify-between gap-3"
+          className="flex flex-col justify-between gap-3"
         >
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
@@ -137,12 +154,12 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
               {revenue.availableBalance.toLocaleString('fr-FR')} €
             </p>
           </div>
-          <div className="pt-2 border-t border-line-subtle flex items-center justify-between gap-2">
+          <div className="pt-2 border-t border-brand-navy/10 flex items-center justify-between gap-2">
             <Button
               variant="primary"
               size="sm"
               fullWidth
-              className="!min-h-[34px] !px-3 text-xs"
+              className="!min-h-[34px] !px-3 text-xs shadow-sm"
               disabled={revenue.availableBalance <= 0}
               leftIcon={<DownloadSimpleIcon className="h-3.5 w-3.5" />}
               onClick={() => {
@@ -156,7 +173,11 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
           </div>
         </Card>
 
-        <Card variant="default" padding="md" className="flex flex-col justify-between gap-3">
+        <Card
+          variant="glass-interactive"
+          padding="md"
+          className="flex flex-col justify-between gap-3"
+        >
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <span className="block text-xs font-semibold text-ink-muted">En validation</span>
@@ -166,7 +187,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
               {revenue.pendingBalance.toLocaleString('fr-FR')} €
             </p>
           </div>
-          <div className="pt-2.5 border-t border-line-subtle flex items-center justify-between gap-2 text-xs">
+          <div className="pt-2.5 border-t border-brand-navy/10 flex items-center justify-between gap-2 text-xs">
             <span className="text-ink-secondary">Délai moyen</span>
             <span className="font-semibold text-ink-primary">48h</span>
           </div>
@@ -175,7 +196,11 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
 
       {/* Monthly Revenue Chart + Payouts Ledger */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-[var(--space-6)] items-start">
-        <Card variant="default" padding="md" className="lg:col-span-7">
+        <Card
+          variant="glass"
+          padding="md"
+          className="lg:col-span-7"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 mb-[var(--space-5)]">
             <div>
               <h2 className="text-lg font-bold text-ink-primary">
@@ -216,7 +241,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
                     {pt.total.toLocaleString('fr-FR')} €
                   </span>
                   <div
-                    className="w-full max-w-[46px] rounded-t-[var(--radius-xs)] overflow-hidden border border-line-subtle bg-surface-secondary flex flex-col-reverse transition-all duration-300"
+                    className="w-full max-w-[46px] rounded-t-[var(--radius-xs)] overflow-hidden border border-brand-navy/10 bg-white/40 flex flex-col-reverse transition-all duration-300"
                     style={{ height: `${Math.max(14, totalPct * 0.72)}%` }}
                     title={`${pt.month} · Cours ${pt.coursesRevenue} € · Formations ${pt.trainingsRevenue} € · Livres ${pt.booksRevenue} €`}
                   >
@@ -240,7 +265,11 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
           </div>
         </Card>
 
-        <Card variant="default" padding="md" className="lg:col-span-5">
+        <Card
+          variant="glass"
+          padding="md"
+          className="lg:col-span-5"
+        >
           <h2 className="text-lg font-bold text-ink-primary mb-1">
             Historique des virements
           </h2>
@@ -248,7 +277,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
             Versements bancaires demandés depuis votre solde net.
           </p>
 
-          <ul className="divide-y divide-line-subtle">
+          <ul className="divide-y divide-brand-navy/10">
             {revenue.payouts.map((payout) => (
               <li
                 key={payout.id}
@@ -273,7 +302,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
       </div>
 
       {/* Detailed Sales Transactions Table */}
-      <Card variant="default" padding="md">
+      <Card variant="glass" padding="md">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-[var(--space-4)]">
           <div>
             <h2 className="text-lg font-bold text-ink-primary">Détail des ventes récentes</h2>
@@ -282,7 +311,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
             </p>
           </div>
 
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[var(--radius-sm)] bg-surface-canvas border border-line-subtle">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[var(--radius-sm)] bg-white/40 border border-brand-navy/10">
             {(
               [
                 { id: 'all', label: 'Tout' },
@@ -317,7 +346,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-line-subtle text-xs font-semibold text-ink-muted">
+                <tr className="border-b border-brand-navy/10 text-xs font-semibold text-ink-muted">
                   <th className="py-2.5 pr-4">Date</th>
                   <th className="py-2.5 px-3">Contenu</th>
                   <th className="py-2.5 px-3">Catégorie</th>
@@ -327,9 +356,9 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
                   <th className="py-2.5 pl-3 text-right">Statut</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line-subtle text-sm">
+              <tbody className="divide-y divide-brand-navy/10 text-sm">
                 {filteredTransactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-surface-secondary/35">
+                  <tr key={tx.id} className="hover:bg-white/30 transition-colors">
                     <td className="py-3 pr-4 text-xs font-mono tabular-nums text-ink-muted whitespace-nowrap">
                       {tx.date}
                     </td>

@@ -2,21 +2,33 @@
   "name": "medicine-hq",
   "version": "0.0.0",
   "private": true,
-  "packageManager": "pnpm@10.28.1",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "e2e"
+  ],
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": "^10.9.0",
+      "onFail": "ignore"
+    }
+  },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "turbo run build",
+    "dev": "npm run dev --workspace=apps/web",
+    "start": "npm run start --workspace=apps/web",
+    "build": "npm run build --workspace=packages/contracts && npm run build --workspace=apps/api && npm run build --workspace=apps/web",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:e2e": "pnpm --filter e2e test:e2e",
+    "test:e2e": "npm run test:e2e --workspace=e2e",
     "format": "prettier --write \"**/*.{ts,tsx,md,json,yml,yaml,css}\"",
-    "db:generate": "pnpm --filter @mhq/api db:generate",
-    "db:migrate": "pnpm --filter @mhq/api db:migrate",
-    "db:seed": "pnpm --filter @mhq/api db:seed",
+    "db:generate": "npm run db:generate --workspace=@mhq/api",
+    "db:migrate": "npm run db:migrate --workspace=@mhq/api",
+    "db:seed": "npm run db:seed --workspace=@mhq/api",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down"
   },

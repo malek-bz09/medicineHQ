@@ -14,6 +14,7 @@ import type {
   PracticalTraining,
   ProfessionalTraining,
   Quiz,
+  QuizAttemptHistoryEntry,
   QuizAttemptSummary,
   RevenueTransaction,
 } from './types';
@@ -22,6 +23,7 @@ export const mockDelay = (ms = 20) => new Promise((resolve) => setTimeout(resolv
 
 const STORAGE_ENROLLMENTS_KEY = 'medhq_student_enrollments_v2';
 const STORAGE_QUIZ_ATTEMPTS_KEY = 'medhq_student_quiz_attempts_v1';
+const STORAGE_QUIZ_ATTEMPT_HISTORY_KEY = 'medhq_student_quiz_attempt_history_v1';
 const STORAGE_OPPORTUNITIES_KEY = 'medhq_student_opportunities_v1';
 const STORAGE_COURSE_QNA_KEY = 'medhq_student_course_qna_v1';
 const STORAGE_QNA_REPLIES_KEY = 'medhq_creator_qna_replies_v1';
@@ -1459,11 +1461,46 @@ export function loadQuizAttempts(): Record<string, QuizAttemptSummary> {
   }
 }
 
+export function loadQuizAttemptHistory(): QuizAttemptHistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_QUIZ_ATTEMPT_HISTORY_KEY);
+    if (raw) {
+      return JSON.parse(raw) as QuizAttemptHistoryEntry[];
+    }
+
+    const latestMap = loadQuizAttempts();
+    const entries = Object.entries(latestMap).map(([quizId, summary]) => ({
+      id: `qhist_seed_${quizId}`,
+      quizId,
+      studentId: 'current_student',
+      ...summary,
+    }));
+
+    if (entries.length > 0) {
+      localStorage.setItem(STORAGE_QUIZ_ATTEMPT_HISTORY_KEY, JSON.stringify(entries));
+    }
+
+    return entries;
+  } catch {
+    return [];
+  }
+}
+
 export function saveQuizAttempt(quizId: string, summary: QuizAttemptSummary): void {
   const current = loadQuizAttempts();
   current[quizId] = summary;
+
+  const history = loadQuizAttemptHistory();
+  const entry: QuizAttemptHistoryEntry = {
+    id: `qatt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    quizId,
+    studentId: 'current_student',
+    ...summary,
+  };
+
   try {
     localStorage.setItem(STORAGE_QUIZ_ATTEMPTS_KEY, JSON.stringify(current));
+    localStorage.setItem(STORAGE_QUIZ_ATTEMPT_HISTORY_KEY, JSON.stringify([entry, ...history]));
   } catch {
     // Ignore storage quota errors
   }

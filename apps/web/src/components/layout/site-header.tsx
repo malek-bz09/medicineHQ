@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { getCurrentUser } from '@/lib/server-api';
@@ -13,9 +14,12 @@ export async function SiteHeader() {
     { href: '/courses', label: t('nav.courses') },
     { href: '/qcm', label: t('nav.qcm') },
     { href: '/opportunities', label: t('nav.opportunities') },
-    { href: '/learn', label: t('nav.learning') },
   ];
-  if (user?.role === 'teacher') items.push({ href: '/teach', label: t('nav.teach') });
+  if (user?.role === 'teacher') {
+    items.push({ href: '/teach', label: t('nav.teach') });
+  } else {
+    items.push({ href: '/learn', label: t('nav.learning') });
+  }
   if (user?.role === 'admin' || user?.role === 'super_admin') {
     items.push({ href: '/admin', label: t('nav.admin') });
   }
@@ -28,7 +32,9 @@ export async function SiteHeader() {
         </Link>
         <NavLinks items={items} label={t('nav.main')} />
         <div className="ms-auto flex items-center gap-3">
-          <LanguageSwitch />
+          <Suspense fallback={null}>
+            <LanguageSwitch />
+          </Suspense>
           {user ? (
             <Link href="/account" className="text-sm font-medium text-primary">
               {t('header.account')}

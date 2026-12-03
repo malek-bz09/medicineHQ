@@ -158,6 +158,12 @@ export interface QuizAttemptSummary {
   completedAt: string;
 }
 
+export interface QuizAttemptHistoryEntry extends QuizAttemptSummary {
+  id: string;
+  quizId: string;
+  studentId?: string;
+}
+
 export interface Quiz {
   id: string;
   title: string;
@@ -370,6 +376,93 @@ export interface CreatorRevenueSummary {
   payouts: PayoutRecord[];
 }
 
+export interface LessonRetentionPoint {
+  lessonId: string;
+  order: number;
+  title: string;
+  retentionPercent: number;
+  cumulativeProgramPercent: number;
+  durationMinutes: number;
+}
+
+export interface CourseCompletionStat {
+  courseId: string;
+  courseTitle: string;
+  enrolledCount: number;
+  completedCount: number;
+  lessonsCount: number;
+  completionRatePercent: number | null;
+  dropOffLessonTitle: string | null;
+  dropOffLessonOrder: number | null;
+  dropOffRetentionPercent: number | null;
+  lessonRetentionSeries: LessonRetentionPoint[];
+}
+
+export interface QuizPerformanceStat {
+  quizId: string;
+  title: string;
+  specialty: string;
+  attemptsCount: number;
+  retakesCount: number;
+  averageScorePercent: number | null;
+  retakeRatePercent: number | null;
+}
+
+export interface QuizAttemptTimelinePoint {
+  id: string;
+  label: string;
+  quizTitle: string;
+  scorePercent: number;
+  retakeRatePercent: number;
+  completedAt: string;
+}
+
+export interface RatingBucketStat {
+  label: string;
+  count: number;
+  percent: number;
+}
+
+export interface CreatorCourseReviewSummary {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  studentName: string;
+  studentYear: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface CreatorOverviewAnalytics {
+  completion: {
+    activeEnrollmentsCount: number;
+    completedCount: number;
+    pendingEnrollmentsCount: number;
+    totalLessonsCompletedCount: number;
+    totalLessonsExpectedCount: number;
+    averageCompletionPercent: number | null;
+    courses: CourseCompletionStat[];
+  };
+  quizzes: {
+    totalAttemptsCount: number;
+    retakesCount: number;
+    averageScorePercent: number | null;
+    retakeRatePercent: number | null;
+    retakenQuizzesCount: number;
+    items: QuizPerformanceStat[];
+    timeline: QuizAttemptTimelinePoint[];
+  };
+  satisfaction: {
+    averageRating: number | null;
+    totalReviewsCount: number;
+    positiveSharePercent: number | null;
+    ratedCoursesCount: number;
+    breakdown: RatingBucketStat[];
+    recentReviews: CreatorCourseReviewSummary[];
+  };
+}
+
 export interface CreatorOverviewData {
   publishedCoursesCount: number;
   draftCoursesCount: number;
@@ -383,6 +476,7 @@ export interface CreatorOverviewData {
   recentCourses: Course[];
   upcomingSessions: LiveSession[];
   pendingQuestions: CreatorQuestionThread[];
+  analytics?: CreatorOverviewAnalytics;
 }
 
 export interface CourseUpsertPayload {

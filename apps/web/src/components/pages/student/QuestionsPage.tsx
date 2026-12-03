@@ -15,12 +15,17 @@ import {
   QuestionIcon,
   SparkleIcon,
 } from '@phosphor-icons/react';
+import { StudentShell } from '@/components/layout';
 import {
-  StudentFilterDropdown,
-  StudentFilterResetButton,
-  StudentShell,
-} from '@/components/layout';
-import { Alert, Badge, Button, Card, Input } from '@/components/ui';
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FilterBar,
+  FilterDropdown,
+  FilterResetButton,
+  Input,
+} from '@/components/ui';
 import { getStudentQuestions, type StudentQuestionItem } from '@/lib/api';
 
 export const QuestionsPage: React.FC = () => {
@@ -85,9 +90,9 @@ export const QuestionsPage: React.FC = () => {
   };
 
   const questionsFilterBar = (
-    <div className="flex flex-col gap-2.5">
-      {/* Search */}
-      <div className="w-full">
+    <FilterBar
+      navLabel={isAr ? 'تصفية الأسئلة' : 'Filtres des questions'}
+      search={
         <Input
           placeholder={
             isAr
@@ -99,42 +104,35 @@ export const QuestionsPage: React.FC = () => {
           leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
           aria-label={isAr ? 'ابحث في الأسئلة' : 'Rechercher une question'}
         />
-      </div>
+      }
+    >
+      <FilterDropdown
+        label={isAr ? 'الحالة' : 'Statut'}
+        activeValue={filter}
+        isActive={filter !== 'all'}
+        options={[
+          {
+            value: 'all',
+            label: isAr ? `الكل (${questions.length})` : `Toutes (${questions.length})`,
+          },
+          {
+            value: 'waiting',
+            label: isAr ? `في الانتظار (${waitingCount})` : `En attente (${waitingCount})`,
+          },
+          {
+            value: 'answered',
+            label: isAr ? `تمت الإجابة (${answeredCount})` : `Répondues (${answeredCount})`,
+          },
+        ]}
+        onSelect={(value) => setFilter(value as 'all' | 'waiting' | 'answered')}
+      />
 
-      {/* Filters row — scrollable on mobile, inline on desktop */}
-      <div
-        role="region"
-        aria-label={isAr ? 'تصفية الأسئلة' : 'Filtres des questions'}
-        className="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x"
-      >
-        <StudentFilterDropdown
-          label={isAr ? 'الحالة' : 'Statut'}
-          activeValue={filter}
-          isActive={filter !== 'all'}
-          options={[
-            {
-              value: 'all',
-              label: isAr ? `الكل (${questions.length})` : `Toutes (${questions.length})`,
-            },
-            {
-              value: 'waiting',
-              label: isAr ? `في الانتظار (${waitingCount})` : `En attente (${waitingCount})`,
-            },
-            {
-              value: 'answered',
-              label: isAr ? `تمت الإجابة (${answeredCount})` : `Répondues (${answeredCount})`,
-            },
-          ]}
-          onSelect={(value) => setFilter(value as 'all' | 'waiting' | 'answered')}
-        />
-
-        <StudentFilterResetButton
-          onClick={resetFilters}
-          hasActiveFilters={hasActiveFilters}
-          label={isAr ? 'إعادة ضبط' : 'Réinitialiser'}
-        />
-      </div>
-    </div>
+      <FilterResetButton
+        onClick={resetFilters}
+        hasActiveFilters={hasActiveFilters}
+        label={isAr ? 'إعادة ضبط' : 'Réinitialiser'}
+      />
+    </FilterBar>
   );
 
   return (
@@ -167,9 +165,11 @@ export const QuestionsPage: React.FC = () => {
         {isLoading ? (
           <div className="flex flex-col gap-4">
             {[1, 2, 3].map((idx) => (
-              <div
+              <Card
                 key={idx}
-                className="glass-panel h-[170px] rounded-[var(--radius-xl)] animate-pulse"
+                variant="default"
+                padding="none"
+                className="h-[170px] rounded-[var(--radius-xl)] animate-pulse shadow-[var(--shadow-soft)]"
               />
             ))}
           </div>
@@ -191,7 +191,11 @@ export const QuestionsPage: React.FC = () => {
             {error}
           </Alert>
         ) : filtered.length === 0 ? (
-          <div className="glass-panel rounded-[var(--radius-xl)] p-10 text-center flex flex-col items-center justify-center">
+          <Card
+            variant="default"
+            padding="none"
+            className="rounded-[var(--radius-xl)] p-10 text-center flex flex-col items-center justify-center shadow-[var(--shadow-soft)]"
+          >
             <QuestionIcon className="h-10 w-10 text-brand-azure mb-3" />
             <h3 className="text-lg font-bold text-ink-primary">
               {isAr ? 'لا توجد أسئلة تطابق البحث' : 'Aucune question trouvée'}
@@ -211,13 +215,15 @@ export const QuestionsPage: React.FC = () => {
                 {isAr ? 'الانتقال إلى الدورات' : 'Accéder aux cours'}
               </Button>
             </div>
-          </div>
+          </Card>
         ) : (
           <div className="flex flex-col gap-4">
             {filtered.map((item) => (
-              <div
+              <Card
                 key={item.id}
-                className="glass-panel rounded-[var(--radius-xl)] p-5 sm:p-6 transition-all duration-200 hover:shadow-[var(--shadow-elevated)] flex flex-col gap-4"
+                variant="default"
+                padding="none"
+                className="rounded-[var(--radius-xl)] p-5 sm:p-6 shadow-[var(--shadow-soft)] transition-all duration-200 hover:shadow-[var(--shadow-elevated)] flex flex-col gap-4"
               >
                 {/* Header: Course / Lesson Context + Status Badge */}
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -318,7 +324,7 @@ export const QuestionsPage: React.FC = () => {
                     <ArrowSquareOutIcon className="h-3.5 w-3.5" />
                   </Link>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
         )}

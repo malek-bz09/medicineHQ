@@ -17,7 +17,7 @@ export const HeroBiotechBackdrop: React.FC<HeroBiotechBackdropProps> = ({
     >
       {/* Container Background */}
       <img
-        src="/assets/aistudio/bg_9cc4cac4.jpg"
+        src="/assets/images/bg_backdrop.jpg"
         alt=""
         className="absolute inset-0 h-full w-full object-cover object-center"
       />

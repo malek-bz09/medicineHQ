@@ -523,8 +523,8 @@ export const LandingPage: React.FC = () => {
                 <div className="relative aspect-[2058/804] w-full overflow-hidden rounded-[var(--radius-lg)] bg-[#0F213D] ring-1 ring-inset ring-white/35">
                   <video
                     ref={heroVideoRef}
-                    src="/assets/aistudio/1203_11fda8be.mp4"
-                    poster="/assets/aistudio/demo_hero_poster.jpg"
+                    src="/assets/videos/demo_hero.mp4"
+                    poster="/assets/images/demo_hero_poster.jpg"
                     autoPlay={!prefersReducedMotion}
                     loop
                     muted

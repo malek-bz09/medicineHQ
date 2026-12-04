@@ -8,7 +8,6 @@ import {
   CreditCardIcon,
   EyeIcon,
   EyeSlashIcon,
-  FileTextIcon,
   GearSixIcon,
   LockKeyIcon,
   MagnifyingGlassIcon,
@@ -56,6 +55,8 @@ import {
 } from '@/services/demoAdminStore';
 import { AdminShell } from './AdminShell';
 import { AdminOverviewSection } from './AdminOverviewSection';
+import { AdminAccountDetail } from './AdminAccountDetail';
+import { AdminAccountsList } from './AdminAccountsList';
 import {
   ADMIN_NAV_ITEMS,
   permissionGranted,
@@ -512,6 +513,12 @@ function routeSection(pathname: string): AdminSection {
   return 'overview';
 }
 
+/** `/admin/accounts/<id>` opens the real account detail inside the accounts section. */
+function accountDetailId(pathname: string): string | null {
+  const parts = pathname.replace(/^\/(fr|ar)/, '').split('/');
+  return parts[2] === 'accounts' && parts[3] ? decodeURIComponent(parts[3]) : null;
+}
+
 function statusBadge(status: string, t: (key: string) => string) {
   const variant =
     status === 'approved' || status === 'published' || status === 'active' || status === 'paid'
@@ -529,6 +536,7 @@ export function AdminDashboardPage() {
   const t = (key: string) => STRINGS[locale][key] ?? key;
   const pathname = usePathname();
   const activeSection = routeSection(pathname);
+  const detailAccountId = accountDetailId(pathname);
   const navigate = useNavigate();
   const { user, isInitializing } = useAuth();
   const superAdmin = user?.role === 'super_admin';
@@ -629,29 +637,6 @@ export function AdminDashboardPage() {
     }
   }, [activeSection, allowed, firstAllowedSection, isInitializing, navigate, user?.role]);
 
-  const availableUniversities = useMemo(() => {
-    const type = activeSection === 'creators' ? 'creator' : 'student';
-    return Array.from(
-      new Set(accounts.filter((a) => a.type === type).map((a) => a.university)),
-    );
-  }, [accounts, activeSection]);
-
-  const filteredAccounts = useMemo(
-    () =>
-      accounts.filter((account) => {
-        const typeMatches =
-          activeSection === 'creators' ? account.type === 'creator' : account.type === 'student';
-        const statusMatches = filter === 'all' || account.status === filter;
-        const universityMatches =
-          universityFilter === 'all' || account.university === universityFilter;
-        const queryMatches = `${account.name} ${account.email} ${account.university} ${account.specialty ?? ''} ${account.year ?? ''}`
-          .toLowerCase()
-          .includes(query.trim().toLowerCase());
-        return typeMatches && statusMatches && universityMatches && queryMatches;
-      }),
-    [accounts, activeSection, filter, universityFilter, query],
-  );
-
   const filteredCourses = useMemo(
     () =>
       courses.filter((course) => {
@@ -741,10 +726,7 @@ export function AdminDashboardPage() {
   const isHeaderless = activeSection === 'overview';
   const hasFilterBar =
     allowed &&
-    (activeSection === 'creators' ||
-      activeSection === 'students' ||
-      activeSection === 'courses' ||
-      activeSection === 'opportunities');
+    (activeSection === 'courses' || activeSection === 'opportunities');
 
   const statusOptions =
     activeSection === 'courses'
@@ -792,21 +774,6 @@ export function AdminDashboardPage() {
         }))}
         onSelect={setFilter}
       />
-
-      {(activeSection === 'creators' || activeSection === 'students') &&
-        availableUniversities.length > 0 && (
-          <FilterDropdown
-            label={t('university')}
-            align="start"
-            activeValue={universityFilter}
-            isActive={universityFilter !== 'all'}
-            options={[
-              { value: 'all', label: t('allUniversities') },
-              ...availableUniversities.map((u) => ({ value: u, label: u })),
-            ]}
-            onSelect={setUniversityFilter}
-          />
-        )}
 
       <FilterResetButton
         onClick={resetSectionFilters}
@@ -856,16 +823,15 @@ export function AdminDashboardPage() {
               />
             )}
 
-            {(activeSection === 'creators' || activeSection === 'students') && (
-              <AccountsSection
-                accountType={activeSection === 'students' ? 'student' : 'creator'}
-                accounts={filteredAccounts}
-                t={t}
-                approve={updateAccount}
-                reject={(id) => askReason('account', id, 'reject')}
-                suspend={(id) => askReason('account', id, 'suspend')}
-              />
-            )}
+            {(activeSection === 'creators' || activeSection === 'students') &&
+              (detailAccountId ? (
+                <AdminAccountDetail accountId={detailAccountId} locale={locale} />
+              ) : (
+                <AdminAccountsList
+                  role={activeSection === 'students' ? 'student' : 'teacher'}
+                  locale={locale}
+                />
+              ))}
 
             {activeSection === 'courses' && (
               <CoursesSection
@@ -1072,205 +1038,6 @@ export function AdminDashboardPage() {
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-function AccountsSection({
-  accountType,
-  accounts,
-  t,
-  approve,
-  reject,
-  suspend,
-}: {
-  accountType: 'creator' | 'student';
-  accounts: QueueAccount[];
-  t: (key: string) => string;
-  approve: (id: string, status: ReviewStatus) => void;
-  reject: (id: string) => void;
-  suspend: (id: string) => void;
-}) {
-  const isCreator = accountType === 'creator';
-
-  return (
-    <Card variant="default" padding="none" className="overflow-hidden min-w-0">
-      <div className="border-b border-line-subtle px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold text-ink-primary truncate">{t('accountQueue')}</h2>
-          <p className="text-xs text-ink-muted">
-            {accounts.length} · {t('demoData')} · {t('scrollHint')}
-          </p>
-        </div>
-        <Badge variant="info">{accounts.length}</Badge>
-      </div>
-
-      {accounts.length === 0 ? (
-        <Empty text={t('noAccounts')} />
-      ) : (
-        <div className="w-full overflow-x-auto touch-pan-x">
-          <table className="w-full min-w-[1320px] text-left rtl:text-right border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-line-subtle bg-surface-secondary/70 text-xs font-semibold text-ink-muted">
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('accountName')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('status')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {isCreator ? t('specialty') : t('academicYear')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('university')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('faculty')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('city')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('email')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('phone')}
-                </th>
-                {isCreator && (
-                  <>
-                    <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                      {t('credential')}
-                    </th>
-                    <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                      {t('registrationNumber')}
-                    </th>
-                  </>
-                )}
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('documents')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('motivation')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('submittedAt')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('actions')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line-subtle">
-              {accounts.map((account) => (
-                <tr
-                  key={account.id}
-                  className="align-top hover:bg-surface-secondary/45 origami-transition"
-                >
-                  <td className="px-4 py-3.5 min-w-[190px]">
-                    <p className="font-bold text-ink-primary whitespace-nowrap">{account.name}</p>
-                    {account.statusReason && (
-                      <p className="mt-1.5 rounded-[var(--radius-xs)] border border-amber-300/60 bg-amber-50/80 px-2 py-1 text-xs text-amber-900">
-                        {t('reason')}: {account.statusReason}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap">
-                    {statusBadge(account.status, t)}
-                  </td>
-                  <td className="px-4 py-3.5 text-ink-primary whitespace-nowrap">
-                    {isCreator ? account.specialty || '—' : account.year || '—'}
-                  </td>
-                  <td className="px-4 py-3.5 text-ink-primary min-w-[190px]">
-                    {account.university || '—'}
-                  </td>
-                  <td className="px-4 py-3.5 text-ink-secondary min-w-[160px]">
-                    {account.faculty || '—'}
-                  </td>
-                  <td className="px-4 py-3.5 text-ink-secondary whitespace-nowrap">
-                    {account.city || '—'}
-                  </td>
-                  <td className="px-4 py-3.5 font-medium text-brand-azure whitespace-nowrap">
-                    {account.email}
-                  </td>
-                  <td className="px-4 py-3.5 text-ink-secondary font-mono text-xs whitespace-nowrap">
-                    {account.phone || '—'}
-                  </td>
-                  {isCreator && (
-                    <>
-                      <td className="px-4 py-3.5 text-ink-secondary min-w-[200px]">
-                        {account.credential || '—'}
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-xs text-ink-primary whitespace-nowrap">
-                        {account.registrationNumber || '—'}
-                      </td>
-                    </>
-                  )}
-                  <td className="px-4 py-3.5 min-w-[240px]">
-                    <div className="flex flex-col gap-1.5 text-xs">
-                      {account.documents.length === 0 ? (
-                        <span className="text-ink-muted">—</span>
-                      ) : (
-                        account.documents.map((doc) => (
-                          <a
-                            key={doc}
-                            href="#"
-                            onClick={(event) => event.preventDefault()}
-                            className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-xs)] bg-surface-secondary border border-line-subtle px-2.5 py-1 text-brand-azure hover:border-brand-azure/40 origami-transition"
-                          >
-                            <FileTextIcon className="h-3.5 w-3.5 shrink-0" />
-                            <span className="truncate">{doc}</span>
-                            <span className="text-ink-muted shrink-0">{t('documentDemo')}</span>
-                          </a>
-                        ))
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5 text-xs text-ink-secondary min-w-[220px] max-w-[280px]">
-                    {account.motivation || '—'}
-                  </td>
-                  <td className="px-4 py-3.5 text-xs font-mono tabular-nums text-ink-muted whitespace-nowrap">
-                    {account.submitted}
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap">
-                    <div className="flex items-center gap-2">
-                      {account.status !== 'approved' && (
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          leftIcon={<CheckIcon className="h-4 w-4" weight="bold" />}
-                          onClick={() => approve(account.id, 'approved')}
-                        >
-                          {t('approve')}
-                        </Button>
-                      )}
-                      {account.status !== 'rejected' && (
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          leftIcon={<XIcon className="h-4 w-4" weight="bold" />}
-                          onClick={() => reject(account.id)}
-                        >
-                          {t('reject')}
-                        </Button>
-                      )}
-                      {account.status !== 'suspended' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          leftIcon={<ProhibitIcon className="h-4 w-4" />}
-                          onClick={() => suspend(account.id)}
-                        >
-                          {t('suspend')}
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Card>
   );
 }
 

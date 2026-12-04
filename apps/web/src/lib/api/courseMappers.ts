@@ -132,6 +132,16 @@ export function mapApiCourse(
     qna: [],
     reviewsEnabled: true,
     reviews: [],
+    canAccess: 'canAccess' in course ? course.canAccess : undefined,
+    lockedReason: 'lockedReason' in course ? course.lockedReason ?? null : undefined,
   };
+}
+
+/** "Payant · 2 500 DZD" / "Gratuit" (and AR) from a course price in DZD (spec §7). */
+export function formatCoursePriceBadge(priceDzd: number, locale: string): string {
+  const isAr = locale === 'ar';
+  if (priceDzd <= 0) return isAr ? 'مجاني' : 'Gratuit';
+  const amount = new Intl.NumberFormat(isAr ? 'ar-DZ' : 'fr-DZ').format(priceDzd);
+  return isAr ? `مدفوع · ${amount} دج` : `Payant · ${amount} DZD`;
 }
 

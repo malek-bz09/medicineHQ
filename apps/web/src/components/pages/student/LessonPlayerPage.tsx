@@ -690,6 +690,9 @@ export const LessonPlayerPage: React.FC = () => {
       )
     : { completedCount: 0, totalCount: 0, percentage: 0 };
 
+  const percentLabel = `${progressStats.percentage}%`;
+  const progressSummary = `${t.lessonsDone(progressStats.completedCount, progressStats.totalCount)} · ${percentLabel}`;
+
   const renderChecklistSidebar = () => {
     if (!playerData) return null;
     const { course, enrollment, activeLesson } = playerData;
@@ -703,7 +706,7 @@ export const LessonPlayerPage: React.FC = () => {
               {t.courseProgress}
             </span>
             <span className="text-xs font-semibold font-[var(--font-mono)] tabular-nums text-brand-navy">
-              {`${t.lessonsDone(progressStats.completedCount, progressStats.totalCount)} · ${progressStats.percentage}%`}
+              {progressSummary}
             </span>
           </div>
           <Progress value={progressStats.percentage} className="h-1.5" />
@@ -825,7 +828,7 @@ export const LessonPlayerPage: React.FC = () => {
             <div className="hidden md:flex items-center gap-3 w-[200px]">
               <Progress value={progressStats.percentage} className="h-1.5" />
               <span className="text-xs font-bold font-[var(--font-mono)] tabular-nums text-brand-navy shrink-0">
-                {`${progressStats.percentage}%`}
+                {percentLabel}
               </span>
             </div>
             <Button

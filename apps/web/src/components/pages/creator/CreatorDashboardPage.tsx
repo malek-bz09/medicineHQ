@@ -74,8 +74,7 @@ const SECTION_META: Record<CreatorSectionId, { title: string; subtitle: string }
   },
   books: {
     title: 'Livres & Manuels',
-    subtitle:
-      'Publiez et diffusez vos polycopiés, manuels de référence et ouvrages médicaux.',
+    subtitle: 'Publiez et diffusez vos polycopiés, manuels de référence et ouvrages médicaux.',
   },
   practical: {
     title: 'Formations pratiques',
@@ -84,8 +83,7 @@ const SECTION_META: Record<CreatorSectionId, { title: string; subtitle: string }
   },
   professional: {
     title: 'Formations pro & DPC',
-    subtitle:
-      'Déployez des parcours de formation continue certifiants pour médecins et internes.',
+    subtitle: 'Déployez des parcours de formation continue certifiants pour médecins et internes.',
   },
   quizzes: {
     title: 'Créateur QCM',
@@ -106,6 +104,41 @@ function resolveSectionId(param?: string): CreatorSectionId {
   return 'overview';
 }
 
+/** Resolves to `fallback` when a workspace section's request fails. */
+function optionalSection<T>(request: Promise<T>, fallback: T): Promise<T> {
+  return request.catch(() => fallback);
+}
+
+const EMPTY_REVENUE: CreatorRevenueSummary = {
+  grossRevenue: 0,
+  netRevenue: 0,
+  monthRevenue: 0,
+  availableBalance: 0,
+  pendingBalance: 0,
+  salesCount: 0,
+  monthlySeries: [],
+  transactions: [],
+  payouts: [],
+};
+
+/** Overview built from the course list when the overview endpoint is missing. */
+function emptyOverview(courses: Course[]): CreatorOverviewData {
+  return {
+    publishedCoursesCount: courses.filter((course) => course.publishStatus === 'published').length,
+    draftCoursesCount: courses.filter((course) => course.publishStatus === 'draft').length,
+    totalLearnersCount: 0,
+    unansweredQuestionsCount: 0,
+    upcomingLiveSessionsCount: 0,
+    quizzesCount: 0,
+    publicationsCount: 0,
+    monthRevenue: 0,
+    availableBalance: 0,
+    recentCourses: courses.slice(0, 3),
+    upcomingSessions: [],
+    pendingQuestions: [],
+  };
+}
+
 export const CreatorDashboardPage: React.FC = () => {
   const ui = useUi();
   const { section } = useParams<{ section?: string }>();
@@ -122,7 +155,7 @@ export const CreatorDashboardPage: React.FC = () => {
       avatarUrl: user?.avatarUrl,
       specialty: user?.specialty || 'Cardiologie',
     }),
-    [user]
+    [user],
   );
 
   const [loading, setLoading] = useState(true);
@@ -142,17 +175,23 @@ export const CreatorDashboardPage: React.FC = () => {
   // requests resolve), so it is safe to start from an effect.
   const fetchWorkspace = useCallback(
     () =>
-      Promise.all([
-        getCreatorOverview(teacher.id),
-        getCreatorCourses(teacher.id, teacher),
-        getCreatorLiveSessions(teacher.id),
-        getCreatorQuestions(teacher.id),
-        getCreatorBooks(teacher.id),
-        getCreatorPracticalTrainings(teacher.id),
-        getCreatorProfessionalTrainings(teacher.id),
-        getCreatorQuizzes(teacher.id),
-        getCreatorRevenue(),
-      ])
+      // Only the course list is required. The other sections have no API
+      // endpoint yet (later releases): a failed request shows an empty section
+      // instead of failing the whole workspace.
+      getCreatorCourses(teacher.id, teacher)
+        .then((coursesData) =>
+          Promise.all([
+            optionalSection(getCreatorOverview(teacher.id), emptyOverview(coursesData)),
+            coursesData,
+            optionalSection(getCreatorLiveSessions(teacher.id), []),
+            optionalSection(getCreatorQuestions(teacher.id), []),
+            optionalSection(getCreatorBooks(teacher.id), []),
+            optionalSection(getCreatorPracticalTrainings(teacher.id), []),
+            optionalSection(getCreatorProfessionalTrainings(teacher.id), []),
+            optionalSection(getCreatorQuizzes(teacher.id), []),
+            optionalSection(getCreatorRevenue(), EMPTY_REVENUE),
+          ] as const),
+        )
         .then(
           ([
             overviewData,
@@ -174,19 +213,19 @@ export const CreatorDashboardPage: React.FC = () => {
             setProfessionalTrainings(professionalData);
             setQuizzes(quizzesData);
             setRevenue(revenueData);
-          }
+          },
         )
         .catch((err: unknown) => {
           setError(
             err instanceof Error
               ? err.message
-              : 'Impossible de charger votre espace créateur pour le moment.'
+              : 'Impossible de charger votre espace créateur pour le moment.',
           );
         })
         .finally(() => {
           setLoading(false);
         }),
-    [teacher.id]
+    [teacher.id],
   );
 
   // Reset the loading state during render when the teacher changes (the initial
@@ -223,10 +262,7 @@ export const CreatorDashboardPage: React.FC = () => {
     await refreshOverview();
   }, [refreshOverview]);
 
-  const unansweredCount = useMemo(
-    () => questions.filter((q) => !q.answer).length,
-    [questions]
-  );
+  const unansweredCount = useMemo(() => questions.filter((q) => !q.answer).length, [questions]);
 
   const handleCoursesChange = (next: Course[]) => {
     setCourses(next);
@@ -355,10 +391,7 @@ export const CreatorDashboardPage: React.FC = () => {
           )}
 
           {activeSection === 'revenue' && (
-            <CreatorRevenueSection
-              revenue={revenue}
-              onRevenueRefresh={refreshRevenue}
-            />
+            <CreatorRevenueSection revenue={revenue} onRevenueRefresh={refreshRevenue} />
           )}
         </>
       )}

@@ -98,14 +98,10 @@ export const MedicalCategoryIcon: React.FC<MedicalCategoryIconProps> = ({
   variant = 'outline',
   className = '',
 }) => {
-  const IconComponent = resolveMedicalCategoryIcon(slug, title);
-
-  return (
-    <IconComponent
-      size={size}
-      variant={variant}
-      className={className}
-      aria-hidden="true"
-    />
-  );
+  return React.createElement(resolveMedicalCategoryIcon(slug, title), {
+    size,
+    variant,
+    className,
+    'aria-hidden': 'true',
+  });
 };

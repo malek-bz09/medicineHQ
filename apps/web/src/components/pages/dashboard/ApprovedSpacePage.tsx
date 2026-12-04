@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useLocale } from 'next-intl';
 import { useNavigate } from '@/i18n/navigation';
 import {
   BookOpenIcon,
@@ -12,7 +13,47 @@ import { DashboardLayout } from '@/components/layout';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 
+const STRINGS = {
+  fr: {
+    approved: 'Compte approuvé',
+    teacherSpace: 'Espace Enseignant',
+    studentSpace: 'Espace Étudiant',
+    title: 'Accès vérifié à la plateforme MedHQ',
+    body:
+      'Les gardes d’accès et votre authentification sont opérationnelles. Le catalogue des cours, les modules QCM et les outils pédagogiques de la Phase 2 se déploieront directement dans cet espace sécurisé.',
+    opportunities: 'Voir les opportunités publiques',
+    profile: 'Profil académique vérifié',
+    university: 'Université',
+    universityFallback: s.universityFallback,
+    specialty: 'Spécialité',
+    specialtyFallback: s.specialtyFallback,
+    level: 'Niveau / Titre',
+    teacherFallback: 'Enseignant accrédité',
+    studentFallback: 'Étudiant vérifié',
+    phase: 'Phase 1 active : Authentification, Onboarding & Gardes de routes.',
+  },
+  ar: {
+    approved: 'حساب معتمد',
+    teacherSpace: 'فضاء الأستاذ',
+    studentSpace: 'فضاء الطالب',
+    title: 'وصول موثّق إلى منصة MedHQ',
+    body:
+      'ضوابط الوصول والمصادقة الخاصة بك تعمل بشكل سليم. سيتم نشر فهرس الدروس ووحدات أسئلة الاختيار من متعدد والأدوات البيداغوجية للمرحلة الثانية مباشرة في هذا الفضاء الآمن.',
+    opportunities: 'عرض الفرص المتاحة للعموم',
+    profile: 'ملف أكاديمي موثّق',
+    university: 'الجامعة',
+    universityFallback: 'كلية شريكة',
+    specialty: 'التخصص',
+    specialtyFallback: 'الطب العام',
+    level: 'المستوى / الصفة',
+    teacherFallback: 'أستاذ معتمد',
+    studentFallback: 'طالب موثّق',
+    phase: 'المرحلة 1 مفعّلة: المصادقة، الإعداد الأولي وحماية المسارات.',
+  },
+} as const;
+
 export const ApprovedSpacePage: React.FC = () => {
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -32,26 +73,24 @@ export const ApprovedSpacePage: React.FC = () => {
                 icon={<CheckCircleIcon className="h-3.5 w-3.5" />}
                 className="!bg-surface-primary !text-brand-navy"
               >
-                Compte approuvé
+                {s.approved}
               </Badge>
               <span className="text-xs text-ink-inverse-muted">
-                {isTeacher ? 'Espace Enseignant' : 'Espace Étudiant'}
+                {isTeacher ? s.teacherSpace : s.studentSpace}
               </span>
             </div>
 
             <h2 className="text-2xl sm:text-3xl font-bold text-ink-inverse">
-              Accès vérifié à la plateforme MedHQ
+              {s.title}
             </h2>
             <p className="mt-[var(--space-3)] text-base text-ink-inverse-muted leading-relaxed max-w-xl">
-              Les gardes d’accès et votre authentification sont opérationnelles. Le catalogue des
-              cours, les modules QCM et les outils pédagogiques de la Phase 2 se déploieront
-              directement dans cet espace sécurisé.
+              {s.body}
             </p>
           </div>
 
           <div className="mt-[var(--space-8)] flex flex-wrap items-center gap-[var(--space-3)]">
             <Button variant="inverse" onClick={() => navigate('/')}>
-              Voir les opportunités publiques
+              {s.opportunities}
             </Button>
           </div>
         </Card>
@@ -66,25 +105,25 @@ export const ApprovedSpacePage: React.FC = () => {
               )}
             </div>
             <h3 className="text-lg font-bold text-ink-primary">
-              Profil académique vérifié
+              {s.profile}
             </h3>
             <dl className="mt-[var(--space-4)] flex flex-col gap-[var(--space-3)] text-sm">
               <div>
-                <dt className="text-xs text-ink-muted">Université</dt>
+                <dt className="text-xs text-ink-muted">{s.university}</dt>
                 <dd className="font-semibold text-ink-primary">
-                  {user?.university || 'Faculté partenaire'}
+                  {user?.university || s.universityFallback}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-ink-muted">Spécialité</dt>
+                <dt className="text-xs text-ink-muted">{s.specialty}</dt>
                 <dd className="font-semibold text-ink-primary">
-                  {user?.specialty || 'Médecine Générale'}
+                  {user?.specialty || s.specialtyFallback}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-ink-muted">Niveau / Titre</dt>
+                <dt className="text-xs text-ink-muted">{s.level}</dt>
                 <dd className="font-semibold text-ink-primary">
-                  {user?.academicLevel || (isTeacher ? 'Enseignant accrédité' : 'Étudiant vérifié')}
+                  {user?.academicLevel || (isTeacher ? s.teacherFallback : s.studentFallback)}
                 </dd>
               </div>
             </dl>
@@ -93,7 +132,7 @@ export const ApprovedSpacePage: React.FC = () => {
           <Alert variant="info" className="!p-[var(--space-3)]">
             <span className="inline-flex items-center gap-1.5 text-xs">
               <BookOpenIcon className="h-3.5 w-3.5 shrink-0" />
-              Phase 1 active : Authentification, Onboarding & Gardes de routes.
+              {s.phase}
             </span>
           </Alert>
         </Card>

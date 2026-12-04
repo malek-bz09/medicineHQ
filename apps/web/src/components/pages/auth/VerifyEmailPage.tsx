@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLocale } from 'next-intl';
 import { useNavigate } from '@/i18n/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,7 +22,32 @@ const verifySchema = z.object({
 
 type VerifyFormValues = z.infer<typeof verifySchema>;
 
+const STRINGS = {
+  fr: {
+    wrongAddress: 'Mauvaise adresse ?',
+    switchAccount: 'Changer de compte',
+    demoBefore: 'Saisissez n’importe quel code à 6 chiffres (ex.',
+    demoMiddle: ') pour continuer vers l’onboarding. Le code',
+    demoAfter: 'simule une erreur serveur.',
+    submit: 'Confirmer mon e-mail',
+    resend: 'Renvoyer le code',
+  },
+  ar: {
+    wrongAddress: 'عنوان خاطئ؟',
+    switchAccount: 'تغيير الحساب',
+    demoBefore: 'أدخل أي رمز مكوّن من 6 أرقام (مثلًا',
+    demoMiddle: ') للمتابعة نحو الإعداد الأولي. الرمز',
+    demoAfter: 'يحاكي خطأ في الخادم.',
+    submit: 'تأكيد بريدي الإلكتروني',
+    resend: 'إعادة إرسال الرمز',
+  },
+} as const;
+
+const DEMO_VALID_CODE = '123456';
+const DEMO_ERROR_CODE = '000000';
+
 export const VerifyEmailPage: React.FC = () => {
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const navigate = useNavigate();
   const { user, setSession, signOut } = useAuth();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -83,7 +109,7 @@ export const VerifyEmailPage: React.FC = () => {
       maxWidth="sm"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span>Mauvaise adresse ?</span>
+          <span>{s.wrongAddress}</span>
           <Button
             variant="ghost"
             size="sm"
@@ -91,7 +117,7 @@ export const VerifyEmailPage: React.FC = () => {
               void signOut().then(() => navigate('/register'));
             }}
           >
-            Changer de compte
+            {s.switchAccount}
           </Button>
         </div>
       }
@@ -103,8 +129,8 @@ export const VerifyEmailPage: React.FC = () => {
       >
         {USE_MOCKS && (
           <Alert variant="info" title="Mode démonstration">
-            Saisissez n’importe quel code à 6 chiffres (ex. <strong>123456</strong>) pour
-            continuer vers l’onboarding. Le code <strong>000000</strong> simule une erreur serveur.
+            {s.demoBefore} <strong>{DEMO_VALID_CODE}</strong>
+            {s.demoMiddle} <strong>{DEMO_ERROR_CODE}</strong> {s.demoAfter}
           </Alert>
         )}
 
@@ -129,7 +155,7 @@ export const VerifyEmailPage: React.FC = () => {
 
         <div className="flex flex-col gap-[var(--space-3)]">
           <Button type="submit" variant="primary" size="lg" fullWidth isLoading={isSubmitting}>
-            Confirmer mon e-mail
+            {s.submit}
           </Button>
 
           <Button
@@ -141,7 +167,7 @@ export const VerifyEmailPage: React.FC = () => {
             leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
             onClick={() => void handleResend()}
           >
-            Renvoyer le code
+            {s.resend}
           </Button>
         </div>
       </form>

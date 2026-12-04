@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
+import type { CourseLockedReason } from '@mhq/contracts';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@/i18n/navigation';
 import {
@@ -48,7 +49,8 @@ import {
   type CourseSupport,
   type Enrollment,
 } from '@/lib/api';
-import { USE_MOCKS } from '@/services/apiClient';
+import { formatCoursePriceBadge } from '@/lib/api/courseMappers';
+import { ApiError, USE_MOCKS } from '@/services/apiClient';
 
 export interface CourseDetailPageProps {
   embedded?: boolean;
@@ -178,6 +180,83 @@ const EMBEDDED_COURSE_LABELS = {
   noReviews: 'Aucun avis pour le moment.',
   ratingSuffix: '/5',
 };
+
+/** Paid access and locked states (spec §4 access matrix, §7 Paid courses). */
+const ACCESS_STRINGS = {
+  fr: {
+    enroll: 'S’inscrire',
+    enrolled: 'Inscription confirmée. Vous pouvez désormais suivre ce cours.',
+    enrollError: 'Erreur lors de l’inscription.',
+    lockedBadge: 'Verrouillé',
+    PAYMENT_REQUIRED_title: 'Cours payant',
+    PAYMENT_REQUIRED: 'Contacter l’administration pour débloquer',
+    PAYMENT_REQUIRED_hint:
+      'Pas de paiement en ligne : réglez le cours auprès de l’administration, qui ouvrira ensuite votre accès.',
+    ACCOUNT_PENDING_title: 'Compte en cours de validation',
+    ACCOUNT_PENDING:
+      'Votre compte est en attente de validation par un administrateur. Vous pourrez vous inscrire dès sa validation.',
+    ACCOUNT_REFUSED_title: 'Compte refusé',
+    ACCOUNT_REFUSED:
+      'Votre compte a été refusé. Consultez le commentaire de l’administrateur dans votre espace compte et renvoyez vos informations.',
+    YEAR_REQUIRED_title: 'Pas encore débloquable',
+    YEAR_REQUIRED: 'Ce cours pratique est réservé aux étudiants de',
+    YEAR_REQUIRED_fallback: 'Ce cours pratique est réservé à une autre année d’études.',
+    OTHER_title: 'Accès indisponible',
+    OTHER: 'Vous ne pouvez pas suivre ce cours avec ce compte.',
+    unlockButton: 'Cours verrouillé',
+  },
+  ar: {
+    enroll: 'التسجيل',
+    enrolled: 'تم تأكيد التسجيل. يمكنك الآن متابعة هذه الدورة.',
+    enrollError: 'حدث خطأ أثناء التسجيل.',
+    lockedBadge: 'مقفل',
+    PAYMENT_REQUIRED_title: 'دورة مدفوعة',
+    PAYMENT_REQUIRED: 'تواصل مع الإدارة لفتح الدورة',
+    PAYMENT_REQUIRED_hint:
+      'لا يوجد دفع عبر الإنترنت: ادفع ثمن الدورة لدى الإدارة، وستفتح لك الوصول بعد ذلك.',
+    ACCOUNT_PENDING_title: 'الحساب قيد المراجعة',
+    ACCOUNT_PENDING: 'حسابك في انتظار مراجعة أحد المسؤولين. يمكنك التسجيل بمجرد قبوله.',
+    ACCOUNT_REFUSED_title: 'تم رفض الحساب',
+    ACCOUNT_REFUSED:
+      'تم رفض حسابك. اطلع على تعليق المسؤول في صفحة حسابك وأعد إرسال معلوماتك.',
+    YEAR_REQUIRED_title: 'غير متاحة بعد',
+    YEAR_REQUIRED: 'هذه الدورة التطبيقية مخصصة لطلبة',
+    YEAR_REQUIRED_fallback: 'هذه الدورة التطبيقية مخصصة لسنة دراسية أخرى.',
+    OTHER_title: 'الوصول غير متاح',
+    OTHER: 'لا يمكنك متابعة هذه الدورة بهذا الحساب.',
+    unlockButton: 'دورة مقفلة',
+  },
+} as const;
+
+type AccessStrings = (typeof ACCESS_STRINGS)[keyof typeof ACCESS_STRINGS];
+
+function lockedMessage(
+  reason: CourseLockedReason,
+  strings: AccessStrings,
+  academicYear: string
+): { title: string; text: string; hint?: string } {
+  switch (reason) {
+    case 'PAYMENT_REQUIRED':
+      return {
+        title: strings.PAYMENT_REQUIRED_title,
+        text: strings.PAYMENT_REQUIRED,
+        hint: strings.PAYMENT_REQUIRED_hint,
+      };
+    case 'ACCOUNT_PENDING':
+      return { title: strings.ACCOUNT_PENDING_title, text: strings.ACCOUNT_PENDING };
+    case 'ACCOUNT_REFUSED':
+      return { title: strings.ACCOUNT_REFUSED_title, text: strings.ACCOUNT_REFUSED };
+    case 'YEAR_REQUIRED':
+      return {
+        title: strings.YEAR_REQUIRED_title,
+        text: academicYear
+          ? `${strings.YEAR_REQUIRED} ${academicYear}.`
+          : strings.YEAR_REQUIRED_fallback,
+      };
+    default:
+      return { title: strings.OTHER_title, text: strings.OTHER };
+  }
+}
 
 const COURSE_OVERVIEW_LABELS = {
   objectivesAndContents: 'Objectifs et contenu',
@@ -347,7 +426,9 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
   const courseId = courseIdProp || params.courseId || params.slug;
   const navigate = useNavigate();
   const { user } = useAuth();
-  const t = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+  const locale = useLocale() === 'ar' ? 'ar' : 'fr';
+  const accessStrings = ACCESS_STRINGS[locale];
+  const t = STRINGS[locale];
 
   const isTeacher = user?.role === 'teacher';
   const studentAcademicYear = isTeacher
@@ -434,11 +515,21 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
         user?.role
       );
       updateEnrollment(updated);
-      setActionFeedback('Inscription confirmée. Vous pouvez désormais suivre ce cours.');
+      setActionFeedback(accessStrings.enrolled);
     } catch (err) {
-      setActionFeedback(
-        err instanceof Error ? err.message : 'Erreur lors de l’inscription.'
-      );
+      if (!USE_MOCKS && err instanceof ApiError && err.status === 403) {
+        // 403 PAYMENT_REQUIRED / YEAR_REQUIRED / ACCOUNT_*: reload the detail so
+        // `lockedReason` drives the locked panel instead of a raw error.
+        const refreshed = await courseQuery.refetch();
+        const reason = refreshed.data?.course.lockedReason;
+        setActionFeedback(
+          reason
+            ? null
+            : lockedMessage('PAYMENT_REQUIRED', accessStrings, course.academicYear).text
+        );
+      } else {
+        setActionFeedback(err instanceof Error ? err.message : accessStrings.enrollError);
+      }
     } finally {
       setActionLoading(false);
     }
@@ -526,13 +617,36 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
     }
   };
 
-  const isUnlocked = course
-    ? isCourseUnlockedForYear(course, studentAcademicYear, user?.role)
-    : true;
-  const isTeacherPracticalAccess = Boolean(isTeacher && course?.courseType === 'practical');
+  // Real API: the course detail says whether this viewer may follow the course
+  // (`canAccess` / `lockedReason`, D-27, D-33); the local year heuristic is mock-only.
+  const apiLockedReason: CourseLockedReason | null =
+    !USE_MOCKS && course?.canAccess === false ? course.lockedReason ?? 'FORBIDDEN' : null;
+  const lockedInfo = apiLockedReason && course
+    ? lockedMessage(apiLockedReason, accessStrings, course.academicYear)
+    : null;
+  const isUnlocked = !course || !USE_MOCKS
+    ? true
+    : isCourseUnlockedForYear(course, studentAcademicYear, user?.role);
+  const isTeacherPracticalAccess = Boolean(
+    USE_MOCKS && isTeacher && course?.courseType === 'practical'
+  );
   const enrollmentStatus = enrollment?.status || 'not_enrolled';
-  const hasAccess = (enrollmentStatus === 'access_granted' || isTeacherPracticalAccess) && isUnlocked;
+  const hasAccess =
+    !apiLockedReason &&
+    (enrollmentStatus === 'access_granted' || isTeacherPracticalAccess) &&
+    isUnlocked;
   const isPendingApproval = !isTeacherPracticalAccess && enrollmentStatus === 'pending_admin_approval';
+  // Real API: a paid course the viewer can access (granted, author, admin) enrolls like a free one.
+  const canEnrollDirectly = Boolean(course?.isFree || !USE_MOCKS);
+  const priceLabel = course
+    ? course.isFree || course.currency === 'DZD'
+      ? formatCoursePriceBadge(course.priceAmount, locale)
+      : `${course.priceAmount} ${course.currency}`
+    : '';
+  const playerPath = (lessonId: string) =>
+    course ? `/learn/${course.slug}/${lessonId}` : '/courses';
+  const resumeLessonId =
+    enrollment?.lastLessonId ?? course?.modules[0]?.lessons[0]?.id ?? null;
 
   const durationHours = course ? Math.floor(course.durationMinutes / 60) : 0;
   const durationMins = course ? course.durationMinutes % 60 : 0;
@@ -619,10 +733,14 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
               onCoverError={() => setCoverError(true)}
               action={
                 <>
-                  <span className="text-base font-bold font-mono text-brand-navy">
-                    {course.isFree ? 'Gratuit' : `${course.priceAmount} ${course.currency}`}
-                  </span>
-                  {hasAccess ? (
+                  <Badge variant={course.isFree ? 'success' : 'info'} className="tabular-nums">
+                    {priceLabel}
+                  </Badge>
+                  {lockedInfo ? (
+                    <Badge variant="warning" icon={<LockIcon className="h-3 w-3" />}>
+                      {lockedInfo.text}
+                    </Badge>
+                  ) : hasAccess ? (
                     <Button
                       variant="primary"
                       size="sm"
@@ -631,13 +749,13 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                       onClick={() => {
                         const firstLesson = course.modules[0]?.lessons[0];
                         if (firstLesson) {
-                          navigate(`/courses/${course.slug}/learn/${firstLesson.id}`);
+                          navigate(playerPath(firstLesson.id));
                         }
                       }}
                     >
                       {t.resume}
                     </Button>
-                  ) : course.isFree ? (
+                  ) : canEnrollDirectly ? (
                     <Button
                       variant="primary"
                       size="sm"
@@ -645,7 +763,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                       isLoading={actionLoading}
                       onClick={() => void handleEnrollFree()}
                     >
-                      {t.enrollFree}
+                      {course.isFree ? t.enrollFree : accessStrings.enroll}
                     </Button>
                   ) : isPendingApproval ? (
                     <Badge variant="warning" icon={<ClockIcon className="h-3 w-3" />}>
@@ -698,7 +816,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                               </a>
                             ) : (
                               <Link
-                                to={`/courses/${course.slug}/learn/${les.id}`}
+                                to={playerPath(les.id)}
                                 className="text-brand-azure hover:underline text-[11px] font-semibold shrink-0 ms-2"
                               >
                                 {t.open}
@@ -957,7 +1075,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                                   </a>
                                 ) : (
                                   <Link
-                                    to={`/courses/${course.slug}/learn/${lesson.id}`}
+                                    to={playerPath(lesson.id)}
                                     className="flex items-center justify-between gap-[var(--space-3)] px-3 sm:px-[var(--space-5)] py-[var(--space-3)] hover:bg-surface-secondary/70 origami-transition"
                                   >
                                     {lessonRow}
@@ -1221,11 +1339,12 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
               <div className="flex items-center justify-between gap-3 mb-[var(--space-4)]">
                 <div>
                   <p className="text-xs font-medium text-ink-muted">{t.modulePrice}</p>
-                  <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-navy">
-                    {course.isFree
-                      ? 'Gratuit'
-                      : `${course.priceAmount} ${course.currency}`}
-                  </p>
+                  <Badge
+                    variant={course.isFree ? 'success' : 'info'}
+                    className="mt-1.5 !text-sm sm:!text-base tabular-nums"
+                  >
+                    {priceLabel}
+                  </Badge>
                 </div>
 
                 {hasAccess && (
@@ -1240,6 +1359,11 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                     {t.pending}
                   </Badge>
                 )}
+                {lockedInfo && (
+                  <Badge variant="warning" icon={<LockIcon className="h-3.5 w-3.5" />}>
+                    {accessStrings.lockedBadge}
+                  </Badge>
+                )}
               </div>
 
               {actionFeedback && (
@@ -1251,7 +1375,27 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                 </Alert>
               )}
 
-              {!isUnlocked ? (
+              {lockedInfo ? (
+                <div className="flex flex-col gap-[var(--space-3)]">
+                  <Alert variant="warning" title={lockedInfo.title}>
+                    <span className="text-xs leading-relaxed">{lockedInfo.text}</span>
+                  </Alert>
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    fullWidth
+                    disabled
+                    leftIcon={<LockIcon className="h-4 w-4" />}
+                  >
+                    {apiLockedReason === 'PAYMENT_REQUIRED'
+                      ? accessStrings.PAYMENT_REQUIRED
+                      : accessStrings.unlockButton}
+                  </Button>
+                  {lockedInfo.hint && (
+                    <p className="text-xs text-ink-muted leading-relaxed">{lockedInfo.hint}</p>
+                  )}
+                </div>
+              ) : !isUnlocked ? (
                 <div className="flex flex-col gap-[var(--space-3)]">
                   <Alert variant="info" title="Pas encore débloquable">
                     <span className="text-xs leading-relaxed">
@@ -1277,7 +1421,10 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                     size="lg"
                     fullWidth
                     leftIcon={<PlayIcon className="h-4 w-4" />}
-                    onClick={() => navigate(`/courses/${course.slug}/learn`)}
+                    disabled={!resumeLessonId}
+                    onClick={() => {
+                      if (resumeLessonId) navigate(playerPath(resumeLessonId));
+                    }}
                   >
                     {isTeacherPracticalAccess && enrollmentStatus !== 'access_granted'
                       ? 'Ouvrir le cours pratique'
@@ -1309,14 +1456,14 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                     </Button>
                   )}
                 </div>
-              ) : course.isFree ? (
+              ) : canEnrollDirectly ? (
                 <div className="flex flex-col gap-[var(--space-3)]">
                   <Button
                     variant="primary"
                     size="lg"
                     fullWidth
                     isLoading={actionLoading}
-                    rightIcon={<ArrowRightIcon className="h-4 w-4" />}
+                    rightIcon={<ArrowRightIcon className="h-4 w-4 rtl:rotate-180" />}
                     onClick={() => void handleEnrollFree()}
                   >
                     {t.enroll}

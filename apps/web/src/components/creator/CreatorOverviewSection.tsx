@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { useLocale } from 'next-intl';
 import { Link, useNavigate } from '@/i18n/navigation';
 import {
   ArrowRightIcon,
@@ -31,6 +32,145 @@ import {
   type SplineSeriesPoint,
 } from './OverviewAnalyticsCharts';
 
+const STRINGS = {
+  fr: {
+    greeting: 'Bonjour, {name} !',
+    spaceActive: 'Votre espace créateur MedHQ est actif',
+    bullet1: 'Publiez des cours théoriques, formations pratiques, manuels et banques de QCM.',
+    bullet2: 'Animez vos sessions live et répondez directement aux questions de vos étudiants.',
+    bullet3: 'Suivez vos ventes nettes (85 % reversés) et demandez vos virements à tout moment.',
+    newCourse: 'Nouveau cours',
+    createQuiz: 'Créer un QCM',
+    pendingQuestionsTitle: 'Questions étudiants en attente',
+    pendingQuestionsSubtitle: 'Répondez directement pour enrichir la fiche publique de vos cours.',
+    seeAll: 'Tout voir',
+    allAnsweredTitle: 'Toutes les questions ont reçu une réponse',
+    allAnsweredSubtitle: 'Les nouvelles interrogations de vos étudiants apparaîtront ici.',
+    answer: 'Répondre',
+    upcomingLivesTitle: 'Prochaines sessions Live',
+    upcomingLivesSubtitle: 'Ateliers interactifs et webinaires',
+    manage: 'Gérer',
+    noSession: 'Aucune session planifiée',
+    scheduleLive: 'Planifier un live',
+    live: 'En direct',
+    scheduled: 'Planifié',
+    registeredLine: '{registered} / {max} inscrits · {duration} min',
+    donutTitle: 'Répartition pédagogique',
+    donutSubtitle: 'Complétion, scores QCM & satisfaction',
+    tabCompletion: 'Parcours',
+    tabQcm: 'QCM',
+    tabReviews: 'Avis',
+    emptyQcm: 'Les résultats QCM s’afficheront dès la première tentative enregistrée.',
+    emptyReviews: 'Les avis étudiants s’afficheront dès les premières évaluations.',
+    emptyCompletion: 'Les données de progression s’afficheront dès vos premières inscriptions.',
+    attemptOne: '{count} tentative · Taux de réessai :',
+    attemptMany: '{count} tentatives · Taux de réessai :',
+    percent: '{value} %',
+    quotedReview: '· « {comment} »',
+    activeEnrollments: 'Inscriptions actives : {count}',
+    zeroReviews: '0 avis',
+    splineTitle: 'Courbe de rétention & Scores',
+    splineSubtitleDropoff: 'Suivi leçon par leçon et identification du point de décrochage',
+    splineSubtitleQcm: 'Évolution chronologique des scores et du taux de réessai QCM',
+    tabLessons: 'Parcours leçons',
+    tabQcmScores: 'Scores QCM',
+    dropoffAt: 'Décrochage à la leçon {order} ·',
+    fullProgress: 'Progression complète (100 %) sans décrochage',
+    noProgress: 'Aucune progression active sur ce cours.',
+    avgScore: 'Score moyen :',
+    retake: '· Réessai :',
+    seeCourses: 'Voir les cours',
+    quizStudio: 'Studio QCM',
+    recentCoursesTitle: 'Vos cours récents',
+    recentCoursesSubtitle: 'Accès direct à l’éditeur de modules, leçons et supports téléchargeables.',
+    filterAll: 'Tous',
+    filterTheoretical: 'Théoriques',
+    filterPractical: 'Pratiques',
+    allCourses: 'Tous les cours',
+    thTitle: 'Intitulé du cours',
+    thFormat: 'Format · Année',
+    thProgram: 'Programme',
+    thPrice: 'Tarif',
+    thAction: 'Action',
+    practical: 'Pratique',
+    theoretical: 'Théorique',
+    programLine: '{modules} mod. · {lessons} leçons',
+    free: 'Gratuit',
+    edit: 'Éditer',
+  },
+  ar: {
+    greeting: 'مرحبًا، {name}!',
+    spaceActive: 'فضاء المنشئ الخاص بك على MedHQ مفعّل',
+    bullet1: 'انشر دروسًا نظرية وتكوينات تطبيقية وكتيّبات وبنوك أسئلة متعددة الخيارات.',
+    bullet2: 'نشّط جلساتك المباشرة وأجب مباشرة عن أسئلة طلابك.',
+    bullet3: 'تابع مبيعاتك الصافية (85 % مستحقة لك) واطلب تحويلاتك في أي وقت.',
+    newCourse: 'درس جديد',
+    createQuiz: 'إنشاء اختبار',
+    pendingQuestionsTitle: 'أسئلة الطلاب المعلّقة',
+    pendingQuestionsSubtitle: 'أجب مباشرة لإثراء الصفحة العامة لدروسك.',
+    seeAll: 'عرض الكل',
+    allAnsweredTitle: 'تمت الإجابة عن جميع الأسئلة',
+    allAnsweredSubtitle: 'ستظهر هنا الأسئلة الجديدة لطلابك.',
+    answer: 'أجب',
+    upcomingLivesTitle: 'الجلسات المباشرة القادمة',
+    upcomingLivesSubtitle: 'ورشات تفاعلية وندوات عبر الإنترنت',
+    manage: 'إدارة',
+    noSession: 'لا توجد جلسة مبرمجة',
+    scheduleLive: 'برمجة جلسة مباشرة',
+    live: 'مباشر',
+    scheduled: 'مبرمجة',
+    registeredLine: '{registered} / {max} مسجّلين · {duration} د',
+    donutTitle: 'التوزيع البيداغوجي',
+    donutSubtitle: 'الإكمال ونتائج الاختبارات والرضا',
+    tabCompletion: 'المسار',
+    tabQcm: 'الاختبارات',
+    tabReviews: 'التقييمات',
+    emptyQcm: 'ستظهر نتائج الاختبارات بعد أول محاولة مسجّلة.',
+    emptyReviews: 'ستظهر تقييمات الطلاب بعد أولى التقييمات.',
+    emptyCompletion: 'ستظهر بيانات التقدّم بعد أولى التسجيلات.',
+    attemptOne: '{count} محاولة · نسبة إعادة المحاولة:',
+    attemptMany: '{count} محاولات · نسبة إعادة المحاولة:',
+    percent: '{value} %',
+    quotedReview: '· « {comment} »',
+    activeEnrollments: 'التسجيلات النشطة: {count}',
+    zeroReviews: '0 تقييم',
+    splineTitle: 'منحنى الاحتفاظ والنتائج',
+    splineSubtitleDropoff: 'متابعة درسًا بدرس وتحديد نقطة الانقطاع',
+    splineSubtitleQcm: 'التطور الزمني للنتائج ولنسبة إعادة محاولة الاختبارات',
+    tabLessons: 'مسار الدروس',
+    tabQcmScores: 'نتائج الاختبارات',
+    dropoffAt: 'انقطاع عند الدرس {order} ·',
+    fullProgress: 'تقدّم كامل (100 %) دون انقطاع',
+    noProgress: 'لا يوجد تقدّم نشط في هذا الدرس.',
+    avgScore: 'متوسط النتيجة:',
+    retake: '· إعادة المحاولة:',
+    seeCourses: 'عرض الدروس',
+    quizStudio: 'استوديو الاختبارات',
+    recentCoursesTitle: 'دروسك الأخيرة',
+    recentCoursesSubtitle: 'وصول مباشر إلى محرّر الوحدات والدروس والموارد القابلة للتنزيل.',
+    filterAll: 'الكل',
+    filterTheoretical: 'نظرية',
+    filterPractical: 'تطبيقية',
+    allCourses: 'كل الدروس',
+    thTitle: 'عنوان الدرس',
+    thFormat: 'الصيغة · السنة',
+    thProgram: 'البرنامج',
+    thPrice: 'السعر',
+    thAction: 'إجراء',
+    practical: 'تطبيقي',
+    theoretical: 'نظري',
+    programLine: '{modules} وحدة · {lessons} دروس',
+    free: 'مجاني',
+    edit: 'تعديل',
+  },
+} as const;
+
+type StringKey = keyof (typeof STRINGS)['fr'];
+
+function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ''));
+}
+
 export interface CreatorOverviewSectionProps {
   data: CreatorOverviewData;
   teacherFirstName: string;
@@ -45,6 +185,8 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
   quizzes,
 }) => {
   const navigate = useNavigate();
+  const locale = useLocale() === 'ar' ? 'ar' : 'fr';
+  const t = (key: StringKey) => STRINGS[locale][key];
   const [courseFilter, setCourseFilter] = useState<'all' | 'theoretical' | 'practical'>('all');
   const [donutMode, setDonutMode] = useState<'completion' | 'qcm' | 'reviews'>('completion');
   const [splineMode, setSplineMode] = useState<'dropoff' | 'qcm'>('dropoff');
@@ -324,35 +466,29 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
         <div className="relative z-10 flex flex-col gap-[var(--space-4)] md:pe-40">
           <div className="max-w-2xl">
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-brand-navy leading-[1.12]">
-              Bonjour, {teacherFirstName} !
+              {fill(t('greeting'), { name: teacherFirstName })}
             </h1>
 
             <Link
               to="/teach/courses"
               className="mt-2 inline-flex items-center gap-1.5 text-sm sm:text-base font-medium text-brand-azure hover:text-brand-navy origami-transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure rounded-[var(--radius-xs)]"
             >
-              <span>Votre espace créateur MedHQ est actif</span>
+              <span>{t('spaceActive')}</span>
               <CaretRightIcon className="h-4 w-4 rtl:rotate-180" weight="bold" aria-hidden="true" />
             </Link>
 
             <ul className="mt-4 space-y-2 text-sm text-ink-secondary max-w-xl">
               <li className="flex items-start gap-2.5">
                 <span className="mt-2 h-1.5 w-1.5 rounded-full bg-brand-azure shrink-0" aria-hidden="true" />
-                <span>
-                  Publiez des cours théoriques, formations pratiques, manuels et banques de QCM.
-                </span>
+                <span>{t('bullet1')}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="mt-2 h-1.5 w-1.5 rounded-full bg-brand-azure shrink-0" aria-hidden="true" />
-                <span>
-                  Animez vos sessions live et répondez directement aux questions de vos étudiants.
-                </span>
+                <span>{t('bullet2')}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="mt-2 h-1.5 w-1.5 rounded-full bg-brand-azure shrink-0" aria-hidden="true" />
-                <span>
-                  Suivez vos ventes nettes (85 % reversés) et demandez vos virements à tout moment.
-                </span>
+                <span>{t('bullet3')}</span>
               </li>
             </ul>
           </div>
@@ -364,7 +500,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
               leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={() => navigate('/teach/courses?new=1')}
             >
-              Nouveau cours
+              {t('newCourse')}
             </Button>
             <Button
               variant="outline"
@@ -373,7 +509,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
               leftIcon={<ExamIcon className="h-4 w-4 text-brand-azure" />}
               onClick={() => navigate('/teach/quizzes?new=1')}
             >
-              Créer un QCM
+              {t('createQuiz')}
             </Button>
           </div>
         </div>
@@ -432,17 +568,17 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
             <div className="flex items-center justify-between gap-3 mb-[var(--space-4)]">
               <div>
                 <h3 className="text-lg font-bold text-ink-primary">
-                  Questions étudiants en attente
+                  {t('pendingQuestionsTitle')}
                 </h3>
                 <p className="text-xs text-ink-muted">
-                  Répondez directement pour enrichir la fiche publique de vos cours.
+                  {t('pendingQuestionsSubtitle')}
                 </p>
               </div>
               <Link
                 to="/teach/questions"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-brand-azure hover:underline shrink-0"
               >
-                <span>Tout voir</span>
+                <span>{t('seeAll')}</span>
                 <ArrowRightIcon className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -450,10 +586,10 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
             {data.pendingQuestions.length === 0 ? (
               <div className="p-[var(--space-5)] rounded-[var(--radius-sm)] bg-white/40 border border-brand-navy/10 text-center">
                 <p className="text-sm font-semibold text-ink-primary">
-                  Toutes les questions ont reçu une réponse
+                  {t('allAnsweredTitle')}
                 </p>
                 <p className="mt-1 text-xs text-ink-muted">
-                  Les nouvelles interrogations de vos étudiants apparaîtront ici.
+                  {t('allAnsweredSubtitle')}
                 </p>
               </div>
             ) : (
@@ -475,7 +611,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                         className="!min-h-[34px] !px-3 text-xs !bg-white/40 hover:!bg-white/60"
                         onClick={() => navigate('/teach/questions')}
                       >
-                        Répondre
+                        {t('answer')}
                       </Button>
                     </div>
                   </li>
@@ -495,21 +631,21 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
           <div className="relative z-10 min-w-0">
             <div className="flex items-center justify-between gap-3 mb-[var(--space-4)]">
               <div>
-                <h3 className="text-lg font-bold text-ink-primary">Prochaines sessions Live</h3>
-                <p className="text-xs text-ink-muted">Ateliers interactifs et webinaires</p>
+                <h3 className="text-lg font-bold text-ink-primary">{t('upcomingLivesTitle')}</h3>
+                <p className="text-xs text-ink-muted">{t('upcomingLivesSubtitle')}</p>
               </div>
               <Link
                 to="/teach/live-sessions"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-brand-azure hover:underline shrink-0"
               >
-                <span>Gérer</span>
+                <span>{t('manage')}</span>
                 <ArrowRightIcon className="h-3.5 w-3.5" />
               </Link>
             </div>
 
             {data.upcomingSessions.length === 0 ? (
               <div className="p-[var(--space-5)] rounded-[var(--radius-sm)] bg-white/40 border border-brand-navy/10 text-center">
-                <p className="text-sm font-semibold text-ink-primary">Aucune session planifiée</p>
+                <p className="text-sm font-semibold text-ink-primary">{t('noSession')}</p>
                 <Button
                   variant="outline"
                   size="sm"
@@ -517,7 +653,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                   leftIcon={<BroadcastIcon className="h-4 w-4" />}
                   onClick={() => navigate('/teach/live-sessions')}
                 >
-                  Planifier un live
+                  {t('scheduleLive')}
                 </Button>
               </div>
             ) : (
@@ -533,15 +669,18 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                         {session.scheduledDate} · {session.scheduledTime}
                       </span>
                       <Badge variant={session.status === 'live' ? 'success' : 'info'}>
-                        {session.status === 'live' ? 'En direct' : 'Planifié'}
+                        {session.status === 'live' ? t('live') : t('scheduled')}
                       </Badge>
                     </div>
                     <p className="text-sm font-bold text-ink-primary line-clamp-2">
                       {session.title}
                     </p>
                     <p className="mt-1 text-xs text-ink-muted font-mono tabular-nums">
-                      {session.registeredCount} / {session.maxParticipants} inscrits ·{' '}
-                      {session.durationMinutes} min
+                      {fill(t('registeredLine'), {
+                        registered: session.registeredCount,
+                        max: session.maxParticipants,
+                        duration: session.durationMinutes,
+                      })}
                     </p>
                   </li>
                 ))}
@@ -565,19 +704,19 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <h3 className="text-lg font-bold text-ink-primary">
-                  Répartition pédagogique
+                  {t('donutTitle')}
                 </h3>
                 <p className="text-xs text-ink-muted">
-                  Complétion, scores QCM &amp; satisfaction
+                  {t('donutSubtitle')}
                 </p>
               </div>
 
               <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-sm)] bg-white/40 border border-brand-navy/10">
                 {(
                   [
-                    { id: 'completion', label: 'Parcours' },
-                    { id: 'qcm', label: 'QCM' },
-                    { id: 'reviews', label: 'Avis' },
+                    { id: 'completion', label: t('tabCompletion') },
+                    { id: 'qcm', label: t('tabQcm') },
+                    { id: 'reviews', label: t('tabReviews') },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -630,19 +769,21 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
               ) : (
                 <p className="text-xs text-ink-muted text-center py-1">
                   {donutMode === 'qcm'
-                    ? 'Les résultats QCM s’afficheront dès la première tentative enregistrée.'
+                    ? t('emptyQcm')
                     : donutMode === 'reviews'
-                      ? 'Les avis étudiants s’afficheront dès les premières évaluations.'
-                      : 'Les données de progression s’afficheront dès vos premières inscriptions.'}
+                      ? t('emptyReviews')
+                      : t('emptyCompletion')}
                 </p>
               )}
 
               {donutMode === 'qcm' && analytics.quizzes.totalAttemptsCount > 0 && (
                 <p className="text-[11px] text-ink-muted font-mono tabular-nums pt-1 border-t border-brand-navy/10">
-                  {analytics.quizzes.totalAttemptsCount} tentative
-                  {analytics.quizzes.totalAttemptsCount > 1 ? 's' : ''} · Taux de réessai :{' '}
+                  {fill(
+                    analytics.quizzes.totalAttemptsCount > 1 ? t('attemptMany') : t('attemptOne'),
+                    { count: analytics.quizzes.totalAttemptsCount }
+                  )}{' '}
                   <span className="font-bold text-brand-navy">
-                    {analytics.quizzes.retakeRatePercent ?? 0} %
+                    {fill(t('percent'), { value: analytics.quizzes.retakeRatePercent ?? 0 })}
                   </span>
                 </p>
               )}
@@ -653,19 +794,25 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                     <span className="font-semibold text-brand-navy">
                       {analytics.satisfaction.recentReviews[0].studentName}
                     </span>{' '}
-                    · « {analytics.satisfaction.recentReviews[0].comment} »
+                    {fill(t('quotedReview'), {
+                      comment: analytics.satisfaction.recentReviews[0].comment,
+                    })}
                   </p>
                 </div>
               )}
 
               {donutMode === 'completion' && (
                 <p className="inline-flex items-center justify-between gap-2 text-[11px] text-ink-muted font-mono tabular-nums pt-1 border-t border-brand-navy/10">
-                  <span>Inscriptions actives : {analytics.completion.activeEnrollmentsCount}</span>
+                  <span>
+                    {fill(t('activeEnrollments'), {
+                      count: analytics.completion.activeEnrollmentsCount,
+                    })}
+                  </span>
                   <span className="inline-flex items-center gap-1 text-brand-navy font-semibold">
                     <StarIcon className="h-3 w-3 text-brand-azure" weight="fill" aria-hidden="true" />
                     {analytics.satisfaction.averageRating !== null
                       ? `${analytics.satisfaction.averageRating.toFixed(1)}/5 (${analytics.satisfaction.totalReviewsCount})`
-                      : '0 avis'}
+                      : t('zeroReviews')}
                   </span>
                 </p>
               )}
@@ -685,12 +832,12 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <h3 className="text-lg font-bold text-ink-primary">
-                  Courbe de rétention &amp; Scores
+                  {t('splineTitle')}
                 </h3>
                 <p className="text-xs text-ink-muted">
                   {splineMode === 'dropoff'
-                    ? 'Suivi leçon par leçon et identification du point de décrochage'
-                    : 'Évolution chronologique des scores et du taux de réessai QCM'}
+                    ? t('splineSubtitleDropoff')
+                    : t('splineSubtitleQcm')}
                 </p>
               </div>
 
@@ -713,8 +860,8 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                 <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-sm)] bg-white/40 border border-brand-navy/10">
                   {(
                     [
-                      { id: 'dropoff', label: 'Parcours leçons' },
-                      { id: 'qcm', label: 'Scores QCM' },
+                      { id: 'dropoff', label: t('tabLessons') },
+                      { id: 'qcm', label: t('tabQcmScores') },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -752,7 +899,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                     <p className="inline-flex items-center gap-1.5 text-amber-700 font-medium min-w-0">
                       <WarningCircleIcon className="h-3.5 w-3.5 shrink-0" weight="bold" />
                       <span className="truncate">
-                        Décrochage à la leçon {activeCourseStat.dropOffLessonOrder} ·{' '}
+                        {fill(t('dropoffAt'), { order: activeCourseStat.dropOffLessonOrder ?? '' })}{' '}
                         <span className="font-semibold">
                           {activeCourseStat.dropOffLessonTitle}
                         </span>
@@ -761,21 +908,21 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                   ) : (
                     <p className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
                       <CheckCircleIcon className="h-3.5 w-3.5 shrink-0" weight="bold" />
-                      <span>Progression complète (100 %) sans décrochage</span>
+                      <span>{t('fullProgress')}</span>
                     </p>
                   )
                 ) : (
-                  <p className="text-ink-muted">Aucune progression active sur ce cours.</p>
+                  <p className="text-ink-muted">{t('noProgress')}</p>
                 )
               ) : (
                 <p className="text-ink-secondary font-mono tabular-nums">
-                  Score moyen :{' '}
+                  {t('avgScore')}{' '}
                   <span className="font-bold text-brand-navy">
                     {analytics.quizzes.averageScorePercent !== null
                       ? `${analytics.quizzes.averageScorePercent} %`
                       : '—'}
                   </span>{' '}
-                  · Réessai :{' '}
+                  {t('retake')}{' '}
                   <span className="font-bold text-brand-navy">
                     {analytics.quizzes.retakeRatePercent !== null
                       ? `${analytics.quizzes.retakeRatePercent} %`
@@ -788,7 +935,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                 to={splineMode === 'dropoff' ? '/teach/courses' : '/teach/quizzes'}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-brand-azure hover:underline shrink-0"
               >
-                <span>{splineMode === 'dropoff' ? 'Voir les cours' : 'Studio QCM'}</span>
+                <span>{splineMode === 'dropoff' ? t('seeCourses') : t('quizStudio')}</span>
                 <ArrowRightIcon className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -807,9 +954,9 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
         <div className="relative z-10 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-[var(--space-4)]">
             <div>
-              <h3 className="text-lg font-bold text-ink-primary">Vos cours récents</h3>
+              <h3 className="text-lg font-bold text-ink-primary">{t('recentCoursesTitle')}</h3>
               <p className="text-xs text-ink-muted">
-                Accès direct à l’éditeur de modules, leçons et supports téléchargeables.
+                {t('recentCoursesSubtitle')}
               </p>
             </div>
 
@@ -817,9 +964,9 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
               <div className="inline-flex items-center gap-1 p-1 rounded-[var(--radius-sm)] bg-white/40 border border-brand-navy/10">
                 {(
                   [
-                    { id: 'all', label: 'Tous' },
-                    { id: 'theoretical', label: 'Théoriques' },
-                    { id: 'practical', label: 'Pratiques' },
+                    { id: 'all', label: t('filterAll') },
+                    { id: 'theoretical', label: t('filterTheoretical') },
+                    { id: 'practical', label: t('filterPractical') },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -845,7 +992,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                 rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                 onClick={() => navigate('/teach/courses')}
               >
-                Tous les cours
+                {t('allCourses')}
               </Button>
             </div>
           </div>
@@ -854,11 +1001,11 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-brand-navy/10 text-xs font-semibold text-ink-muted">
-                  <th className="py-2.5 pr-4">Intitulé du cours</th>
-                  <th className="py-2.5 px-3">Format · Année</th>
-                  <th className="py-2.5 px-3 text-right">Programme</th>
-                  <th className="py-2.5 px-3 text-right">Tarif</th>
-                  <th className="py-2.5 pl-3 text-right">Action</th>
+                  <th className="py-2.5 pr-4">{t('thTitle')}</th>
+                  <th className="py-2.5 px-3">{t('thFormat')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('thProgram')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('thPrice')}</th>
+                  <th className="py-2.5 pl-3 text-right">{t('thAction')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-brand-navy/10 text-sm">
@@ -869,14 +1016,17 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                       <p className="text-xs text-ink-muted">{course.specialty}</p>
                     </td>
                     <td className="py-3 px-3 text-xs text-ink-secondary whitespace-nowrap">
-                      {course.courseType === 'practical' ? 'Pratique' : 'Théorique'} ·{' '}
+                      {course.courseType === 'practical' ? t('practical') : t('theoretical')} ·{' '}
                       {course.academicYear}
                     </td>
                     <td className="py-3 px-3 text-right text-xs font-mono tabular-nums text-ink-secondary whitespace-nowrap">
-                      {course.modulesCount} mod. · {course.lessonsCount} leçons
+                      {fill(t('programLine'), {
+                        modules: course.modulesCount,
+                        lessons: course.lessonsCount,
+                      })}
                     </td>
                     <td className="py-3 px-3 text-right text-xs font-mono tabular-nums font-bold text-brand-navy whitespace-nowrap">
-                      {course.isFree ? 'Gratuit' : `${course.priceAmount} ${course.currency}`}
+                      {course.isFree ? t('free') : `${course.priceAmount} ${course.currency}`}
                     </td>
                     <td className="py-3 pl-3 text-right whitespace-nowrap">
                       <Button
@@ -885,7 +1035,7 @@ export const CreatorOverviewSection: React.FC<CreatorOverviewSectionProps> = ({
                         className="!min-h-[34px] !px-3 text-xs text-brand-azure"
                         onClick={() => navigate(`/teach/courses?edit=${course.id}`)}
                       >
-                        Éditer
+                        {t('edit')}
                       </Button>
                     </td>
                   </tr>

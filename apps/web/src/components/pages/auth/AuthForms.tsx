@@ -47,6 +47,46 @@ import type { UploadedDocumentMeta, User } from '@/types';
  * PENDING REGISTRATION CONFIRMATION CARD
  * ============================================================================ */
 
+const REQUIRED_MARK = '*';
+
+const STRINGS = {
+  fr: {
+    pendingTitle: 'Inscription en attente de validation',
+    pendingBadge: 'En attente',
+    createAccount: 'Créer un compte',
+    registerAs: 'Je m’inscris en tant que',
+    studentSectionTitle: 'Cursus universitaire & justificatif étudiant',
+    studentSectionSubtitle:
+      'Renseignez votre parcours et joignez votre carte d’étudiant pour validation.',
+    teacherSectionTitle: 'Spécialité & justificatif d’exercice (Enseignant)',
+    teacherSectionSubtitle:
+      'Indiquez votre spécialité médicale puis fournissez votre diplôme ou votre numéro de série professionnel.',
+    submitRegistration: 'Soumettre mon inscription',
+    haveAccount: 'Vous avez déjà un compte ?',
+    signIn: 'Se connecter',
+    openResetLink: 'Ouvrir le lien de réinitialisation (Mock)',
+    sendResetLink: 'Envoyer le lien de réinitialisation',
+    backToLogin: 'Retour à la connexion',
+  },
+  ar: {
+    pendingTitle: 'التسجيل في انتظار المصادقة',
+    pendingBadge: 'قيد الانتظار',
+    createAccount: 'إنشاء حساب',
+    registerAs: 'أسجّل بصفتي',
+    studentSectionTitle: 'المسار الجامعي والوثيقة الثبوتية للطالب',
+    studentSectionSubtitle: 'أدخل مسارك الدراسي وأرفق بطاقة الطالب الخاصة بك للمصادقة.',
+    teacherSectionTitle: 'التخصص ووثيقة إثبات المزاولة (أستاذ)',
+    teacherSectionSubtitle:
+      'حدّد تخصصك الطبي ثم قدّم شهادتك أو رقمك التسلسلي المهني.',
+    submitRegistration: 'إرسال طلب التسجيل',
+    haveAccount: 'لديك حساب بالفعل؟',
+    signIn: 'تسجيل الدخول',
+    openResetLink: 'فتح رابط إعادة التعيين (تجريبي)',
+    sendResetLink: 'إرسال رابط إعادة التعيين',
+    backToLogin: 'العودة إلى تسجيل الدخول',
+  },
+} as const;
+
 export interface RegistrationPendingCardProps {
   user: User;
   onClose?: () => void;
@@ -87,6 +127,7 @@ export const SignInForm: React.FC<SignInFormProps> = ({
   const { setSession } = useAuth();
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const s = STRINGS[isAr ? 'ar' : 'fr'];
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [pendingApprovalNotice, setPendingApprovalNotice] = useState<string | null>(null);
@@ -147,9 +188,9 @@ export const SignInForm: React.FC<SignInFormProps> = ({
             <div className="flex flex-col gap-[var(--space-2)]">
               <div className="flex flex-wrap items-center gap-[var(--space-2)]">
                 <p className="text-sm font-bold text-ink-primary">
-                  Inscription en attente de validation
+                  {s.pendingTitle}
                 </p>
-                <Badge variant="warning">En attente</Badge>
+                <Badge variant="warning">{s.pendingBadge}</Badge>
               </div>
               <p className="text-xs text-ink-secondary leading-relaxed">{pendingApprovalNotice}</p>
             </div>
@@ -252,7 +293,7 @@ export const SignInForm: React.FC<SignInFormProps> = ({
             className="!min-h-[28px] !px-1 font-semibold text-brand-azure hover:!bg-transparent hover:underline"
             onClick={onSwitchToSignUp}
           >
-            Créer un compte
+            {s.createAccount}
           </Button>
         </p>
       )}
@@ -351,6 +392,7 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
   onClose,
   onSwitchToSignIn,
 }) => {
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const formRef = useRef<HTMLFormElement>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -532,7 +574,7 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
 
       <div className="flex flex-col gap-[var(--space-2)]">
         <span className="text-sm font-medium text-ink-primary">
-          Je m’inscris en tant que <span className="text-brand-azure">*</span>
+          {s.registerAs} <span className="text-brand-azure">{REQUIRED_MARK}</span>
         </span>
         <Tabs
           activeId={selectedRole}
@@ -622,10 +664,10 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
         <Card variant="layered" padding="md" className="flex flex-col gap-[var(--space-4)]">
           <div>
             <h3 className="text-sm font-bold text-ink-primary">
-              Cursus universitaire & justificatif étudiant
+              {s.studentSectionTitle}
             </h3>
             <p className="text-xs text-ink-muted mt-0.5">
-              Renseignez votre parcours et joignez votre carte d’étudiant pour validation.
+              {s.studentSectionSubtitle}
             </p>
           </div>
 
@@ -672,11 +714,10 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
         <Card variant="layered" padding="md" className="flex flex-col gap-[var(--space-4)]">
           <div>
             <h3 className="text-sm font-bold text-ink-primary">
-              Spécialité & justificatif d’exercice (Enseignant)
+              {s.teacherSectionTitle}
             </h3>
             <p className="text-xs text-ink-muted mt-0.5">
-              Indiquez votre spécialité médicale puis fournissez votre diplôme ou votre numéro de
-              série professionnel.
+              {s.teacherSectionSubtitle}
             </p>
           </div>
 
@@ -727,12 +768,12 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
       )}
 
       <Button type="submit" variant="primary" size="lg" fullWidth isLoading={isSubmitting}>
-        Soumettre mon inscription
+        {s.submitRegistration}
       </Button>
 
       {onSwitchToSignIn && (
         <p className="text-center text-sm text-ink-muted pt-[var(--space-1)]">
-          Vous avez déjà un compte ?{' '}
+          {s.haveAccount}{' '}
           <Button
             type="button"
             variant="ghost"
@@ -740,7 +781,7 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
             className="!min-h-[28px] !px-1 font-semibold text-brand-azure hover:!bg-transparent hover:underline"
             onClick={onSwitchToSignIn}
           >
-            Se connecter
+            {s.signIn}
           </Button>
         </p>
       )}
@@ -767,6 +808,7 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({
   onSuccessLinkNavigate,
   onSwitchToSignIn,
 }) => {
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -822,7 +864,7 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({
                 onClick={onSuccessLinkNavigate}
                 className="inline-flex items-center gap-1 font-semibold text-brand-azure hover:underline"
               >
-                <span>Ouvrir le lien de réinitialisation (Mock)</span>
+                <span>{s.openResetLink}</span>
                 <ArrowRightIcon className="h-3.5 w-3.5" />
               </Link>
             </p>
@@ -842,7 +884,7 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({
       />
 
       <Button type="submit" variant="primary" size="lg" fullWidth isLoading={isSubmitting}>
-        Envoyer le lien de réinitialisation
+        {s.sendResetLink}
       </Button>
 
       {onSwitchToSignIn && (
@@ -854,7 +896,7 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({
             className="!min-h-[28px] !px-1 font-semibold text-brand-azure hover:!bg-transparent hover:underline"
             onClick={onSwitchToSignIn}
           >
-            Retour à la connexion
+            {s.backToLogin}
           </Button>
         </p>
       )}

@@ -2,6 +2,8 @@
 
 import React, { useId } from 'react';
 
+const REQUIRED_MARK = '*';
+
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
   helperText?: string;
@@ -25,7 +27,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
             <span>{label}</span>
             {required && (
               <span className="text-brand-azure" aria-hidden="true">
-                *
+                {REQUIRED_MARK}
               </span>
             )}
           </label>

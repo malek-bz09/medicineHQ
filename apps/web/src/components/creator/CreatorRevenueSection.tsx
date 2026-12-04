@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import React, { useMemo, useState } from 'react';
 import {
   CreditCardIcon,
@@ -21,6 +22,83 @@ import {
   type RevenueTransaction,
 } from '@/lib/api';
 
+const STRINGS = {
+  fr: {
+    title: 'Revenus & Virements',
+    subtitle: 'Consultez vos encaissements mensuels, le détail des ventes et demandez vos virements bancaires.',
+    grossTotal: 'Revenu brut cumulé',
+    euro: '€',
+    orders: 'Commandes',
+    teacherNet: 'Net enseignant (85 %)',
+    thisMonth: 'Ce mois-ci',
+    availableBalance: 'Solde disponible',
+    requestPayout: 'Demander un virement',
+    inValidation: 'En validation',
+    averageDelay: 'Délai moyen',
+    delay48h: '48h',
+    monthlyTitle: 'Évolution mensuelle des revenus',
+    monthlySubtitle: 'Répartition cours, formations et manuels (6 derniers mois)',
+    legendCourses: 'Cours',
+    legendTrainings: 'Formations',
+    legendBooks: 'Livres',
+    payoutHistory: 'Historique des virements',
+    payoutHistorySubtitle: 'Versements bancaires demandés depuis votre solde net.',
+    recentSales: 'Détail des ventes récentes',
+    recentSalesSubtitle: 'Suivi des inscriptions payantes, manuels et formations.',
+    noTransaction: 'Aucune transaction enregistrée dans cette catégorie.',
+    thDate: 'Date',
+    thContent: 'Contenu',
+    thCategory: 'Catégorie',
+    thLearner: 'Apprenant',
+    thGross: 'Brut',
+    thNet: 'Net (85 %)',
+    thStatus: 'Statut',
+    currentBalance: 'Solde disponible actuel :',
+    euroDot: '€.',
+    cancel: 'Annuler',
+    confirmPayout: 'Confirmer le virement',
+  },
+  ar: {
+    title: 'المداخيل والتحويلات',
+    subtitle: 'اطّلع على مداخيلك الشهرية وتفاصيل المبيعات واطلب تحويلاتك البنكية.',
+    grossTotal: 'إجمالي الدخل الخام',
+    euro: '€',
+    orders: 'الطلبات',
+    teacherNet: 'صافي الأستاذ (85 %)',
+    thisMonth: 'هذا الشهر',
+    availableBalance: 'الرصيد المتاح',
+    requestPayout: 'طلب تحويل',
+    inValidation: 'قيد المصادقة',
+    averageDelay: 'متوسط المدة',
+    delay48h: '48 ساعة',
+    monthlyTitle: 'التطور الشهري للمداخيل',
+    monthlySubtitle: 'توزيع الدروس والتكوينات والكتيّبات (آخر 6 أشهر)',
+    legendCourses: 'الدروس',
+    legendTrainings: 'التكوينات',
+    legendBooks: 'الكتب',
+    payoutHistory: 'سجل التحويلات',
+    payoutHistorySubtitle: 'التحويلات البنكية المطلوبة من رصيدك الصافي.',
+    recentSales: 'تفاصيل المبيعات الأخيرة',
+    recentSalesSubtitle: 'متابعة التسجيلات المدفوعة والكتيّبات والتكوينات.',
+    noTransaction: 'لا توجد معاملة مسجّلة في هذه الفئة.',
+    thDate: 'التاريخ',
+    thContent: 'المحتوى',
+    thCategory: 'الفئة',
+    thLearner: 'المتعلّم',
+    thGross: 'الخام',
+    thNet: 'الصافي (85 %)',
+    thStatus: 'الحالة',
+    currentBalance: 'الرصيد المتاح حاليًا:',
+    euroDot: '€.',
+    cancel: 'إلغاء',
+    confirmPayout: 'تأكيد التحويل',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
+
 export interface CreatorRevenueSectionProps {
   revenue: CreatorRevenueSummary;
   onRevenueRefresh: () => Promise<void>;
@@ -37,6 +115,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
   revenue,
   onRevenueRefresh,
 }) => {
+  const ui = useUi();
   const [typeFilter, setTypeFilter] = useState<'all' | RevenueTransaction['itemType']>('all');
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [payoutAmount, setPayoutAmount] = useState(
@@ -83,10 +162,10 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
     <div className="relative z-10 flex flex-col gap-[var(--space-6)] pb-[var(--space-8)]">
       <div className="max-w-3xl md:pe-40">
         <h1 className="text-2xl sm:text-3xl font-bold text-ink-primary leading-tight">
-          Revenus &amp; Virements
+          {ui.title}
         </h1>
         <p className="mt-[var(--space-1)] text-sm sm:text-base text-ink-secondary">
-          Consultez vos encaissements mensuels, le détail des ventes et demandez vos virements bancaires.
+          {ui.subtitle}
         </p>
       </div>
 
@@ -101,15 +180,15 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
         >
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <span className="block text-xs font-semibold text-ink-muted">Revenu brut cumulé</span>
+              <span className="block text-xs font-semibold text-ink-muted">{ui.grossTotal}</span>
               <TrendUpIcon className="mt-2 h-5 w-5 text-brand-azure" />
             </div>
             <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-navy leading-none">
-              {revenue.grossRevenue.toLocaleString('fr-FR')} €
+              {revenue.grossRevenue.toLocaleString('fr-FR')} {ui.euro}
             </p>
           </div>
           <div className="pt-2.5 border-t border-brand-navy/10 flex items-center justify-between gap-2 text-xs">
-            <span className="text-ink-secondary">Commandes</span>
+            <span className="text-ink-secondary">{ui.orders}</span>
             <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-navy">
               {revenue.salesCount}
             </span>
@@ -124,18 +203,18 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <span className="block text-xs font-semibold text-ink-muted">
-                Net enseignant (85 %)
+                {ui.teacherNet}
               </span>
               <WalletIcon className="mt-2 h-5 w-5 text-brand-azure" />
             </div>
             <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-navy leading-none">
-              {revenue.netRevenue.toLocaleString('fr-FR')} €
+              {revenue.netRevenue.toLocaleString('fr-FR')} {ui.euro}
             </p>
           </div>
           <div className="pt-2.5 border-t border-brand-navy/10 flex items-center justify-between gap-2 text-xs">
-            <span className="text-ink-secondary">Ce mois-ci</span>
+            <span className="text-ink-secondary">{ui.thisMonth}</span>
             <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-azure">
-              {revenue.monthRevenue.toLocaleString('fr-FR')} €
+              {revenue.monthRevenue.toLocaleString('fr-FR')} {ui.euro}
             </span>
           </div>
         </Card>
@@ -147,11 +226,11 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
         >
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <span className="block text-xs font-semibold text-ink-muted">Solde disponible</span>
+              <span className="block text-xs font-semibold text-ink-muted">{ui.availableBalance}</span>
               <CreditCardIcon className="mt-2 h-5 w-5 text-brand-azure" />
             </div>
             <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-azure leading-none">
-              {revenue.availableBalance.toLocaleString('fr-FR')} €
+              {revenue.availableBalance.toLocaleString('fr-FR')} {ui.euro}
             </p>
           </div>
           <div className="pt-2 border-t border-brand-navy/10 flex items-center justify-between gap-2">
@@ -168,7 +247,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
                 setPayoutOpen(true);
               }}
             >
-              Demander un virement
+              {ui.requestPayout}
             </Button>
           </div>
         </Card>
@@ -180,16 +259,16 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
         >
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <span className="block text-xs font-semibold text-ink-muted">En validation</span>
+              <span className="block text-xs font-semibold text-ink-muted">{ui.inValidation}</span>
               <WalletIcon className="mt-2 h-5 w-5 text-ink-muted" />
             </div>
             <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-ink-primary leading-none">
-              {revenue.pendingBalance.toLocaleString('fr-FR')} €
+              {revenue.pendingBalance.toLocaleString('fr-FR')} {ui.euro}
             </p>
           </div>
           <div className="pt-2.5 border-t border-brand-navy/10 flex items-center justify-between gap-2 text-xs">
-            <span className="text-ink-secondary">Délai moyen</span>
-            <span className="font-semibold text-ink-primary">48h</span>
+            <span className="text-ink-secondary">{ui.averageDelay}</span>
+            <span className="font-semibold text-ink-primary">{ui.delay48h}</span>
           </div>
         </Card>
       </div>
@@ -204,24 +283,24 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 mb-[var(--space-5)]">
             <div>
               <h2 className="text-lg font-bold text-ink-primary">
-                Évolution mensuelle des revenus
+                {ui.monthlyTitle}
               </h2>
               <p className="text-xs text-ink-muted">
-                Répartition cours, formations et manuels (6 derniers mois)
+                {ui.monthlySubtitle}
               </p>
             </div>
             <div className="flex items-center gap-4 text-[11px] font-medium text-ink-secondary">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-[2px] bg-brand-navy" />
-                Cours
+                {ui.legendCourses}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-[2px] bg-brand-azure" />
-                Formations
+                {ui.legendTrainings}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-[2px] bg-brand-sky" />
-                Livres
+                {ui.legendBooks}
               </span>
             </div>
           </div>
@@ -238,7 +317,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
               return (
                 <div key={pt.month} className="h-full flex flex-col items-center justify-end gap-2">
                   <span className="text-[11px] font-mono tabular-nums font-semibold text-brand-navy">
-                    {pt.total.toLocaleString('fr-FR')} €
+                    {pt.total.toLocaleString('fr-FR')} {ui.euro}
                   </span>
                   <div
                     className="w-full max-w-[46px] rounded-t-[var(--radius-xs)] overflow-hidden border border-brand-navy/10 bg-white/40 flex flex-col-reverse transition-all duration-300"
@@ -271,10 +350,10 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
           className="lg:col-span-5"
         >
           <h2 className="text-lg font-bold text-ink-primary mb-1">
-            Historique des virements
+            {ui.payoutHistory}
           </h2>
           <p className="text-xs text-ink-muted mb-[var(--space-4)]">
-            Versements bancaires demandés depuis votre solde net.
+            {ui.payoutHistorySubtitle}
           </p>
 
           <ul className="divide-y divide-brand-navy/10">
@@ -285,7 +364,7 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
               >
                 <div className="min-w-0">
                   <p className="text-sm font-bold font-mono tabular-nums text-brand-navy">
-                    {payout.amount.toLocaleString('fr-FR')} €
+                    {payout.amount.toLocaleString('fr-FR')} {ui.euro}
                   </p>
                   <p className="text-xs text-ink-secondary truncate">{payout.methodLabel}</p>
                   <p className="text-[11px] font-mono tabular-nums text-ink-muted">
@@ -305,9 +384,9 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
       <Card variant="glass" padding="md">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-[var(--space-4)]">
           <div>
-            <h2 className="text-lg font-bold text-ink-primary">Détail des ventes récentes</h2>
+            <h2 className="text-lg font-bold text-ink-primary">{ui.recentSales}</h2>
             <p className="text-xs text-ink-muted">
-              Suivi des inscriptions payantes, manuels et formations.
+              {ui.recentSalesSubtitle}
             </p>
           </div>
 
@@ -340,20 +419,20 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
 
         {filteredTransactions.length === 0 ? (
           <p className="py-6 text-center text-sm text-ink-muted">
-            Aucune transaction enregistrée dans cette catégorie.
+            {ui.noTransaction}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-brand-navy/10 text-xs font-semibold text-ink-muted">
-                  <th className="py-2.5 pr-4">Date</th>
-                  <th className="py-2.5 px-3">Contenu</th>
-                  <th className="py-2.5 px-3">Catégorie</th>
-                  <th className="py-2.5 px-3">Apprenant</th>
-                  <th className="py-2.5 px-3 text-right">Brut</th>
-                  <th className="py-2.5 px-3 text-right">Net (85 %)</th>
-                  <th className="py-2.5 pl-3 text-right">Statut</th>
+                  <th className="py-2.5 pr-4">{ui.thDate}</th>
+                  <th className="py-2.5 px-3">{ui.thContent}</th>
+                  <th className="py-2.5 px-3">{ui.thCategory}</th>
+                  <th className="py-2.5 px-3">{ui.thLearner}</th>
+                  <th className="py-2.5 px-3 text-right">{ui.thGross}</th>
+                  <th className="py-2.5 px-3 text-right">{ui.thNet}</th>
+                  <th className="py-2.5 pl-3 text-right">{ui.thStatus}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-brand-navy/10 text-sm">
@@ -370,10 +449,10 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
                       {tx.buyerName}
                     </td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums text-xs text-ink-secondary whitespace-nowrap">
-                      {tx.grossAmount.toLocaleString('fr-FR')} €
+                      {tx.grossAmount.toLocaleString('fr-FR')} {ui.euro}
                     </td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums font-bold text-brand-navy whitespace-nowrap">
-                      {tx.netAmount.toLocaleString('fr-FR')} €
+                      {tx.netAmount.toLocaleString('fr-FR')} {ui.euro}
                     </td>
                     <td className="py-3 pl-3 text-right whitespace-nowrap">
                       <Badge variant={tx.status === 'paid' ? 'success' : 'warning'}>
@@ -392,9 +471,9 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
       <Dialog open={payoutOpen} onOpenChange={setPayoutOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Demander un virement</DialogTitle>
+            <DialogTitle>{ui.requestPayout}</DialogTitle>
             <DialogDescription>
-              Solde disponible actuel : {revenue.availableBalance.toLocaleString('fr-FR')} €.
+              {ui.currentBalance} {revenue.availableBalance.toLocaleString('fr-FR')} {ui.euroDot}
             </DialogDescription>
           </DialogHeader>
 
@@ -430,10 +509,10 @@ export const CreatorRevenueSection: React.FC<CreatorRevenueSectionProps> = ({
 
             <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
               <Button type="button" variant="outline" onClick={() => setPayoutOpen(false)}>
-                Annuler
+                {ui.cancel}
               </Button>
               <Button type="submit" variant="primary" isLoading={payoutLoading}>
-                Confirmer le virement
+                {ui.confirmPayout}
               </Button>
             </div>
           </form>

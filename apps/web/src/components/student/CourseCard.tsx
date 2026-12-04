@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import {
   BookOpenIcon,
@@ -19,6 +20,30 @@ import {
   type Course,
   type Enrollment,
 } from '@/lib/api';
+import { formatCoursePriceBadge } from '@/lib/api/courseMappers';
+
+const STRINGS = {
+  fr: {
+    min: 'min',
+    noLessons: 'Aucune leçon disponible.',
+    notUnlockable: 'Pas encore débloquable',
+    practicalReservedFor: 'Cours pratique réservé au niveau',
+    practical: 'Pratique',
+    theoretical: 'Théorique',
+    percentDone: '% terminé',
+    pendingApproval: 'En attente d’approbation',
+  },
+  ar: {
+    min: 'دقيقة',
+    noLessons: 'لا توجد دروس متاحة.',
+    notUnlockable: 'غير متاح بعد',
+    practicalReservedFor: 'درس تطبيقي مخصص لمستوى',
+    practical: 'تطبيقي',
+    theoretical: 'نظري',
+    percentDone: '% مكتمل',
+    pendingApproval: 'في انتظار الموافقة',
+  },
+} as const;
 
 export interface CourseCardProps {
   course: Course;
@@ -52,6 +77,8 @@ export const CourseCard: React.FC<CourseCardProps> = ({
   onSelect,
 }) => {
   const { user } = useAuth();
+  const locale = useLocale();
+  const t = STRINGS[locale === 'ar' ? 'ar' : 'fr'];
   const [imgError, setImgError] = useState(false);
   const [isLessonsExpanded, setIsLessonsExpanded] = useState(false);
   const coverUrl = resolveAssetUrl(course.coverUrl);
@@ -60,9 +87,15 @@ export const CourseCard: React.FC<CourseCardProps> = ({
   const isTeacher = user?.role === 'teacher';
   const isUnlocked = isCourseUnlockedForYear(course, studentAcademicYear, user?.role);
 
-  const priceLabel = course.isFree
-    ? 'Gratuit'
-    : `${course.priceAmount} ${course.currency}`;
+  const priceLabel =
+    course.isFree || course.currency === 'DZD'
+      ? formatCoursePriceBadge(course.priceAmount, locale)
+      : `${course.priceAmount} ${course.currency}`;
+  const priceBadge = (
+    <Badge variant={course.isFree ? 'success' : 'info'} className="tabular-nums">
+      {priceLabel}
+    </Badge>
+  );
 
   const progress = enrollment
     ? computeCourseProgress(enrollment.completedLessonIds, course.lessonsCount)
@@ -167,7 +200,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
                           <span className="min-w-0 truncate">{lesson.title}</span>
                           {lesson.durationMinutes > 0 && (
                             <span className="shrink-0 text-[10px] text-ink-muted">
-                              {lesson.durationMinutes} min
+                              {lesson.durationMinutes} {t.min}
                             </span>
                           )}
                         </li>
@@ -177,7 +210,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-ink-muted">Aucune leçon disponible.</p>
+              <p className="text-xs text-ink-muted">{t.noLessons}</p>
             )}
           </div>
         )}
@@ -205,10 +238,10 @@ export const CourseCard: React.FC<CourseCardProps> = ({
               aria-hidden="true"
             />
             <p className="text-sm font-bold text-ink-primary">
-              Pas encore débloquable
+              {t.notUnlockable}
             </p>
             <p className="mt-1 text-xs font-medium text-ink-secondary max-w-[230px]">
-              Cours pratique réservé au niveau {course.academicYear}
+              {t.practicalReservedFor} {course.academicYear}
             </p>
           </div>
         )}
@@ -248,14 +281,14 @@ export const CourseCard: React.FC<CourseCardProps> = ({
                   variant="info"
                   icon={<StethoscopeIcon className="h-3 w-3" />}
                 >
-                  Pratique
+                  {t.practical}
                 </Badge>
               ) : (
                 <Badge
                   variant="neutral"
                   icon={<BookOpenIcon className="h-3 w-3" />}
                 >
-                  Théorique
+                  {t.theoretical}
                 </Badge>
               )}
             </div>
@@ -277,7 +310,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-ink-secondary">
-                    {progress.percentage}% terminé
+                    {progress.percentage}{t.percentDone}
                   </span>
                 </div>
                 <Progress value={progress.percentage} className="h-1.5" />
@@ -286,34 +319,23 @@ export const CourseCard: React.FC<CourseCardProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
                   <LockIcon className="h-3.5 w-3.5 shrink-0" />
-                  <span>Pas encore débloquable</span>
+                  <span>{t.notUnlockable}</span>
                 </span>
-                <span className="text-xs font-bold font-[var(--font-mono)] tabular-nums text-ink-muted">
-                  {priceLabel}
-                </span>
+                {priceBadge}
               </div>
             ) : enrollment?.status === 'pending_admin_approval' ? (
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="warning" icon={<ClockIcon className="h-3 w-3" />}>
-                  En attente d’approbation
+                  {t.pendingApproval}
                 </Badge>
-                <span className="text-xs font-bold font-[var(--font-mono)] tabular-nums text-ink-primary">
-                  {priceLabel}
-                </span>
+                {priceBadge}
               </div>
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-ink-muted">
                   {isTeacher && isPractical ? 'Accès enseignant' : course.academicYear}
                 </span>
-                <span
-                  className={[
-                    'text-sm font-bold font-[var(--font-mono)] tabular-nums',
-                    course.isFree ? 'text-brand-azure' : 'text-brand-navy',
-                  ].join(' ')}
-                >
-                  {priceLabel}
-                </span>
+                {priceBadge}
               </div>
             )}
           </div>

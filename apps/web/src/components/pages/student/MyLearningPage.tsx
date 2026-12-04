@@ -31,11 +31,19 @@ import {
   type MyLearningData,
 } from '@/lib/api';
 
+const STRINGS = {
+  fr: { retry: 'Réessayer', percent: '%' },
+  ar: { retry: 'إعادة المحاولة', percent: '%' },
+} as const;
+
+const inParens = (value: string) => `(${value})`;
+
 export const MyLearningPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const t = STRINGS[isAr ? 'ar' : 'fr'];
 
   const [data, setData] = useState<MyLearningData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -47,30 +55,38 @@ export const MyLearningPage: React.FC = () => {
     : user?.academicLevel || 'DFASM2 (5e année)';
   const studentFirstName = user?.firstName || (isAr ? 'طالبنا' : 'Étudiant');
 
+  const fetchMyLearning = useCallback(
+    () =>
+      getMyLearningData()
+        .then((res) => {
+          setData(res);
+        })
+        .catch((err: unknown) => {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Impossible de charger vos cours pour le moment.'
+          );
+        })
+        .finally(() => {
+          setIsLoading(false);
+        }),
+    []
+  );
+
   const loadMyLearning = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    try {
-      const res = await getMyLearningData();
-      setData(res);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de charger vos cours pour le moment.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    await fetchMyLearning();
+  }, [fetchMyLearning]);
 
   useEffect(() => {
     if (isTeacher) {
       navigate('/teach', { replace: true });
       return;
     }
-    void loadMyLearning();
-  }, [isTeacher, loadMyLearning, navigate]);
+    void fetchMyLearning();
+  }, [isTeacher, fetchMyLearning, navigate]);
 
   const continueProgress = data?.continueLearning
     ? computeCourseProgress(
@@ -208,7 +224,7 @@ export const MyLearningPage: React.FC = () => {
                 leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
                 onClick={() => void loadMyLearning()}
               >
-                Réessayer
+                {t.retry}
               </Button>
             }
           >
@@ -262,7 +278,7 @@ export const MyLearningPage: React.FC = () => {
                           {data.continueLearning.lesson.title}
                         </span>
                         <span className="text-xs text-ink-muted shrink-0">
-                          ({LESSON_TYPE_LABELS[data.continueLearning.lesson.type]})
+                          {inParens(LESSON_TYPE_LABELS[data.continueLearning.lesson.type])}
                         </span>
                       </div>
 
@@ -270,7 +286,7 @@ export const MyLearningPage: React.FC = () => {
                       <div className="mt-[var(--space-4)] max-w-md">
                         <div className="flex items-center justify-between text-xs mb-1.5">
                           <span className="font-semibold text-ink-secondary">
-                            {continueProgress.percentage}% {isAr ? 'مكتمل' : 'terminé'}
+                            {continueProgress.percentage}{t.percent} {isAr ? 'مكتمل' : 'terminé'}
                           </span>
                         </div>
                         <Progress value={continueProgress.percentage} className="h-1.5" />
@@ -283,7 +299,7 @@ export const MyLearningPage: React.FC = () => {
                           leftIcon={<PlayIcon className="h-4 w-4" />}
                           onClick={() =>
                             navigate(
-                              `/courses/${data.continueLearning!.course.slug}/learn/${data.continueLearning!.lesson.id}`
+                              `/learn/${encodeURIComponent(data.continueLearning!.course.slug)}/${encodeURIComponent(data.continueLearning!.lesson.id)}`
                             )
                           }
                         >

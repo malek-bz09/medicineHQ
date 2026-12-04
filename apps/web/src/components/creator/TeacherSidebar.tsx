@@ -18,6 +18,19 @@ import {
 } from '@phosphor-icons/react';
 import { MedHQLogo } from '@/components/ui';
 
+const STRINGS = {
+  fr: {
+    brand: 'MedHQ',
+  },
+  ar: {
+    brand: 'MedHQ',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
+
 export type CreatorSectionId =
   | 'overview'
   | 'courses'
@@ -136,6 +149,7 @@ export const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
   onExpandedChange,
   onSignOut,
 }) => {
+  const ui = useUi();
   const [isHovered, setIsHovered] = useState(false);
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -175,7 +189,7 @@ export const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                 isHovered ? 'opacity-100' : 'opacity-0 pointer-events-none w-0',
               ].join(' ')}
             >
-              MedHQ
+              {ui.brand}
             </span>
           </Link>
         </div>

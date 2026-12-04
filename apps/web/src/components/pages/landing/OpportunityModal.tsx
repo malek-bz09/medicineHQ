@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useLocale } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -40,6 +41,11 @@ interface OpportunityModalProps {
   onCreated: (created: Opportunity) => void;
 }
 
+const STRINGS = {
+  fr: { cancel: 'Annuler', publish: 'Publier l’opportunité' },
+  ar: { cancel: 'إلغاء', publish: 'نشر الفرصة' },
+} as const;
+
 export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   isOpen,
   onClose,
@@ -47,6 +53,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   defaultAuthorRole = 'teacher',
   onCreated,
 }) => {
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const [submitError, setSubmitError] = React.useState<string | null>(null);
 
   const {
@@ -105,7 +112,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            Annuler
+            {s.cancel}
           </Button>
           <Button
             type="submit"
@@ -113,7 +120,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
             variant="primary"
             isLoading={isSubmitting}
           >
-            Publier l’opportunité
+            {s.publish}
           </Button>
         </>
       }

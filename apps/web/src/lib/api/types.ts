@@ -1,4 +1,5 @@
 import type { CreateOpportunityPayload, Opportunity, OpportunityType } from '@/types';
+import type { CourseLockedReason } from '@mhq/contracts';
 
 export type CourseType = 'theoretical' | 'practical';
 
@@ -121,6 +122,10 @@ export interface Course {
   qna: CourseQuestionAnswer[];
   reviewsEnabled: boolean;
   reviews: CourseReview[];
+  /** Detail only (GET /courses/:slug): whether this viewer may enroll and follow the course. */
+  canAccess?: boolean;
+  /** Detail only: why `canAccess` is false (spec §4 access matrix, §7 Paid courses). */
+  lockedReason?: CourseLockedReason | null;
 }
 
 export interface Enrollment {

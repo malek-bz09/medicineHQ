@@ -22,6 +22,7 @@ import {
 } from '@phosphor-icons/react';
 import { Avatar, MedHQLogo, StickyFilterHeader } from '@/components/ui';
 import { LanguageSwitch } from './LanguageSwitch';
+import { StatusBanner } from './StatusBanner';
 import { StudentSidebar } from './StudentSidebar';
 import {
   DropdownMenu,
@@ -511,6 +512,7 @@ export const StudentShell: React.FC<StudentShellProps> = ({
                   fullHeightContent ? 'md:flex md:flex-col' : '',
                 ].join(' ')}
               >
+                <StatusBanner />
                 {children}
               </div>
             </div>

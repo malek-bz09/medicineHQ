@@ -98,6 +98,10 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     approve: 'Approuver',
     suspend: 'Suspendre',
     reason: 'Motif obligatoire',
+    colon: ':',
+    quizIncluded: 'QCM inclus',
+    openParen: '(',
+    closeParen: ')',
     cancel: 'Annuler',
     confirm: 'Confirmer',
     success: 'Action effectuée avec succès.',
@@ -209,6 +213,10 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     approve: 'موافقة',
     suspend: 'إيقاف',
     reason: 'السبب مطلوب',
+    colon: ':',
+    quizIncluded: 'اختبارات متضمّنة',
+    openParen: '(',
+    closeParen: ')',
     cancel: 'إلغاء',
     confirm: 'تأكيد',
     success: 'تم تنفيذ الإجراء بنجاح.',
@@ -486,6 +494,10 @@ const OPPORTUNITY_SEED: DemoOpportunity[] = [
     status: 'published',
   },
 ];
+
+/** Demo data for the paid-access grant form (names and titles, not UI strings). */
+const ACCESS_DEMO_STUDENTS = ['Yasmine Belkacem', 'Sofiane Kaci', 'Nour Saïdi'];
+const ACCESS_DEMO_COURSES = ['ECG pratique', 'Neurologie clinique', 'Urgences pédiatriques'];
 
 const DEMO_ADMINS: DemoAdmin[] = [
   {
@@ -1108,7 +1120,7 @@ function CoursesSection({
                       <p className="font-bold text-ink-primary">{course.title}</p>
                       {course.statusReason && (
                         <p className="mt-1.5 rounded-[var(--radius-xs)] border border-amber-300/60 bg-amber-50/80 px-2 py-1 text-xs text-amber-900">
-                          {t('reason')}: {course.statusReason}
+                          {t('reason')}{t('colon')} {course.statusReason}
                         </p>
                       )}
                     </td>
@@ -1199,7 +1211,7 @@ function CoursesSection({
                             <h4 className="mb-2 text-sm font-bold text-ink-primary">{t('quizzes')}</h4>
                             <div className="rounded-[var(--radius-sm)] border border-line-subtle bg-surface-primary p-3">
                               <p className="text-sm font-semibold font-mono text-brand-navy">
-                                {course.quizCount} QCM inclus
+                                {course.quizCount} {t('quizIncluded')}
                               </p>
                             </div>
                           </div>
@@ -1288,7 +1300,7 @@ function OpportunitiesSection({
                     <p className="font-bold text-ink-primary">{opportunity.title}</p>
                     {opportunity.statusReason && (
                       <p className="mt-1.5 rounded-[var(--radius-xs)] border border-amber-300/60 bg-amber-50/80 px-2 py-1 text-xs text-amber-900">
-                        {t('reason')}: {opportunity.statusReason}
+                        {t('reason')}{t('colon')} {opportunity.statusReason}
                       </p>
                     )}
                   </td>
@@ -1409,9 +1421,9 @@ function AccessSection({
               className="mt-1.5 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-default bg-surface-primary px-3 text-sm text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-azure"
             >
               <option value="">—</option>
-              <option>Yasmine Belkacem</option>
-              <option>Sofiane Kaci</option>
-              <option>Nour Saïdi</option>
+              {ACCESS_DEMO_STUDENTS.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
             </select>
           </label>
           <label className="block min-w-0 text-sm font-medium text-ink-primary">
@@ -1422,9 +1434,9 @@ function AccessSection({
               className="mt-1.5 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-default bg-surface-primary px-3 text-sm text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-azure"
             >
               <option value="">—</option>
-              <option>ECG pratique</option>
-              <option>Neurologie clinique</option>
-              <option>Urgences pédiatriques</option>
+              {ACCESS_DEMO_COURSES.map((title) => (
+                <option key={title}>{title}</option>
+              ))}
             </select>
           </label>
         </div>
@@ -2079,7 +2091,9 @@ function TeamSection({
           <DialogHeader>
             <DialogTitle>{t('confirmTitle')}</DialogTitle>
             <DialogDescription>
-              {suspendTarget?.name} ({suspendTarget?.email})
+              {suspendTarget?.name} {t('openParen')}
+              {suspendTarget?.email}
+              {t('closeParen')}
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">

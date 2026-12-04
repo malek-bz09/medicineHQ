@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import React, { useMemo, useState } from 'react';
 import {
   BookBookmarkIcon,
@@ -53,6 +54,49 @@ import {
   MEDICAL_SPECIALTIES,
 } from '@/services/mocks/mockData';
 
+const STRINGS = {
+  fr: {
+    noPublication: 'Aucune publication pour le moment',
+    noPublicationHint: 'Ajoutez votre premier contenu pour le rendre accessible à la communauté MedHQ.',
+    pages: 'pages',
+    isbn: 'ISBN :',
+    distributions: 'diffusions',
+    edit: 'Modifier',
+    parenOpen: '(',
+    hoursParenClose: 'h)',
+    seats: 'places',
+    cmeCredits: 'h DPC / Crédits',
+    totalDuration: 'Durée totale :',
+    hours: 'h',
+    enrolledPractitioners: 'praticiens inscrits',
+    formHint: 'Renseignez les détails académiques, modalités d’accès et tarification.',
+    cancel: 'Annuler',
+    save: 'Enregistrer',
+  },
+  ar: {
+    noPublication: 'لا توجد منشورات حاليًا',
+    noPublicationHint: 'أضف أول محتوى لك لإتاحته لمجتمع MedHQ.',
+    pages: 'صفحة',
+    isbn: 'ISBN:',
+    distributions: 'نسخة موزّعة',
+    edit: 'تعديل',
+    parenOpen: '(',
+    hoursParenClose: 'سا)',
+    seats: 'مقاعد',
+    cmeCredits: 'سا تكوين مستمر / أرصدة',
+    totalDuration: 'المدة الإجمالية:',
+    hours: 'سا',
+    enrolledPractitioners: 'ممارسين مسجّلين',
+    formHint: 'املأ التفاصيل الأكاديمية وطرق الوصول والتسعير.',
+    cancel: 'إلغاء',
+    save: 'حفظ',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
+
 export type PublicationMode = 'books' | 'practical' | 'professional';
 
 export interface CreatorPublicationsSectionProps {
@@ -76,6 +120,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
   onPracticalChange,
   onProfessionalChange,
 }) => {
+  const ui = useUi();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | PublicationStatus>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -369,10 +414,10 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
         <Card variant="layered" padding="lg" className="text-center">
           <EmptyIcon className="h-9 w-9 text-brand-azure mx-auto mb-3" />
           <h2 className="text-lg font-bold text-ink-primary">
-            Aucune publication pour le moment
+            {ui.noPublication}
           </h2>
           <p className="mt-1 text-sm text-ink-muted max-w-md mx-auto">
-            Ajoutez votre premier contenu pour le rendre accessible à la communauté MedHQ.
+            {ui.noPublicationHint}
           </p>
           <Button
             variant="primary"
@@ -403,9 +448,9 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                     <h3 className="text-lg font-bold text-ink-primary">{book.title}</h3>
                     <p className="mt-0.5 text-sm text-ink-secondary">{book.subtitle}</p>
                     <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-ink-muted">
-                      <span>{book.pagesCount} pages</span>
-                      <span>ISBN : {book.isbn}</span>
-                      <span>{book.salesCount} diffusions</span>
+                      <span>{book.pagesCount} {ui.pages}</span>
+                      <span>{ui.isbn} {book.isbn}</span>
+                      <span>{book.salesCount} {ui.distributions}</span>
                       <span className="font-bold text-brand-navy">
                         {book.isFree ? 'Gratuit' : `${book.priceAmount} ${book.currency}`}
                       </span>
@@ -419,7 +464,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                       leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                       onClick={() => openEditBook(book)}
                     >
-                      Modifier
+                      {ui.edit}
                     </Button>
                     <Button
                       variant="ghost"
@@ -476,11 +521,11 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                       </span>
                       <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                         <CalendarBlankIcon className="h-3.5 w-3.5 text-brand-azure" />
-                        {item.sessionDate} ({item.durationHours}h)
+                        {item.sessionDate} {ui.parenOpen}{item.durationHours}{ui.hoursParenClose}
                       </span>
                       <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                         <UsersIcon className="h-3.5 w-3.5" />
-                        {item.seatsBooked} / {item.seatsTotal} places
+                        {item.seatsBooked} / {item.seatsTotal} {ui.seats}
                       </span>
                       <span className="font-bold font-mono tabular-nums text-brand-navy">
                         {item.isFree ? 'Gratuit' : `${item.priceAmount} ${item.currency}`}
@@ -495,7 +540,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                       leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                       onClick={() => openEditPractical(item)}
                     >
-                      Modifier
+                      {ui.edit}
                     </Button>
                     <Button
                       variant="ghost"
@@ -550,9 +595,9 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                     <h3 className="text-lg font-bold text-ink-primary">{item.title}</h3>
                     <p className="mt-1 text-sm text-ink-secondary">{item.summary}</p>
                     <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-ink-muted">
-                      <span>{item.cmeCreditsHours}h DPC / Crédits</span>
-                      <span>Durée totale : {item.durationHours}h</span>
-                      <span>{item.enrolledCount} praticiens inscrits</span>
+                      <span>{item.cmeCreditsHours}{ui.cmeCredits}</span>
+                      <span>{ui.totalDuration} {item.durationHours}{ui.hours}</span>
+                      <span>{item.enrolledCount} {ui.enrolledPractitioners}</span>
                       <span className="font-bold text-brand-navy">
                         {item.isFree ? 'Gratuit' : `${item.priceAmount} ${item.currency}`}
                       </span>
@@ -566,7 +611,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
                       leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                       onClick={() => openEditProfessional(item)}
                     >
-                      Modifier
+                      {ui.edit}
                     </Button>
                     <Button
                       variant="ghost"
@@ -612,7 +657,7 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
           <DialogHeader>
             <DialogTitle>{ctaLabel}</DialogTitle>
             <DialogDescription>
-              Renseignez les détails académiques, modalités d’accès et tarification.
+              {ui.formHint}
             </DialogDescription>
           </DialogHeader>
 
@@ -789,10 +834,10 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
 
             <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                Annuler
+                {ui.cancel}
               </Button>
               <Button type="submit" variant="primary" isLoading={saving}>
-                Enregistrer
+                {ui.save}
               </Button>
             </div>
           </form>

@@ -61,7 +61,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
 }) => {
   const { user, signOut } = useAuth();
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
+  const [scrollDetected, setIsScrolled] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -69,10 +69,10 @@ export const AdminShell: React.FC<AdminShellProps> = ({
   const isAr = locale === 'ar';
   const hasHeaderBlock = Boolean(sectionTitle || sectionSubtitle || headerAction || filterBar);
   const shouldStickHeader = stickyHeader ?? Boolean(filterBar);
+  const isScrolled = shouldStickHeader && scrollDetected;
 
   useEffect(() => {
     if (!shouldStickHeader) {
-      setIsScrolled(false);
       return;
     }
 

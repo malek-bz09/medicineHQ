@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLocale } from 'next-intl';
 import { useNavigate } from '@/i18n/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -61,7 +62,49 @@ const STEPS = [
   { id: 3, title: 'Justificatifs officiels', icon: SealCheckIcon },
 ] as const;
 
+const STRINGS = {
+  fr: {
+    stepLabel: (id: number) => `Étape ${id}/3`,
+    resubmit:
+      'Mettez à jour vos informations et déposez un justificatif lisible et à jour pour que notre équipe réexamine votre demande.',
+    step1Title: '01. Informations personnelles',
+    step1Subtitle: 'Ces informations figurent sur votre attestation de profil MedHQ.',
+    continueUniversity: 'Continuer vers l’université',
+    step2Title: '02. Rattachement universitaire & spécialité',
+    step2Subtitle: 'Permet d’adapter les modules de cours et de vérifier votre établissement.',
+    back: 'Retour',
+    continueDocuments: 'Continuer vers les justificatifs',
+    step3Title: '03. Justificatifs & Vérification',
+    summaryTitle: 'Récapitulatif de votre demande',
+    identity: 'Identité :',
+    university: 'Université :',
+    level: 'Niveau / Titre :',
+    specialty: 'Spécialité :',
+    submit: 'Soumettre mon dossier',
+  },
+  ar: {
+    stepLabel: (id: number) => `الخطوة ${id}/3`,
+    resubmit:
+      'حدّث معلوماتك وأرفق وثيقة ثبوتية واضحة ومحدّثة حتى يعيد فريقنا دراسة طلبك.',
+    step1Title: '01. المعلومات الشخصية',
+    step1Subtitle: 'تظهر هذه المعلومات في شهادة ملفك الشخصي على MedHQ.',
+    continueUniversity: 'المتابعة نحو الجامعة',
+    step2Title: '02. الانتماء الجامعي والتخصص',
+    step2Subtitle: 'يسمح بتكييف وحدات الدروس والتحقق من مؤسستك.',
+    back: 'رجوع',
+    continueDocuments: 'المتابعة نحو الوثائق الثبوتية',
+    step3Title: '03. الوثائق الثبوتية والتحقق',
+    summaryTitle: 'ملخص طلبك',
+    identity: 'الهوية:',
+    university: 'الجامعة:',
+    level: 'المستوى / الصفة:',
+    specialty: 'التخصص:',
+    submit: 'إرسال ملفي',
+  },
+} as const;
+
 export const OnboardingPage: React.FC = () => {
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const navigate = useNavigate();
   const { user, updateUser } = useAuth();
 
@@ -228,7 +271,7 @@ export const OnboardingPage: React.FC = () => {
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-ink-muted tabular-nums">
-                      Étape {item.id}/3
+                      {s.stepLabel(item.id)}
                     </p>
                     <p className="text-sm font-semibold text-ink-primary truncate">
                       {item.title}
@@ -244,7 +287,7 @@ export const OnboardingPage: React.FC = () => {
         <Card variant="folded" padding="lg">
           {user?.status === 'refused' && (
             <Alert variant="warning" title="Nouvelle soumission de dossier" className="mb-[var(--space-5)]">
-              Mettez à jour vos informations et déposez un justificatif lisible et à jour pour que notre équipe réexamine votre demande.
+              {s.resubmit}
             </Alert>
           )}
 
@@ -261,10 +304,10 @@ export const OnboardingPage: React.FC = () => {
                 <div className="flex items-center justify-between gap-2 pb-[var(--space-3)] border-b border-line-subtle">
                   <div>
                     <h2 className="text-xl font-bold text-ink-primary">
-                      01. Informations personnelles
+                      {s.step1Title}
                     </h2>
                     <p className="text-sm text-ink-muted">
-                      Ces informations figurent sur votre attestation de profil MedHQ.
+                      {s.step1Subtitle}
                     </p>
                   </div>
                   <Badge variant="info">
@@ -313,7 +356,7 @@ export const OnboardingPage: React.FC = () => {
                     rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                     onClick={() => void handleNextStep()}
                   >
-                    Continuer vers l’université
+                    {s.continueUniversity}
                   </Button>
                 </div>
               </div>
@@ -324,10 +367,10 @@ export const OnboardingPage: React.FC = () => {
               <div className="flex flex-col gap-[var(--space-5)]">
                 <div className="pb-[var(--space-3)] border-b border-line-subtle">
                   <h2 className="text-xl font-bold text-ink-primary">
-                    02. Rattachement universitaire & spécialité
+                    {s.step2Title}
                   </h2>
                   <p className="text-sm text-ink-muted">
-                    Permet d’adapter les modules de cours et de vérifier votre établissement.
+                    {s.step2Subtitle}
                   </p>
                 </div>
 
@@ -392,7 +435,7 @@ export const OnboardingPage: React.FC = () => {
                     leftIcon={<ArrowLeftIcon className="h-4 w-4" />}
                     onClick={() => setStep(1)}
                   >
-                    Retour
+                    {s.back}
                   </Button>
                   <Button
                     type="button"
@@ -400,7 +443,7 @@ export const OnboardingPage: React.FC = () => {
                     rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                     onClick={() => void handleNextStep()}
                   >
-                    Continuer vers les justificatifs
+                    {s.continueDocuments}
                   </Button>
                 </div>
               </div>
@@ -411,7 +454,7 @@ export const OnboardingPage: React.FC = () => {
               <div className="flex flex-col gap-[var(--space-5)]">
                 <div className="pb-[var(--space-3)] border-b border-line-subtle">
                   <h2 className="text-xl font-bold text-ink-primary">
-                    03. Justificatifs & Vérification
+                    {s.step3Title}
                   </h2>
                   <p className="text-sm text-ink-muted">
                     {isTeacher
@@ -436,27 +479,27 @@ export const OnboardingPage: React.FC = () => {
                 {/* Clean Summary Layer */}
                 <Card variant="layered" padding="md">
                   <p className="text-xs font-semibold text-ink-muted mb-[var(--space-2)]">
-                    Récapitulatif de votre demande
+                    {s.summaryTitle}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--space-3)] text-sm">
                     <div>
-                      <span className="text-ink-muted">Identité :</span>{' '}
+                      <span className="text-ink-muted">{s.identity}</span>{' '}
                       <span className="font-semibold text-ink-primary">
                         {summary.firstName} {summary.lastName}
                       </span>
                     </div>
                     <div>
-                      <span className="text-ink-muted">Université :</span>{' '}
+                      <span className="text-ink-muted">{s.university}</span>{' '}
                       <span className="font-semibold text-ink-primary">{summary.university}</span>
                     </div>
                     <div>
-                      <span className="text-ink-muted">Niveau / Titre :</span>{' '}
+                      <span className="text-ink-muted">{s.level}</span>{' '}
                       <span className="font-semibold text-ink-primary">
                         {summary.academicLevel}
                       </span>
                     </div>
                     <div>
-                      <span className="text-ink-muted">Spécialité :</span>{' '}
+                      <span className="text-ink-muted">{s.specialty}</span>{' '}
                       <span className="font-semibold text-ink-primary">{summary.specialty}</span>
                     </div>
                   </div>
@@ -470,7 +513,7 @@ export const OnboardingPage: React.FC = () => {
                     onClick={() => setStep(2)}
                     disabled={isSubmitting}
                   >
-                    Retour
+                    {s.back}
                   </Button>
                   <Button
                     type="submit"
@@ -479,7 +522,7 @@ export const OnboardingPage: React.FC = () => {
                     isLoading={isSubmitting}
                     disabled={isUploading}
                   >
-                    Soumettre mon dossier
+                    {s.submit}
                   </Button>
                 </div>
               </div>

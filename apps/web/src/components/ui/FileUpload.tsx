@@ -1,9 +1,29 @@
 'use client';
 
 import React, { useId, useRef, useState } from 'react';
+import { useLocale } from 'next-intl';
 import { CloudArrowUpIcon, FileTextIcon, TrashIcon } from '@phosphor-icons/react';
 import { Spinner } from './Spinner';
 import { Button } from './button';
+
+const REQUIRED_MARK = '*';
+
+const STRINGS = {
+  fr: {
+    uploading: 'Téléversement du document en cours...',
+    dropHere: 'Glissez-déposez vos justificatifs ici',
+    formats: (maxSizeMB: number) =>
+      `Formats acceptés : PDF, JPG, PNG · Taille maximale ${maxSizeMB} Mo par fichier`,
+    browse: 'Parcourir mes fichiers',
+  },
+  ar: {
+    uploading: 'جارٍ رفع المستند...',
+    dropHere: 'اسحب وأفلت وثائقك الثبوتية هنا',
+    formats: (maxSizeMB: number) =>
+      `الصيغ المقبولة: PDF، JPG، PNG · الحجم الأقصى ${maxSizeMB} ميغابايت لكل ملف`,
+    browse: 'تصفح ملفاتي',
+  },
+} as const;
 
 export interface UploadedFileItem {
   id: string;
@@ -44,6 +64,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   onRemoveFile,
   required,
 }) => {
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -82,7 +103,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           <span>{label}</span>
           {required && (
             <span className="text-brand-azure" aria-hidden="true">
-              *
+              {REQUIRED_MARK}
             </span>
           )}
         </label>
@@ -128,12 +149,10 @@ export const FileUpload: React.FC<FileUploadProps> = ({
         </div>
 
         <p className="text-sm font-semibold text-ink-primary">
-          {isUploading
-            ? 'Téléversement du document en cours...'
-            : 'Glissez-déposez vos justificatifs ici'}
+          {isUploading ? s.uploading : s.dropHere}
         </p>
         <p className="mt-1 text-xs text-ink-muted">
-          Formats acceptés : PDF, JPG, PNG · Taille maximale {maxSizeMB} Mo par fichier
+          {s.formats(maxSizeMB)}
         </p>
 
         <Button
@@ -144,7 +163,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           disabled={isUploading}
           onClick={() => inputRef.current?.click()}
         >
-          Parcourir mes fichiers
+          {s.browse}
         </Button>
       </div>
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowSquareOutIcon,
@@ -44,6 +45,41 @@ import {
   MEDICAL_SPECIALTIES,
 } from '@/services/mocks/mockData';
 
+const STRINGS = {
+  fr: {
+    scheduleLive: 'Planifier un Live',
+    noSession: 'Aucune session live',
+    noSessionHint: 'Planifiez un atelier clinique ou un webinaire interactif avec vos étudiants.',
+    scheduleSession: 'Planifier une session',
+    minutes: 'min',
+    registered: 'inscrits',
+    videoLink: 'Lien visio',
+    startLive: 'Démarrer le live',
+    finish: 'Terminer',
+    edit: 'Modifier',
+    cancel: 'Annuler',
+    formHint: 'Définissez la date, le créneau horaire, la capacité d’accueil et le lien de visioconférence.',
+  },
+  ar: {
+    scheduleLive: 'برمجة جلسة مباشرة',
+    noSession: 'لا توجد جلسة مباشرة',
+    noSessionHint: 'برمج ورشة سريرية أو ندوة تفاعلية عبر الإنترنت مع طلابك.',
+    scheduleSession: 'برمجة جلسة',
+    minutes: 'د',
+    registered: 'مسجّلين',
+    videoLink: 'رابط الفيديو',
+    startLive: 'بدء البث المباشر',
+    finish: 'إنهاء',
+    edit: 'تعديل',
+    cancel: 'إلغاء',
+    formHint: 'حدّد التاريخ والفترة الزمنية وطاقة الاستيعاب ورابط مؤتمر الفيديو.',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
+
 export interface CreatorLiveSessionsSectionProps {
   sessions: LiveSession[];
   teacher: TeacherIdentity;
@@ -69,6 +105,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
   teacher,
   onSessionsChange,
 }) => {
+  const ui = useUi();
   const [statusFilter, setStatusFilter] = useState<'all' | LiveSessionStatus>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<LiveSession | null>(null);
@@ -177,7 +214,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
               leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={openCreate}
             >
-              Planifier un Live
+              {ui.scheduleLive}
             </Button>
           }
         >
@@ -204,9 +241,9 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
       {filtered.length === 0 ? (
         <Card variant="layered" padding="lg" className="text-center">
           <BroadcastIcon className="h-9 w-9 text-brand-azure mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-ink-primary">Aucune session live</h2>
+          <h2 className="text-lg font-bold text-ink-primary">{ui.noSession}</h2>
           <p className="mt-1 text-sm text-ink-muted">
-            Planifiez un atelier clinique ou un webinaire interactif avec vos étudiants.
+            {ui.noSessionHint}
           </p>
           <Button
             variant="primary"
@@ -215,7 +252,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
             leftIcon={<PlusIcon className="h-4 w-4" />}
             onClick={openCreate}
           >
-            Planifier une session
+            {ui.scheduleSession}
           </Button>
         </Card>
       ) : (
@@ -243,11 +280,11 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <ClockIcon className="h-3.5 w-3.5" />
-                      {session.durationMinutes} min
+                      {session.durationMinutes} {ui.minutes}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <UsersIcon className="h-3.5 w-3.5" />
-                      {session.registeredCount} / {session.maxParticipants} inscrits
+                      {session.registeredCount} / {session.maxParticipants} {ui.registered}
                     </span>
                     <a
                       href={session.meetingUrl}
@@ -255,7 +292,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-brand-azure hover:underline font-sans"
                     >
-                      <span>Lien visio</span>
+                      <span>{ui.videoLink}</span>
                       <ArrowSquareOutIcon className="h-3 w-3" />
                     </a>
                   </div>
@@ -269,7 +306,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
                       leftIcon={<PlayIcon className="h-3.5 w-3.5" />}
                       onClick={() => void handleStatusChange(session.id, 'live')}
                     >
-                      Démarrer le live
+                      {ui.startLive}
                     </Button>
                   )}
                   {session.status === 'live' && (
@@ -278,7 +315,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
                       size="sm"
                       onClick={() => void handleStatusChange(session.id, 'completed')}
                     >
-                      Terminer
+                      {ui.finish}
                     </Button>
                   )}
                   <Button
@@ -287,7 +324,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
                     leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                     onClick={() => openEdit(session)}
                   >
-                    Modifier
+                    {ui.edit}
                   </Button>
                   {session.status === 'scheduled' && (
                     <Button
@@ -295,7 +332,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
                       size="sm"
                       onClick={() => void handleStatusChange(session.id, 'cancelled')}
                     >
-                      Annuler
+                      {ui.cancel}
                     </Button>
                   )}
                   <Button
@@ -321,7 +358,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
               {editing ? 'Modifier la session live' : 'Planifier une session live'}
             </DialogTitle>
             <DialogDescription>
-              Définissez la date, le créneau horaire, la capacité d’accueil et le lien de visioconférence.
+              {ui.formHint}
             </DialogDescription>
           </DialogHeader>
 
@@ -392,7 +429,7 @@ export const CreatorLiveSessionsSection: React.FC<CreatorLiveSessionsSectionProp
 
             <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                Annuler
+                {ui.cancel}
               </Button>
               <Button type="submit" variant="primary" isLoading={saving}>
                 {editing ? 'Enregistrer' : 'Planifier la session'}

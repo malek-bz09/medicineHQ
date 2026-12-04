@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLocale } from 'next-intl';
 import { CheckCircleIcon, EnvelopeSimpleIcon, ShieldIcon } from '@phosphor-icons/react';
 import { StudentShell } from '@/components/layout';
 import { Alert, Button, Card } from '@/components/ui';
@@ -8,8 +9,30 @@ import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import { Separator } from '@/components/ui/shadcn/separator';
 import { useAuth } from '@/hooks/useAuth';
 
+const STRINGS = {
+  fr: {
+    saved: 'Vos préférences ont été enregistrées.',
+    save: 'Enregistrer',
+    accountSecurity: 'Sécurité du compte',
+    connectedEmail: 'Adresse e-mail connectée',
+    verificationStatus: 'Statut de vérification',
+    platformRole: 'Rôle sur la plateforme',
+    accreditationNumber: 'Numéro d’accréditation / RPPS',
+  },
+  ar: {
+    saved: 'تم حفظ تفضيلاتك.',
+    save: 'حفظ',
+    accountSecurity: 'أمان الحساب',
+    connectedEmail: 'البريد الإلكتروني المرتبط',
+    verificationStatus: 'حالة التحقق',
+    platformRole: 'الدور على المنصة',
+    accreditationNumber: 'رقم الاعتماد / RPPS',
+  },
+} as const;
+
 export const SettingsPage: React.FC = () => {
   const { user } = useAuth();
+  const t = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const isTeacher = user?.role === 'teacher';
 
   const [notifyPrimary, setNotifyPrimary] = useState(true);
@@ -44,7 +67,7 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             {saved && (
-              <Alert variant="success">Vos préférences ont été enregistrées.</Alert>
+              <Alert variant="success">{t.saved}</Alert>
             )}
 
             <div className="flex flex-col gap-[var(--space-4)]">
@@ -125,7 +148,7 @@ export const SettingsPage: React.FC = () => {
                 size="md"
                 leftIcon={saved ? <CheckCircleIcon className="h-4 w-4" /> : undefined}
               >
-                Enregistrer
+                {t.save}
               </Button>
             </div>
           </form>
@@ -134,22 +157,22 @@ export const SettingsPage: React.FC = () => {
         <Card variant="layered" padding="lg">
           <div className="flex items-center gap-2.5 mb-[var(--space-3)]">
             <ShieldIcon className="h-5 w-5 text-brand-navy" />
-            <h2 className="text-lg font-bold text-ink-primary">Sécurité du compte</h2>
+            <h2 className="text-lg font-bold text-ink-primary">{t.accountSecurity}</h2>
           </div>
           <Separator className="mb-[var(--space-4)]" />
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--space-4)] text-sm">
             <div>
-              <dt className="text-xs text-ink-muted">Adresse e-mail connectée</dt>
+              <dt className="text-xs text-ink-muted">{t.connectedEmail}</dt>
               <dd className="font-semibold text-ink-primary mt-0.5">{user?.email}</dd>
             </div>
             <div>
-              <dt className="text-xs text-ink-muted">Statut de vérification</dt>
+              <dt className="text-xs text-ink-muted">{t.verificationStatus}</dt>
               <dd className="font-semibold text-brand-azure mt-0.5">
                 {isTeacher ? 'Compte enseignant accrédité' : 'Compte étudiant validé'}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-ink-muted">Rôle sur la plateforme</dt>
+              <dt className="text-xs text-ink-muted">{t.platformRole}</dt>
               <dd className="font-semibold text-ink-primary mt-0.5">
                 {isTeacher
                   ? `Enseignant & Créateur${user?.specialty ? ` · ${user.specialty}` : ''}`
@@ -158,7 +181,7 @@ export const SettingsPage: React.FC = () => {
             </div>
             {isTeacher && user?.professionalSerialNumber && (
               <div>
-                <dt className="text-xs text-ink-muted">Numéro d’accréditation / RPPS</dt>
+                <dt className="text-xs text-ink-muted">{t.accreditationNumber}</dt>
                 <dd className="font-semibold font-mono tabular-nums text-ink-primary mt-0.5">
                   {user.professionalSerialNumber}
                 </dd>

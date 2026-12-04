@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -75,16 +76,55 @@ const postOpportunitySchema = z.object({
   summary: z.string().min(20, 'Décrivez brièvement l’opportunité (20 caractères min.).'),
 });
 
+const STRINGS = {
+  fr: {
+    publishOpportunity: 'Publier une opportunité',
+    retry: 'Réessayer',
+    emptyTitle: 'Aucune opportunité dans cette catégorie',
+    emptyHint: 'Modifiez vos critères ou publiez la première annonce pour votre promotion.',
+    showAll: 'Tout afficher',
+    by: 'Par',
+    closes: 'Clôture :',
+    details: 'Détails',
+    dialogDescription:
+      'Partagez un stage hospitalier, un projet de recherche, du tutorat ECOS ou un congrès avec la communauté étudiante.',
+    cancel: 'Annuler',
+    submit: 'Publier l’opportunité',
+  },
+  ar: {
+    publishOpportunity: 'نشر فرصة',
+    retry: 'إعادة المحاولة',
+    emptyTitle: 'لا توجد فرص في هذه الفئة',
+    emptyHint: 'عدّل معاييرك أو انشر أول إعلان لدفعتك.',
+    showAll: 'عرض الكل',
+    by: 'بواسطة',
+    closes: 'الإغلاق:',
+    details: 'التفاصيل',
+    dialogDescription:
+      'شارك تدريباً استشفائياً أو مشروع بحث أو تأطيراً لـ ECOS أو مؤتمراً مع مجتمع الطلبة.',
+    cancel: 'إلغاء',
+    submit: 'نشر الفرصة',
+  },
+} as const;
+
 type PostOpportunityFormValues = z.infer<typeof postOpportunitySchema>;
 
 export const OpportunitiesPage: React.FC = () => {
   const { user } = useAuth();
+  const tx = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [filters, setFilters] = useState<OpportunityFilters>(DEFAULT_FILTERS);
   const [types, setTypes] = useState<OpportunityType[]>([]);
   const [specialties, setSpecialties] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // The filters the last completed request was made with, and its error.
+  // Loading is derived: true until a response for the current filters lands.
+  const [fetchState, setFetchState] = useState<{
+    filters: OpportunityFilters | null;
+    error: string | null;
+  }>({ filters: null, error: null });
+  const [isRefetching, setIsRefetching] = useState(false);
+  const isLoading = fetchState.filters !== filters || isRefetching;
+  const error = isLoading ? null : fetchState.error;
 
   const [postDialogOpen, setPostDialogOpen] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
@@ -108,36 +148,49 @@ export const OpportunitiesPage: React.FC = () => {
     },
   });
 
-  const loadFilterOptions = useCallback(async () => {
-    const opts = await getOpportunityFilterOptions();
-    setTypes(opts.types);
-    setSpecialties(opts.specialties);
-  }, []);
+  const loadFilterOptions = useCallback(
+    () =>
+      getOpportunityFilterOptions().then((opts) => {
+        setTypes(opts.types);
+        setSpecialties(opts.specialties);
+      }),
+    []
+  );
 
   useEffect(() => {
     void loadFilterOptions();
   }, [loadFilterOptions]);
 
+  const fetchOpportunities = useCallback(
+    () =>
+      getOpportunities(filters)
+        .then((list) => {
+          setOpportunities(list);
+          setFetchState({ filters, error: null });
+        })
+        .catch((err: unknown) => {
+          setFetchState({
+            filters,
+            error:
+              err instanceof Error
+                ? err.message
+                : 'Impossible de charger les opportunités.',
+          });
+        })
+        .finally(() => {
+          setIsRefetching(false);
+        }),
+    [filters]
+  );
+
   const loadOpportunities = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const list = await getOpportunities(filters);
-      setOpportunities(list);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de charger les opportunités.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [filters]);
+    setIsRefetching(true);
+    await fetchOpportunities();
+  }, [fetchOpportunities]);
 
   useEffect(() => {
-    void loadOpportunities();
-  }, [loadOpportunities]);
+    void fetchOpportunities();
+  }, [fetchOpportunities]);
 
   const handleCreateOpportunity = async (values: PostOpportunityFormValues) => {
     setPostError(null);
@@ -261,7 +314,7 @@ export const OpportunitiesPage: React.FC = () => {
           leftIcon={<PlusIcon className="h-4 w-4" />}
           onClick={() => setPostDialogOpen(true)}
         >
-          Publier une opportunité
+          {tx.publishOpportunity}
         </Button>
       }
     >
@@ -285,7 +338,7 @@ export const OpportunitiesPage: React.FC = () => {
               leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
               onClick={() => void loadOpportunities()}
             >
-              Réessayer
+              {tx.retry}
             </Button>
           }
         >
@@ -297,10 +350,10 @@ export const OpportunitiesPage: React.FC = () => {
             className="h-9 w-9 text-brand-azure mx-auto mb-[var(--space-3)]"
           />
           <h2 className="text-lg font-bold text-ink-primary">
-            Aucune opportunité dans cette catégorie
+            {tx.emptyTitle}
           </h2>
           <p className="mt-1 text-sm text-ink-muted">
-            Modifiez vos critères ou publiez la première annonce pour votre promotion.
+            {tx.emptyHint}
           </p>
           <div className="mt-[var(--space-4)] flex flex-wrap items-center justify-center gap-3">
             <Button
@@ -309,7 +362,7 @@ export const OpportunitiesPage: React.FC = () => {
               leftIcon={<ArrowCounterClockwiseIcon className="h-4 w-4" />}
               onClick={resetFilters}
             >
-              Tout afficher
+              {tx.showAll}
             </Button>
             <Button
               variant="primary"
@@ -317,7 +370,7 @@ export const OpportunitiesPage: React.FC = () => {
               leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={() => setPostDialogOpen(true)}
             >
-              Publier une opportunité
+              {tx.publishOpportunity}
             </Button>
           </div>
         </Card>
@@ -368,7 +421,7 @@ export const OpportunitiesPage: React.FC = () => {
                 <div className="pt-[var(--space-3)] border-t border-line-subtle flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 text-ink-muted">
                     <span>
-                      Par {opp.authorName} ·{' '}
+                      {tx.by} {opp.authorName} ·{' '}
                       {opp.authorRole === 'teacher' ? 'Enseignant' : 'Étudiant'}
                     </span>
                     {opp.deadline && (
@@ -376,14 +429,14 @@ export const OpportunitiesPage: React.FC = () => {
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1">
                           <CalendarBlankIcon className="h-3 w-3" />
-                          Clôture : {opp.deadline}
+                          {tx.closes} {opp.deadline}
                         </span>
                       </>
                     )}
                   </div>
 
                   <span className="inline-flex items-center gap-1 font-semibold text-brand-azure shrink-0">
-                    <span>Détails</span>
+                    <span>{tx.details}</span>
                     <ArrowRightIcon className="h-3.5 w-3.5" />
                   </span>
                 </div>
@@ -397,9 +450,9 @@ export const OpportunitiesPage: React.FC = () => {
       <Dialog open={postDialogOpen} onOpenChange={setPostDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Publier une opportunité</DialogTitle>
+            <DialogTitle>{tx.publishOpportunity}</DialogTitle>
             <DialogDescription>
-              Partagez un stage hospitalier, un projet de recherche, du tutorat ECOS ou un congrès avec la communauté étudiante.
+              {tx.dialogDescription}
             </DialogDescription>
           </DialogHeader>
 
@@ -488,10 +541,10 @@ export const OpportunitiesPage: React.FC = () => {
                 variant="outline"
                 onClick={() => setPostDialogOpen(false)}
               >
-                Annuler
+                {tx.cancel}
               </Button>
               <Button type="submit" variant="primary" isLoading={isSubmitting}>
-                Publier l’opportunité
+                {tx.submit}
               </Button>
             </div>
           </form>

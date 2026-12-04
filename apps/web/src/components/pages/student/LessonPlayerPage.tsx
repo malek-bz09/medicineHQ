@@ -163,8 +163,16 @@ export const LessonPlayerPage: React.FC = () => {
     : user?.academicLevel || 'DFASM2 (5e année)';
 
   const [playerData, setPlayerData] = useState<LessonPlayerResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // The request the last completed load was made for, and its error.
+  // Loading is derived: true until a response for the current lesson lands.
+  const requestKey = `${courseSlug ?? ''}|${lessonId ?? ''}|${isTeacher ? 'teacher' : 'student'}`;
+  const [fetchState, setFetchState] = useState<{
+    key: string | null;
+    error: string | null;
+  }>({ key: null, error: null });
+  const [isRefetching, setIsRefetching] = useState(false);
+  const isLoading = fetchState.key !== requestKey || isRefetching;
+  const error = isLoading ? null : fetchState.error;
 
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [downloadedMessage, setDownloadedMessage] = useState<string | null>(null);
@@ -176,30 +184,36 @@ export const LessonPlayerPage: React.FC = () => {
   const [qnaSubmitting, setQnaSubmitting] = useState(false);
   const [qnaError, setQnaError] = useState<string | null>(null);
 
+  const fetchLesson = useCallback(async () => {
+    if (!courseSlug) return;
+    await getLessonPlayerData(courseSlug, lessonId, isTeacher)
+      .then((res) => {
+        setPlayerData(res);
+        setActiveSlideIndex(0);
+        setDownloadedMessage(null);
+        setCompleteError(false);
+        setFetchState({ key: requestKey, error: null });
+      })
+      .catch((err: unknown) => {
+        setFetchState({
+          key: requestKey,
+          error: err instanceof Error ? err.message : t.loadError,
+        });
+      })
+      .finally(() => {
+        setIsRefetching(false);
+      });
+  }, [courseSlug, lessonId, isTeacher, requestKey, t]);
+
   const loadLesson = useCallback(async () => {
     if (!courseSlug) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await getLessonPlayerData(courseSlug, lessonId, isTeacher);
-      setPlayerData(res);
-      setActiveSlideIndex(0);
-      setDownloadedMessage(null);
-      setCompleteError(false);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : t.loadError
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [courseSlug, lessonId, isTeacher, t]);
+    setIsRefetching(true);
+    await fetchLesson();
+  }, [courseSlug, fetchLesson]);
 
   useEffect(() => {
-    void loadLesson();
-  }, [loadLesson]);
+    void fetchLesson();
+  }, [fetchLesson]);
 
   /**
    * Optimistic update when completing a lesson (checkbox, button or link

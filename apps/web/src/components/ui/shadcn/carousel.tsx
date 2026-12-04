@@ -4,7 +4,13 @@ import * as React from 'react';
 import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-react';
 import { ArrowLeftIcon, ArrowRightIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui';
+import { useLocale } from 'next-intl';
 import { cn } from '@/lib/utils';
+
+const STRINGS = {
+  fr: { previous: 'Diapositive précédente', next: 'Diapositive suivante' },
+  ar: { previous: 'الشريحة السابقة', next: 'الشريحة التالية' },
+} as const;
 
 type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
@@ -165,12 +171,14 @@ function Carousel({
 
   React.useEffect(() => {
     if (!api) return;
-    onSelect(api);
+    // Sync the arrow state on the next frame, not synchronously in the effect body.
+    const frame = requestAnimationFrame(() => onSelect(api));
     api.on('reInit', onSelect);
     api.on('select', onSelect);
     api.on('scroll', tweenScale);
 
     return () => {
+      cancelAnimationFrame(frame);
       api.off('reInit', onSelect);
       api.off('select', onSelect);
       api.off('scroll', tweenScale);
@@ -249,6 +257,7 @@ function CarouselPrevious({
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { orientation, scrollPrev, canScrollPrev } = useCarousel();
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
 
   return (
     <Button
@@ -268,7 +277,7 @@ function CarouselPrevious({
       {...props}
     >
       <ArrowLeftIcon className="h-4 w-4" />
-      <span className="sr-only">Diapositive précédente</span>
+      <span className="sr-only">{s.previous}</span>
     </Button>
   );
 }
@@ -280,6 +289,7 @@ function CarouselNext({
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { orientation, scrollNext, canScrollNext } = useCarousel();
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
 
   return (
     <Button
@@ -299,7 +309,7 @@ function CarouselNext({
       {...props}
     >
       <ArrowRightIcon className="h-4 w-4" />
-      <span className="sr-only">Diapositive suivante</span>
+      <span className="sr-only">{s.next}</span>
     </Button>
   );
 }

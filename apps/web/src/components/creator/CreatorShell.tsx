@@ -35,6 +35,19 @@ import {
   type TeacherNavItem,
 } from './TeacherSidebar';
 
+const STRINGS = {
+  fr: {
+    switchToStudent: 'Basculer compte Étudiant',
+  },
+  ar: {
+    switchToStudent: 'التبديل إلى حساب الطالب',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
+
 export type { CreatorSectionId };
 
 export type CreatorNavItem = {
@@ -75,9 +88,10 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
   backgroundBackdrop,
   children,
 }) => {
+  const ui = useUi();
   const { user, signOut, switchMockStatus } = useAuth();
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
+  const [scrollDetected, setIsScrolled] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -85,10 +99,10 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
   const isAr = locale === 'ar';
   const hasHeaderBlock = Boolean(sectionTitle || sectionSubtitle || headerAction || filterBar);
   const shouldStickHeader = stickyHeader ?? Boolean(filterBar);
+  const isScrolled = shouldStickHeader && scrollDetected;
 
   useEffect(() => {
     if (!shouldStickHeader) {
-      setIsScrolled(false);
       return;
     }
 
@@ -184,7 +198,7 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
               }}
             >
               <GraduationCapIcon className="h-4 w-4 text-ink-muted" />
-              <span>Basculer compte Étudiant</span>
+              <span>{ui.switchToStudent}</span>
             </DropdownMenuItem>
           </>
         )}

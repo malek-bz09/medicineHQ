@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import React, { useMemo, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import {
@@ -25,6 +26,29 @@ import {
   type TeacherIdentity,
 } from '@/lib/api';
 
+const STRINGS = {
+  fr: {
+    emptyTitle: 'Aucune question dans cette file',
+    emptyHint: 'Les questions posées par les étudiants depuis vos fiches de cours apparaissent ici.',
+    viewCourse: 'Voir le cours',
+    editAnswer: 'Modifier la réponse',
+    cancel: 'Annuler',
+    publishAnswer: 'Publier la réponse',
+  },
+  ar: {
+    emptyTitle: 'لا توجد أسئلة في هذه القائمة',
+    emptyHint: 'تظهر هنا الأسئلة التي يطرحها الطلاب من صفحات دروسك.',
+    viewCourse: 'عرض الدرس',
+    editAnswer: 'تعديل الإجابة',
+    cancel: 'إلغاء',
+    publishAnswer: 'نشر الإجابة',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
+
 export interface CreatorQuestionsSectionProps {
   questions: CreatorQuestionThread[];
   teacher: TeacherIdentity;
@@ -36,6 +60,7 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
   teacher,
   onQuestionsChange,
 }) => {
+  const ui = useUi();
   const [filter, setFilter] = useState<'all' | 'unanswered' | 'answered'>('all');
   const [search, setSearch] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -132,10 +157,10 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
             className="h-9 w-9 text-brand-azure mx-auto mb-3"
           />
           <h2 className="text-lg font-bold text-ink-primary">
-            Aucune question dans cette file
+            {ui.emptyTitle}
           </h2>
           <p className="mt-1 text-sm text-ink-muted">
-            Les questions posées par les étudiants depuis vos fiches de cours apparaissent ici.
+            {ui.emptyHint}
           </p>
         </Card>
       ) : (
@@ -160,7 +185,7 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
                       to={`/courses/${thread.courseId}`}
                       className="inline-flex items-center gap-1 font-semibold text-brand-azure hover:underline"
                     >
-                      <span>Voir le cours</span>
+                      <span>{ui.viewCourse}</span>
                       <ArrowSquareOutIcon className="h-3 w-3" />
                     </Link>
                   </div>
@@ -191,7 +216,7 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
                         }}
                         className="text-xs font-semibold text-brand-azure hover:underline cursor-pointer"
                       >
-                        Modifier la réponse
+                        {ui.editAnswer}
                       </button>
                     </div>
                     <p className="text-sm text-ink-secondary leading-relaxed">
@@ -215,7 +240,7 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
                           size="sm"
                           onClick={() => setEditingId(null)}
                         >
-                          Annuler
+                          {ui.cancel}
                         </Button>
                       )}
                       <Button
@@ -225,7 +250,7 @@ export const CreatorQuestionsSection: React.FC<CreatorQuestionsSectionProps> = (
                         leftIcon={<PaperPlaneTiltIcon className="h-3.5 w-3.5" />}
                         onClick={() => void handleReply(thread)}
                       >
-                        Publier la réponse
+                        {ui.publishAnswer}
                       </Button>
                     </div>
                   </div>

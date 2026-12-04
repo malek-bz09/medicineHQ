@@ -1,11 +1,24 @@
 'use client';
 
 import React from 'react';
+import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { AuthLayout } from '@/components/layout';
 import { ForgotPasswordForm } from './AuthForms';
 
+const STRINGS = {
+  fr: {
+    remember: 'Vous vous souvenez de votre mot de passe ?',
+    backToLogin: 'Retour à la connexion',
+  },
+  ar: {
+    remember: 'هل تذكرت كلمة المرور؟',
+    backToLogin: 'العودة إلى تسجيل الدخول',
+  },
+} as const;
+
 export const ForgotPasswordPage: React.FC = () => {
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   return (
     <AuthLayout
       title="Mot de passe oublié"
@@ -13,9 +26,9 @@ export const ForgotPasswordPage: React.FC = () => {
       maxWidth="sm"
       footer={
         <p className="text-center">
-          Vous vous souvenez de votre mot de passe ?{' '}
+          {s.remember}{' '}
           <Link to="/login" className="font-semibold text-brand-azure hover:underline">
-            Retour à la connexion
+            {s.backToLogin}
           </Link>
         </p>
       }

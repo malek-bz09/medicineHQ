@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from '@/i18n/navigation';
 import {
@@ -36,6 +37,19 @@ import {
   type Quiz,
   type TeacherIdentity,
 } from '@/lib/api';
+
+const STRINGS = {
+  fr: {
+    retryLoading: 'Réessayer le chargement',
+  },
+  ar: {
+    retryLoading: 'إعادة محاولة التحميل',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
 
 const SECTION_META: Record<CreatorSectionId, { title: string; subtitle: string }> = {
   overview: {
@@ -93,6 +107,7 @@ function resolveSectionId(param?: string): CreatorSectionId {
 }
 
 export const CreatorDashboardPage: React.FC = () => {
+  const ui = useUi();
   const { section } = useParams<{ section?: string }>();
   const { user } = useAuth();
   const activeSection = resolveSectionId(section);
@@ -123,21 +138,11 @@ export const CreatorDashboardPage: React.FC = () => {
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [revenue, setRevenue] = useState<CreatorRevenueSummary | null>(null);
 
-  const loadWorkspace = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [
-        overviewData,
-        coursesData,
-        sessionsData,
-        questionsData,
-        booksData,
-        practicalData,
-        professionalData,
-        quizzesData,
-        revenueData,
-      ] = await Promise.all([
+  // Fetches the workspace; state is only set in the promise callbacks (after the
+  // requests resolve), so it is safe to start from an effect.
+  const fetchWorkspace = useCallback(
+    () =>
+      Promise.all([
         getCreatorOverview(teacher.id),
         getCreatorCourses(teacher.id, teacher),
         getCreatorLiveSessions(teacher.id),
@@ -147,31 +152,61 @@ export const CreatorDashboardPage: React.FC = () => {
         getCreatorProfessionalTrainings(teacher.id),
         getCreatorQuizzes(teacher.id),
         getCreatorRevenue(),
-      ]);
+      ])
+        .then(
+          ([
+            overviewData,
+            coursesData,
+            sessionsData,
+            questionsData,
+            booksData,
+            practicalData,
+            professionalData,
+            quizzesData,
+            revenueData,
+          ]) => {
+            setOverview(overviewData);
+            setCourses(coursesData);
+            setLiveSessions(sessionsData);
+            setQuestions(questionsData);
+            setBooks(booksData);
+            setPracticalTrainings(practicalData);
+            setProfessionalTrainings(professionalData);
+            setQuizzes(quizzesData);
+            setRevenue(revenueData);
+          }
+        )
+        .catch((err: unknown) => {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Impossible de charger votre espace créateur pour le moment.'
+          );
+        })
+        .finally(() => {
+          setLoading(false);
+        }),
+    [teacher.id]
+  );
 
-      setOverview(overviewData);
-      setCourses(coursesData);
-      setLiveSessions(sessionsData);
-      setQuestions(questionsData);
-      setBooks(booksData);
-      setPracticalTrainings(practicalData);
-      setProfessionalTrainings(professionalData);
-      setQuizzes(quizzesData);
-      setRevenue(revenueData);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de charger votre espace créateur pour le moment.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [teacher.id]);
+  // Reset the loading state during render when the teacher changes (the initial
+  // state already covers the first load).
+  const [workspaceTeacherId, setWorkspaceTeacherId] = useState(teacher.id);
+  if (workspaceTeacherId !== teacher.id) {
+    setWorkspaceTeacherId(teacher.id);
+    setLoading(true);
+    setError(null);
+  }
 
   useEffect(() => {
-    void loadWorkspace();
-  }, [loadWorkspace]);
+    void fetchWorkspace();
+  }, [fetchWorkspace]);
+
+  const loadWorkspace = () => {
+    setLoading(true);
+    setError(null);
+    void fetchWorkspace();
+  };
 
   const refreshOverview = useCallback(async () => {
     try {
@@ -242,8 +277,8 @@ export const CreatorDashboardPage: React.FC = () => {
           <Alert variant="danger" className="w-full">
             {error}
           </Alert>
-          <Button variant="primary" size="sm" onClick={() => void loadWorkspace()}>
-            Réessayer le chargement
+          <Button variant="primary" size="sm" onClick={loadWorkspace}>
+            {ui.retryLoading}
           </Button>
         </Card>
       ) : loading || !overview || !revenue ? (

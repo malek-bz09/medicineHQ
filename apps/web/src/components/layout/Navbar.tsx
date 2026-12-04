@@ -32,6 +32,8 @@ const NAV_LINKS_AR = [
   { label: 'الأساتذة', hash: '#enseignants' },
 ];
 
+const SIGN_OUT_LABEL = { fr: 'Se déconnecter', ar: 'تسجيل الخروج' } as const;
+
 export interface NavbarProps {
   variant?: 'default' | 'scrolled-only';
   hideMobileTopStrip?: boolean;
@@ -477,7 +479,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 void signOut();
               }}
             >
-              Se déconnecter
+              {isAr ? SIGN_OUT_LABEL.ar : SIGN_OUT_LABEL.fr}
             </Button>
           </div>
         </Modal>

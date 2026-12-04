@@ -7,6 +7,19 @@ import { GraduationCapIcon, SignOutIcon } from '@phosphor-icons/react';
 import { MedHQLogo } from '@/components/ui';
 import type { AdminNavItem, AdminSection } from './adminTypes';
 
+const STRINGS = {
+  fr: {
+    brand: 'MedHQ Admin',
+  },
+  ar: {
+    brand: 'MedHQ Admin',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
+
 export interface AdminSidebarProps {
   activeSection: AdminSection;
   navItems: AdminNavItem[];
@@ -22,6 +35,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onExpandedChange,
   onSignOut,
 }) => {
+  const ui = useUi();
   const [isHovered, setIsHovered] = useState(false);
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -61,7 +75,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 isHovered ? 'opacity-100' : 'opacity-0 pointer-events-none w-0',
               ].join(' ')}
             >
-              MedHQ Admin
+              {ui.brand}
             </span>
           </Link>
         </div>

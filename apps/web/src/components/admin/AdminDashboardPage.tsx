@@ -23,7 +23,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { useLocale } from 'next-intl';
-import { useNavigate, usePathname } from '@/i18n/navigation';
+import { usePathname } from '@/i18n/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import {
   Alert,
@@ -54,7 +54,7 @@ import {
   saveDemoDashboardValue,
 } from '@/services/demoAdminStore';
 import { AdminShell } from './AdminShell';
-import { AdminOverviewSection } from './AdminOverviewSection';
+import { AdminStatsOverview } from './AdminStatsOverview';
 import { AdminAccountDetail } from './AdminAccountDetail';
 import { AdminAccountsList } from './AdminAccountsList';
 import {
@@ -549,11 +549,12 @@ export function AdminDashboardPage() {
   const pathname = usePathname();
   const activeSection = routeSection(pathname);
   const detailAccountId = accountDetailId(pathname);
-  const navigate = useNavigate();
   const { user, isInitializing } = useAuth();
   const superAdmin = user?.role === 'super_admin';
   const permissions = useMemo(() => user?.permissions ?? [], [user?.permissions]);
-  const allowed = permissionGranted(activeSection, permissions, superAdmin);
+  // The overview is open to every admin: GET /admin/stats filters by permission (#45).
+  const allowed =
+    activeSection === 'overview' || permissionGranted(activeSection, permissions, superAdmin);
 
   const [accounts, setAccounts] = useState(() => getDemoDashboardValue('accounts', ACCOUNT_SEED));
   const [courses, setCourses] = useState(() => getDemoDashboardValue('courses', COURSE_SEED));
@@ -617,11 +618,13 @@ export function AdminDashboardPage() {
   useEffect(() => saveDemoDashboardValue('accesses', accesses), [accesses]);
 
   const visibleNav = useMemo(
-    () => ADMIN_NAV_ITEMS.filter(({ id }) => permissionGranted(id, permissions, superAdmin)),
+    () =>
+      ADMIN_NAV_ITEMS.filter(
+        ({ id }) => id === 'overview' || permissionGranted(id, permissions, superAdmin),
+      ),
     [permissions, superAdmin],
   );
   const heading = t(activeSection);
-  const firstAllowedSection = visibleNav[0]?.id;
 
   const navBadges = useMemo<Partial<Record<AdminSection, number>>>(
     () => ({
@@ -633,21 +636,6 @@ export function AdminDashboardPage() {
     [accounts, courses, opportunities],
   );
 
-  useEffect(() => {
-    if (
-      !isInitializing &&
-      user?.role === 'admin' &&
-      activeSection === 'overview' &&
-      !allowed &&
-      firstAllowedSection
-    ) {
-      const path =
-        firstAllowedSection === 'overview'
-          ? '/admin'
-          : `/admin/${firstAllowedSection === 'creators' ? 'accounts' : firstAllowedSection}`;
-      navigate(path, { replace: true });
-    }
-  }, [activeSection, allowed, firstAllowedSection, isInitializing, navigate, user?.role]);
 
   const filteredCourses = useMemo(
     () =>
@@ -821,19 +809,7 @@ export function AdminDashboardPage() {
               </Alert>
             )}
 
-            {activeSection === 'overview' && (
-              <AdminOverviewSection
-                adminFirstName={user.firstName || 'Admin'}
-                accounts={accounts}
-                courses={courses}
-                opportunities={opportunities}
-                permissions={permissions}
-                superAdmin={superAdmin}
-                locale={locale}
-                t={t}
-                onApproveAccount={(id) => updateAccount(id, 'approved')}
-              />
-            )}
+            {activeSection === 'overview' && <AdminStatsOverview />}
 
             {(activeSection === 'creators' || activeSection === 'students') &&
               (detailAccountId ? (

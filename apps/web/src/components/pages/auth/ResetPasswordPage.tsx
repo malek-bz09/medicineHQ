@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLocale } from 'next-intl';
 import { Link, useNavigate, useSearchParams } from '@/i18n/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,7 +28,27 @@ const resetSchema = z
 
 type ResetFormValues = z.infer<typeof resetSchema>;
 
+const STRINGS = {
+  fr: {
+    backToLogin: 'Retour à la connexion',
+    noToken: 'Aucun jeton de réinitialisation détecté.',
+    requestNewLink: 'Demander un nouveau lien',
+    period: '.',
+    signInNow: 'Se connecter maintenant',
+    submit: 'Mettre à jour le mot de passe',
+  },
+  ar: {
+    backToLogin: 'العودة إلى تسجيل الدخول',
+    noToken: 'لم يتم العثور على رمز إعادة التعيين.',
+    requestNewLink: 'طلب رابط جديد',
+    period: '.',
+    signInNow: 'تسجيل الدخول الآن',
+    submit: 'تحديث كلمة المرور',
+  },
+} as const;
+
 export const ResetPasswordPage: React.FC = () => {
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
   const navigate = useNavigate();
@@ -82,18 +103,18 @@ export const ResetPasswordPage: React.FC = () => {
       footer={
         <p className="text-center">
           <Link to="/login" className="font-semibold text-brand-azure hover:underline">
-            Retour à la connexion
+            {s.backToLogin}
           </Link>
         </p>
       }
     >
       {!token && (
         <Alert variant="warning" title="Lien incomplet" className="mb-[var(--space-4)]">
-          Aucun jeton de réinitialisation détecté.{' '}
+          {s.noToken}{' '}
           <Link to="/forgot-password" className="underline font-semibold">
-            Demander un nouveau lien
+            {s.requestNewLink}
           </Link>
-          .
+          {s.period}
         </Alert>
       )}
 
@@ -108,7 +129,7 @@ export const ResetPasswordPage: React.FC = () => {
             fullWidth
             onClick={() => navigate('/login')}
           >
-            Se connecter maintenant
+            {s.signInNow}
           </Button>
         </div>
       ) : (
@@ -165,7 +186,7 @@ export const ResetPasswordPage: React.FC = () => {
             isLoading={isSubmitting}
             disabled={!token}
           >
-            Mettre à jour le mot de passe
+            {s.submit}
           </Button>
         </form>
       )}

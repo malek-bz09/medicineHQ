@@ -63,6 +63,15 @@ import {
   localizeServices,
 } from './landingTranslations';
 
+const ACTIVE_USERS_COUNT = '+323';
+const QUOTE_OPEN = '«';
+const QUOTE_CLOSE = '»';
+const TEACHERS_LOADING = {
+  fr: 'Profils enseignants en cours de chargement.',
+  ar: 'جارٍ تحميل ملفات الأساتذة.',
+} as const;
+const withParens = (value: string) => `(${value})`;
+
 const OPPORTUNITY_TYPE_LABELS_FR: Record<Opportunity['type'], string> = {
   stage: 'Stage clinique',
   recherche: 'Recherche',
@@ -511,7 +520,7 @@ export const LandingPage: React.FC = () => {
                     {isAr ? 'مستخدمون نشطون' : 'Utilisateurs actifs'}
                   </span>
                   <span className="text-xs sm:text-sm font-bold text-white tabular-nums">
-                    +323
+                    {ACTIVE_USERS_COUNT}
                   </span>
                 </div>
               </div>
@@ -1273,7 +1282,7 @@ export const LandingPage: React.FC = () => {
             ) : joinedTeachers.length === 0 ? (
               <Card variant="layered" padding="lg" className="text-center">
                 <p className="text-base font-semibold text-ink-primary">
-                  Profils enseignants en cours de chargement.
+                  {isAr ? TEACHERS_LOADING.ar : TEACHERS_LOADING.fr}
                 </p>
               </Card>
             ) : (
@@ -1515,7 +1524,7 @@ export const LandingPage: React.FC = () => {
                             </div>
 
                             <blockquote className="text-[13px] sm:text-sm md:text-[15px] font-medium text-brand-navy leading-relaxed">
-                              « {item.quote} »
+                              {QUOTE_OPEN} {item.quote} {QUOTE_CLOSE}
                             </blockquote>
                           </div>
 
@@ -1668,7 +1677,7 @@ export const LandingPage: React.FC = () => {
               {selectedOpportunity.summary}
             </p>
             <p className="text-xs text-ink-muted">
-              {isAr ? 'نُشر بواسطة' : 'Publié par'} {selectedOpportunity.authorName} ({selectedOpportunity.authorRole === 'teacher' ? (isAr ? 'أستاذ' : 'Enseignant') : (isAr ? 'طالب' : 'Étudiant')}) · {selectedOpportunity.publishedAt}
+              {isAr ? 'نُشر بواسطة' : 'Publié par'} {selectedOpportunity.authorName} {withParens(selectedOpportunity.authorRole === 'teacher' ? (isAr ? 'أستاذ' : 'Enseignant') : (isAr ? 'طالب' : 'Étudiant'))} · {selectedOpportunity.publishedAt}
             </p>
           </div>
         )}

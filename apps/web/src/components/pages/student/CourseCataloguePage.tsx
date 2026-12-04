@@ -60,6 +60,44 @@ export interface CourseCataloguePageProps {
   selectedSlug?: string;
 }
 
+const STRINGS = {
+  fr: {
+    courses: 'Courses',
+    moreFilters: 'Plus de filtres',
+    range: 'Fourchette',
+    rangeSeparator: '–',
+    min: 'Min',
+    max: 'Max',
+    reset: 'Réinitialiser',
+    result: 'résultat',
+    results: 'résultats',
+    ok: 'OK',
+    retry: 'Réessayer',
+    emptyTitle: 'Aucun cours ne correspond à vos critères',
+    emptyHint:
+      'Essayez d’élargir votre recherche ou réinitialisez les filtres actifs pour afficher l’ensemble du catalogue.',
+    resetFilters: 'Réinitialiser les filtres',
+  },
+  ar: {
+    courses: 'الدورات',
+    moreFilters: 'مزيد من عوامل التصفية',
+    range: 'نطاق السعر',
+    rangeSeparator: '–',
+    min: 'الأدنى',
+    max: 'الأقصى',
+    reset: 'إعادة الضبط',
+    result: 'نتيجة',
+    results: 'نتائج',
+    ok: 'موافق',
+    retry: 'إعادة المحاولة',
+    emptyTitle: 'لا توجد دورة تطابق معاييرك',
+    emptyHint: 'حاول توسيع بحثك أو أعد ضبط عوامل التصفية النشطة لعرض الكتالوج كاملاً.',
+    resetFilters: 'إعادة ضبط عوامل التصفية',
+  },
+} as const;
+
+const inParens = (value: string) => `(${value})`;
+
 export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
   selectedSlug: selectedSlugProp,
 }) => {
@@ -70,6 +108,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
   const navigate = useNavigate();
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const t = STRINGS[isAr ? 'ar' : 'fr'];
   const isTeacher = user?.role === 'teacher';
   const studentAcademicYear = isTeacher
     ? 'Interne / Résident'
@@ -150,7 +189,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
   const catalogueFilterBar = (
     <div className="flex flex-col gap-2">
       {hasSelection && (
-        <h2 className="text-base font-bold text-brand-navy">Courses</h2>
+        <h2 className="text-base font-bold text-brand-navy">{t.courses}</h2>
       )}
 
       <FilterBar
@@ -221,7 +260,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
                 className={getFilterButtonClassName(hiddenMobileFiltersCount > 0)}
               >
                 <DotsThreeIcon className="h-3.5 w-3.5" />
-                <span>Plus de filtres</span>
+                <span>{t.moreFilters}</span>
                 {hiddenMobileFiltersCount > 0 && (
                   <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-azure px-1 text-[10px] font-bold text-white font-mono tabular-nums">
                     {hiddenMobileFiltersCount}
@@ -291,14 +330,14 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
                 {filters.pricing === 'paid' && (
                   <div className="p-2.5 rounded-[var(--radius-sm)] bg-surface-secondary/60 border border-line-subtle flex flex-col gap-2">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-medium text-ink-secondary">Fourchette</span>
+                      <span className="font-medium text-ink-secondary">{t.range}</span>
                       <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-navy">
-                        {activeMinPrice} {priceCurrency} – {activeMaxPrice} {priceCurrency}
+                        {activeMinPrice} {priceCurrency} {t.rangeSeparator} {activeMaxPrice} {priceCurrency}
                       </span>
                     </div>
 
                     <label className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-                      <span className="w-7 shrink-0">Min</span>
+                      <span className="w-7 shrink-0">{t.min}</span>
                       <input
                         type="range"
                         min={priceBounds.min}
@@ -320,7 +359,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
                     </label>
 
                     <label className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-                      <span className="w-7 shrink-0">Max</span>
+                      <span className="w-7 shrink-0">{t.max}</span>
                       <input
                         type="range"
                         min={priceBounds.min}
@@ -353,11 +392,11 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
                       }}
                       className="text-xs font-semibold text-brand-azure hover:underline cursor-pointer"
                     >
-                      Réinitialiser
+                      {t.reset}
                     </button>
                   ) : (
                     <span className="text-[11px] text-ink-muted">
-                      {courses.length} résultat{courses.length > 1 ? 's' : ''}
+                      {courses.length} {courses.length > 1 ? t.results : t.result}
                     </span>
                   )}
                   <Button
@@ -366,7 +405,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
                     className="!min-h-[32px] !px-3 text-xs"
                     onClick={() => setMoreFiltersOpen(false)}
                   >
-                    OK ({courses.length})
+                    {t.ok} {inParens(String(courses.length))}
                   </Button>
                 </div>
               </div>
@@ -427,7 +466,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
               leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
               onClick={() => void loadCatalogue()}
             >
-              Réessayer
+              {t.retry}
             </Button>
           }
         >
@@ -439,10 +478,10 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
             className="h-9 w-9 text-brand-azure mx-auto mb-[var(--space-3)]"
           />
           <h2 className="text-lg font-bold text-ink-primary">
-            Aucun cours ne correspond à vos critères
+            {t.emptyTitle}
           </h2>
           <p className="mt-1 text-sm text-ink-muted max-w-md mx-auto">
-            Essayez d’élargir votre recherche ou réinitialisez les filtres actifs pour afficher l’ensemble du catalogue.
+            {t.emptyHint}
           </p>
           <div className="mt-[var(--space-5)]">
             <Button
@@ -451,7 +490,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
               leftIcon={<ArrowCounterClockwiseIcon className="h-4 w-4" />}
               onClick={resetFilters}
             >
-              Réinitialiser les filtres
+              {t.resetFilters}
             </Button>
           </div>
         </Card>

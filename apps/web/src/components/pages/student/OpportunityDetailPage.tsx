@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLocale } from 'next-intl';
 import { Link, useParams } from '@/i18n/navigation';
 import {
   ArrowLeftIcon,
@@ -29,35 +30,78 @@ const OPPORTUNITY_TYPE_LABELS: Record<OpportunityType, string> = {
   congres: 'Congrès',
 };
 
+const STRINGS = {
+  fr: {
+    backToOpportunities: 'Retour aux opportunités',
+    retry: 'Réessayer',
+    published: 'Publiée :',
+    overview: 'Présentation',
+    missions: 'Missions et déroulement',
+    audience: 'Public cible & prérequis',
+    practicalInfo: 'Informations pratiques',
+    publishedBy: 'Publiée par',
+    deadline: 'Date limite',
+    contact: 'Contact académique',
+    interestSent: 'Votre dossier de profil étudiant MedHQ a été signalé à',
+    period: '.',
+    interest: 'Manifester mon intérêt',
+  },
+  ar: {
+    backToOpportunities: 'العودة إلى الفرص',
+    retry: 'إعادة المحاولة',
+    published: 'نُشرت:',
+    overview: 'نظرة عامة',
+    missions: 'المهام وسير العمل',
+    audience: 'الفئة المستهدفة والمتطلبات',
+    practicalInfo: 'معلومات عملية',
+    publishedBy: 'نشرها',
+    deadline: 'آخر أجل',
+    contact: 'جهة الاتصال الأكاديمية',
+    interestSent: 'تم إرسال ملفك الطلابي في MedHQ إلى',
+    period: '.',
+    interest: 'إبداء اهتمامي',
+  },
+} as const;
+
+const inParens = (value: string) => `(${value})`;
+
 export const OpportunityDetailPage: React.FC = () => {
   const { opportunityId } = useParams<{ opportunityId: string }>();
+  const t = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
 
   const [opportunity, setOpportunity] = useState<Opportunity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
 
+  const fetchOpportunity = useCallback(async () => {
+    if (!opportunityId) return;
+    await getOpportunityById(opportunityId)
+      .then((opp) => {
+        setOpportunity(opp);
+      })
+      .catch((err: unknown) => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Impossible de charger les détails de cette opportunité.'
+        );
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, [opportunityId]);
+
   const loadOpportunity = useCallback(async () => {
     if (!opportunityId) return;
     setIsLoading(true);
     setError(null);
-    try {
-      const opp = await getOpportunityById(opportunityId);
-      setOpportunity(opp);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de charger les détails de cette opportunité.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [opportunityId]);
+    await fetchOpportunity();
+  }, [opportunityId, fetchOpportunity]);
 
   useEffect(() => {
-    void loadOpportunity();
-  }, [loadOpportunity]);
+    void fetchOpportunity();
+  }, [fetchOpportunity]);
 
   return (
     <StudentShell
@@ -67,7 +111,7 @@ export const OpportunityDetailPage: React.FC = () => {
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-azure hover:underline"
         >
           <ArrowLeftIcon className="h-3.5 w-3.5" />
-          <span>Retour aux opportunités</span>
+          <span>{t.backToOpportunities}</span>
         </Link>
       }
     >
@@ -84,7 +128,7 @@ export const OpportunityDetailPage: React.FC = () => {
               leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
               onClick={() => void loadOpportunity()}
             >
-              Réessayer
+              {t.retry}
             </Button>
           }
         >
@@ -100,7 +144,7 @@ export const OpportunityDetailPage: React.FC = () => {
                   {OPPORTUNITY_TYPE_LABELS[opportunity.type]}
                 </Badge>
                 <span className="text-xs text-ink-muted">
-                  Publiée : {opportunity.publishedAt}
+                  {t.published} {opportunity.publishedAt}
                 </span>
               </div>
 
@@ -126,7 +170,7 @@ export const OpportunityDetailPage: React.FC = () => {
               <div className="mt-[var(--space-6)] pt-[var(--space-5)] border-t border-line-subtle flex flex-col gap-[var(--space-5)]">
                 <div>
                   <h2 className="text-base font-bold text-ink-primary mb-[var(--space-2)]">
-                    Présentation
+                    {t.overview}
                   </h2>
                   <p className="text-sm sm:text-base text-ink-secondary leading-relaxed">
                     {opportunity.summary}
@@ -136,7 +180,7 @@ export const OpportunityDetailPage: React.FC = () => {
                 {opportunity.details && opportunity.details.length > 0 && (
                   <div>
                     <h2 className="text-base font-bold text-ink-primary mb-[var(--space-2)]">
-                      Missions et déroulement
+                      {t.missions}
                     </h2>
                     <ul className="flex flex-col gap-2">
                       {opportunity.details.map((item) => (
@@ -155,7 +199,7 @@ export const OpportunityDetailPage: React.FC = () => {
                 {opportunity.requirements && opportunity.requirements.length > 0 && (
                   <div>
                     <h2 className="text-base font-bold text-ink-primary mb-[var(--space-2)]">
-                      Public cible & prérequis
+                      {t.audience}
                     </h2>
                     <ul className="flex flex-col gap-2">
                       {opportunity.requirements.map((req) => (
@@ -178,20 +222,20 @@ export const OpportunityDetailPage: React.FC = () => {
           <aside className="lg:col-span-4 flex flex-col gap-[var(--space-5)]">
             <Card variant="folded" padding="lg" className="shadow-[var(--shadow-soft)]">
               <h2 className="text-base font-bold text-ink-primary mb-[var(--space-4)]">
-                Informations pratiques
+                {t.practicalInfo}
               </h2>
 
               <dl className="flex flex-col gap-[var(--space-3)] text-sm mb-[var(--space-5)]">
                 <div>
-                  <dt className="text-xs text-ink-muted">Publiée par</dt>
+                  <dt className="text-xs text-ink-muted">{t.publishedBy}</dt>
                   <dd className="font-semibold text-ink-primary">
-                    {opportunity.authorName} (
-                    {opportunity.authorRole === 'teacher' ? 'Enseignant' : 'Étudiant'})
+                    {opportunity.authorName}{' '}
+                    {inParens(opportunity.authorRole === 'teacher' ? 'Enseignant' : 'Étudiant')}
                   </dd>
                 </div>
                 {opportunity.deadline && (
                   <div>
-                    <dt className="text-xs text-ink-muted">Date limite</dt>
+                    <dt className="text-xs text-ink-muted">{t.deadline}</dt>
                     <dd className="font-semibold text-ink-primary inline-flex items-center gap-1.5">
                       <CalendarBlankIcon className="h-3.5 w-3.5 text-brand-azure" />
                       {opportunity.deadline}
@@ -200,7 +244,7 @@ export const OpportunityDetailPage: React.FC = () => {
                 )}
                 {opportunity.contactEmail && (
                   <div>
-                    <dt className="text-xs text-ink-muted">Contact académique</dt>
+                    <dt className="text-xs text-ink-muted">{t.contact}</dt>
                     <dd className="font-semibold text-brand-azure inline-flex items-center gap-1.5 break-all">
                       <EnvelopeSimpleIcon className="h-3.5 w-3.5 shrink-0" />
                       {opportunity.contactEmail}
@@ -211,7 +255,7 @@ export const OpportunityDetailPage: React.FC = () => {
 
               {applied ? (
                 <Alert variant="success" title="Intérêt enregistré">
-                  Votre dossier de profil étudiant MedHQ a été signalé à {opportunity.authorName}.
+                  {t.interestSent} {opportunity.authorName}{t.period}
                 </Alert>
               ) : (
                 <Button
@@ -221,7 +265,7 @@ export const OpportunityDetailPage: React.FC = () => {
                   leftIcon={<PaperPlaneTiltIcon className="h-4 w-4" />}
                   onClick={() => setApplied(true)}
                 >
-                  Manifester mon intérêt
+                  {t.interest}
                 </Button>
               )}
             </Card>

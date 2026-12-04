@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from '@/i18n/navigation';
 import {
@@ -49,6 +50,75 @@ import {
   MEDICAL_SPECIALTIES,
 } from '@/services/mocks/mockData';
 
+const STRINGS = {
+  fr: {
+    uploadQuiz: 'Téléverser un QCM',
+    createQuiz: 'Créer un QCM',
+    noQuiz: 'Aucune série QCM',
+    noQuizHint: 'Rédigez ou téléversez des cas cliniques progressifs et fixez le chronomètre de l\'épreuve.',
+    uploadQuizFile: 'Téléverser un fichier QCM',
+    createQuizSeries: 'Créer une série QCM',
+    questionsPlural: 'questions',
+    minTimed: 'min chronométré',
+    testAsStudent: 'Tester en mode étudiant',
+    editAndTimer: 'Éditer & Chronomètre',
+    editorHint: 'Paramétrez les détails de la série, définissez le chronomètre de l\'examen, puis rédigez vos questions cliniques.',
+    examTimer: 'Chronomètre de l\'examen (en minutes)',
+    realCountdown: 'Compte à rebours réel',
+    minutes: 'min',
+    timerHint: 'L\'étudiant dispose de ce temps imparti dès qu\'il clique sur « Commencer le QCM ». À 00:00, l\'épreuve est soumise automatiquement.',
+    questionsCountOpen: 'Questions (',
+    parenClose: ')',
+    addQuestion: 'Ajouter une question',
+    question: 'Question',
+    remove: 'Retirer',
+    cancel: 'Annuler',
+    uploadQuizSeries: 'Téléverser une série QCM',
+    uploadHint: 'Importez un fichier de questions (JSON ou CSV) et configurez le chronomètre de l\'examen avant publication.',
+    acceptedFormats: 'Formats acceptés : .json (recommandé) ou .csv avec colonnes stem, optionA, optionB, etc.',
+    downloadJsonTemplate: 'Télécharger modèle JSON',
+    detectedValidSingular: 'question détectée et valide',
+    detectedValidPlural: 'questions détectées et valides',
+    uploadedTimer: 'Chronomètre de l\'épreuve téléversée (en minutes)',
+    uploadedTimerHint: 'Ce chronomètre s\'activera dès que l\'étudiant cliquera sur « Commencer le QCM » et soumettra l\'épreuve à zéro.',
+  },
+  ar: {
+    uploadQuiz: 'رفع اختبار',
+    createQuiz: 'إنشاء اختبار',
+    noQuiz: 'لا توجد سلسلة اختبارات',
+    noQuizHint: 'اكتب أو ارفع حالات سريرية متدرّجة وحدّد مؤقّت الامتحان.',
+    uploadQuizFile: 'رفع ملف اختبار',
+    createQuizSeries: 'إنشاء سلسلة اختبارات',
+    questionsPlural: 'أسئلة',
+    minTimed: 'د محسوبة',
+    testAsStudent: 'التجربة بوضع الطالب',
+    editAndTimer: 'التعديل والمؤقّت',
+    editorHint: 'اضبط تفاصيل السلسلة وحدّد مؤقّت الامتحان ثم اكتب أسئلتك السريرية.',
+    examTimer: 'مؤقّت الامتحان (بالدقائق)',
+    realCountdown: 'عدّ تنازلي فعلي',
+    minutes: 'د',
+    timerHint: 'يملك الطالب هذا الوقت المحدّد بمجرد نقره على « بدء الاختبار ». عند 00:00 يُرسَل الامتحان تلقائيًا.',
+    questionsCountOpen: 'الأسئلة (',
+    parenClose: ')',
+    addQuestion: 'إضافة سؤال',
+    question: 'السؤال',
+    remove: 'إزالة',
+    cancel: 'إلغاء',
+    uploadQuizSeries: 'رفع سلسلة اختبارات',
+    uploadHint: 'استورد ملف أسئلة (JSON أو CSV) واضبط مؤقّت الامتحان قبل النشر.',
+    acceptedFormats: 'الصيغ المقبولة: ‎.json (موصى بها) أو ‎.csv مع الأعمدة stem وoptionA وoptionB إلخ.',
+    downloadJsonTemplate: 'تنزيل نموذج JSON',
+    detectedValidSingular: 'سؤال مكتشف وصالح',
+    detectedValidPlural: 'أسئلة مكتشفة وصالحة',
+    uploadedTimer: 'مؤقّت الامتحان المرفوع (بالدقائق)',
+    uploadedTimerHint: 'سيتفعّل هذا المؤقّت بمجرد نقر الطالب على « بدء الاختبار » وسيُرسل الامتحان عند الصفر.',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
+
 export interface CreatorQuizzesSectionProps {
   quizzes: Quiz[];
   courses: Course[];
@@ -74,6 +144,26 @@ interface ParsedUploadedQuestion {
   options: Array<{ id: string; text: string }>;
   correctOptionId: 'a' | 'b' | 'c' | 'd';
   explanation: string;
+}
+
+/** Shape of one question in an uploaded JSON file; every field is untrusted input. */
+interface RawUploadedQuestion {
+  stem?: unknown;
+  question?: unknown;
+  title?: unknown;
+  clinicalContext?: unknown;
+  context?: unknown;
+  options?: unknown;
+  optionA?: unknown;
+  optionB?: unknown;
+  optionC?: unknown;
+  optionD?: unknown;
+  correctOptionId?: unknown;
+  correctOption?: unknown;
+  answer?: unknown;
+  correctAnswer?: unknown;
+  explanation?: unknown;
+  correction?: unknown;
 }
 
 const TIMER_PRESETS = [5, 10, 15, 20, 30, 45, 60];
@@ -103,13 +193,15 @@ function parseQcmFile(
     try {
       const data = JSON.parse(content);
       const rawQuestions = Array.isArray(data) ? data : (Array.isArray(data.questions) ? data.questions : []);
-      const questions: ParsedUploadedQuestion[] = rawQuestions.map((q: any) => {
+      const questions: ParsedUploadedQuestion[] = rawQuestions.map((q: RawUploadedQuestion) => {
         const stem = String(q.stem || q.question || q.title || '').trim();
         const clinicalContext = q.clinicalContext || q.context || undefined;
         let optionTexts: string[] = [];
 
         if (Array.isArray(q.options)) {
-          optionTexts = q.options.map((opt: any) => (typeof opt === 'string' ? opt : String(opt?.text || '')));
+          optionTexts = q.options.map((opt: unknown) =>
+            typeof opt === 'string' ? opt : String((opt as { text?: unknown } | null | undefined)?.text || '')
+          );
         } else {
           if (q.optionA) optionTexts.push(String(q.optionA));
           if (q.optionB) optionTexts.push(String(q.optionB));
@@ -236,6 +328,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
   teacher,
   onQuizzesChange,
 }) => {
+  const ui = useUi();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -324,19 +417,29 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
     setUploadDialogOpen(true);
   };
 
-  useEffect(() => {
-    const isNew = searchParams.get('new');
-    const editId = searchParams.get('edit');
-    if (isNew === '1') {
+  // Handle ?new=1 or ?edit=<id> shortcuts. State is adjusted during render when
+  // the shortcut changes (no setState in an effect); the effect below only clears
+  // the query string.
+  const shortcutNew = searchParams.get('new');
+  const shortcutEditId = searchParams.get('edit');
+  const shortcutKey =
+    shortcutNew === '1' ? 'new' : shortcutEditId ? `edit:${shortcutEditId}` : null;
+  const [handledShortcutKey, setHandledShortcutKey] = useState<string | null>(null);
+  if (shortcutKey !== handledShortcutKey) {
+    setHandledShortcutKey(shortcutKey);
+    if (shortcutNew === '1') {
       openCreate();
-      setSearchParams({}, { replace: true });
-    } else if (editId) {
-      const target = quizzes.find((q) => q.id === editId);
+    } else if (shortcutEditId) {
+      const target = quizzes.find((q) => q.id === shortcutEditId);
       if (target) openEdit(target);
+    }
+  }
+
+  useEffect(() => {
+    if (shortcutKey) {
       setSearchParams({}, { replace: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, quizzes]);
+  }, [shortcutKey, setSearchParams]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -575,7 +678,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                 leftIcon={<UploadSimpleIcon className="h-4 w-4" />}
                 onClick={openUploadDialog}
               >
-                Téléverser un QCM
+                {ui.uploadQuiz}
               </Button>
               <Button
                 variant="primary"
@@ -583,7 +686,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                 leftIcon={<PlusIcon className="h-4 w-4" />}
                 onClick={openCreate}
               >
-                Créer un QCM
+                {ui.createQuiz}
               </Button>
             </>
           }
@@ -593,9 +696,9 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
       {filtered.length === 0 ? (
         <Card variant="layered" padding="lg" className="text-center">
           <ExamIcon className="h-9 w-9 text-brand-azure mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-ink-primary">Aucune série QCM</h2>
+          <h2 className="text-lg font-bold text-ink-primary">{ui.noQuiz}</h2>
           <p className="mt-1 text-sm text-ink-muted">
-            Rédigez ou téléversez des cas cliniques progressifs et fixez le chronomètre de l&apos;épreuve.
+            {ui.noQuizHint}
           </p>
           <div className="flex items-center justify-center gap-3 mt-4">
             <Button
@@ -604,7 +707,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
               leftIcon={<UploadSimpleIcon className="h-4 w-4" />}
               onClick={openUploadDialog}
             >
-              Téléverser un fichier QCM
+              {ui.uploadQuizFile}
             </Button>
             <Button
               variant="primary"
@@ -612,7 +715,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
               leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={openCreate}
             >
-              Créer une série QCM
+              {ui.createQuizSeries}
             </Button>
           </div>
         </Card>
@@ -645,16 +748,16 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                     <p className="mt-1 text-sm text-ink-secondary">{quiz.description}</p>
 
                     <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-ink-muted">
-                      <span>{quiz.questionsCount} questions</span>
+                      <span>{quiz.questionsCount} {ui.questionsPlural}</span>
                       <span className="inline-flex items-center gap-1.5 text-brand-azure font-semibold">
                         <TimerIcon className="h-3.5 w-3.5" />
-                        {timerVal} min chronométré
+                        {timerVal} {ui.minTimed}
                       </span>
                       <Link
                         to={`/qcm/${quiz.id}`}
                         className="inline-flex items-center gap-1 text-brand-azure hover:underline font-sans font-semibold"
                       >
-                        <span>Tester en mode étudiant</span>
+                        <span>{ui.testAsStudent}</span>
                         <ArrowSquareOutIcon className="h-3 w-3" />
                       </Link>
                     </div>
@@ -667,7 +770,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                       leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                       onClick={() => openEdit(quiz)}
                     >
-                      Éditer & Chronomètre
+                      {ui.editAndTimer}
                     </Button>
                     <Button
                       variant="ghost"
@@ -694,7 +797,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
               {editingQuiz ? 'Éditer la série QCM et le chronomètre' : 'Créer une nouvelle série QCM'}
             </DialogTitle>
             <DialogDescription>
-              Paramétrez les détails de la série, définissez le chronomètre de l&apos;examen, puis rédigez vos questions cliniques.
+              {ui.editorHint}
             </DialogDescription>
           </DialogHeader>
 
@@ -754,9 +857,9 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-ink-primary flex items-center gap-1.5">
                     <TimerIcon className="h-4 w-4 text-brand-azure" />
-                    Chronomètre de l&apos;examen (en minutes)
+                    {ui.examTimer}
                   </label>
-                  <span className="text-xs text-brand-azure font-medium">Compte à rebours réel</span>
+                  <span className="text-xs text-brand-azure font-medium">{ui.realCountdown}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {TIMER_PRESETS.map((preset) => (
@@ -770,7 +873,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                           : 'bg-surface-secondary text-ink-secondary border-line-subtle hover:bg-surface-tertiary'
                       }`}
                     >
-                      {preset} min
+                      {preset} {ui.minutes}
                     </button>
                   ))}
                 </div>
@@ -786,7 +889,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                     />
                   </div>
                   <span className="text-xs text-ink-muted">
-                    L&apos;étudiant dispose de ce temps imparti dès qu&apos;il clique sur « Commencer le QCM ». À 00:00, l&apos;épreuve est soumise automatiquement.
+                    {ui.timerHint}
                   </span>
                 </div>
               </div>
@@ -802,7 +905,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-base font-bold text-ink-primary">
-                  Questions ({questions.length})
+                  {ui.questionsCountOpen}{questions.length}{ui.parenClose}
                 </h3>
                 <Button
                   type="button"
@@ -813,7 +916,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                     setQuestions((prev) => [...prev, createEmptyQuestion()])
                   }
                 >
-                  Ajouter une question
+                  {ui.addQuestion}
                 </Button>
               </div>
 
@@ -824,7 +927,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold font-mono uppercase tracking-wider text-brand-navy">
-                      Question {idx + 1}
+                      {ui.question} {idx + 1}
                     </span>
                     {questions.length > 1 && (
                       <button
@@ -834,7 +937,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                         }
                         className="text-xs font-semibold text-[var(--color-semantic-danger-text)] hover:underline cursor-pointer"
                       >
-                        Retirer
+                        {ui.remove}
                       </button>
                     )}
                   </div>
@@ -960,7 +1063,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
 
             <div className="flex justify-end gap-2 pt-3 border-t border-line-subtle">
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                Annuler
+                {ui.cancel}
               </Button>
               <Button
                 type="submit"
@@ -981,10 +1084,10 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileArrowUpIcon className="h-5 w-5 text-brand-azure" />
-              Téléverser une série QCM
+              {ui.uploadQuizSeries}
             </DialogTitle>
             <DialogDescription>
-              Importez un fichier de questions (JSON ou CSV) et configurez le chronomètre de l&apos;examen avant publication.
+              {ui.uploadHint}
             </DialogDescription>
           </DialogHeader>
 
@@ -1002,7 +1105,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                 )}
               </div>
               <p className="text-xs text-ink-muted">
-                Formats acceptés : .json (recommandé) ou .csv avec colonnes stem, optionA, optionB, etc.
+                {ui.acceptedFormats}
               </p>
               <div className="flex items-center gap-2 mt-2">
                 <input
@@ -1028,14 +1131,14 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                   leftIcon={<DownloadSimpleIcon className="h-3.5 w-3.5" />}
                   onClick={handleDownloadSampleJson}
                 >
-                  Télécharger modèle JSON
+                  {ui.downloadJsonTemplate}
                 </Button>
               </div>
 
               {parsedQuestions.length > 0 && (
                 <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-success/15 text-semantic-success text-xs font-semibold">
                   <CheckCircleIcon className="h-4 w-4" />
-                  {parsedQuestions.length} question{parsedQuestions.length > 1 ? 's' : ''} détectée{parsedQuestions.length > 1 ? 's' : ''} et valide{parsedQuestions.length > 1 ? 's' : ''}
+                  {parsedQuestions.length} {parsedQuestions.length > 1 ? ui.detectedValidPlural : ui.detectedValidSingular}
                 </div>
               )}
             </div>
@@ -1045,9 +1148,9 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-ink-primary flex items-center gap-1.5">
                   <TimerIcon className="h-4 w-4 text-brand-azure" />
-                  Chronomètre de l&apos;épreuve téléversée (en minutes)
+                  {ui.uploadedTimer}
                 </label>
-                <span className="text-xs text-brand-azure font-medium">Compte à rebours réel</span>
+                <span className="text-xs text-brand-azure font-medium">{ui.realCountdown}</span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {TIMER_PRESETS.map((preset) => (
@@ -1061,7 +1164,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                         : 'bg-surface-secondary text-ink-secondary border-line-subtle hover:bg-surface-tertiary'
                     }`}
                   >
-                    {preset} min
+                    {preset} {ui.minutes}
                   </button>
                 ))}
               </div>
@@ -1077,7 +1180,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
                   />
                 </div>
                 <span className="text-xs text-ink-muted">
-                  Ce chronomètre s&apos;activera dès que l&apos;étudiant cliquera sur « Commencer le QCM » et soumettra l&apos;épreuve à zéro.
+                  {ui.uploadedTimerHint}
                 </span>
               </div>
             </div>
@@ -1132,7 +1235,7 @@ export const CreatorQuizzesSection: React.FC<CreatorQuizzesSectionProps> = ({
 
             <div className="flex justify-end gap-2 pt-3 border-t border-line-subtle">
               <Button type="button" variant="outline" onClick={() => setUploadDialogOpen(false)}>
-                Annuler
+                {ui.cancel}
               </Button>
               <Button
                 type="submit"

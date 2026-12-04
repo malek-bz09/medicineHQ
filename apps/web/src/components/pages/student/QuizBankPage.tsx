@@ -49,6 +49,36 @@ const DEFAULT_FILTERS: QuizFilters = {
 };
 
 
+const STRINGS = {
+  fr: {
+    qcm: 'QCM',
+    createQuiz: 'Créer un QCM',
+    retry: 'Réessayer',
+    emptyTitle: 'Aucun QCM ne correspond à votre recherche',
+    emptyHint: 'Réinitialisez les filtres pour afficher toutes les séries disponibles.',
+    showAll: 'Tout afficher',
+    questions: 'questions',
+    min: 'min',
+    percent: '%',
+    timedMin: 'min chronométré',
+    lastScore: 'Dernier score :',
+    edit: 'Modifier',
+  },
+  ar: {
+    qcm: 'الاختبارات',
+    createQuiz: 'إنشاء اختبار',
+    retry: 'إعادة المحاولة',
+    emptyTitle: 'لا يوجد اختبار يطابق بحثك',
+    emptyHint: 'أعد ضبط عوامل التصفية لعرض جميع السلاسل المتاحة.',
+    showAll: 'عرض الكل',
+    questions: 'أسئلة',
+    min: 'دقيقة',
+    percent: '%',
+    timedMin: 'دقيقة محددة بوقت',
+    lastScore: 'آخر نتيجة:',
+    edit: 'تعديل',
+  },
+} as const;
 
 export interface QuizBankPageProps {
   selectedQuizId?: string;
@@ -63,6 +93,7 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
   const navigate = useNavigate();
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const t = STRINGS[isAr ? 'ar' : 'fr'];
   const { user } = useAuth();
   const isTeacher = user?.role === 'teacher';
 
@@ -72,8 +103,15 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
   const [academicYears, setAcademicYears] = useState<string[]>([]);
   const [difficulties, setDifficulties] = useState<Quiz['difficulty'][]>([]);
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // The filters the last completed request was made with, and its error.
+  // Loading is derived: true until a response for the current filters lands.
+  const [fetchState, setFetchState] = useState<{
+    filters: QuizFilters | null;
+    error: string | null;
+  }>({ filters: null, error: null });
+  const [isRetrying, setIsRetrying] = useState(false);
+  const isLoading = fetchState.filters !== filters || isRetrying;
+  const error = isLoading ? null : fetchState.error;
 
   useEffect(() => {
     void getQuizFilterOptions().then((opts) => {
@@ -83,26 +121,36 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
     });
   }, []);
 
+  const fetchQuizzes = useCallback(
+    () =>
+      getQuizzes(filters)
+        .then((list) => {
+          setQuizzes(list);
+          setFetchState({ filters, error: null });
+        })
+        .catch((err: unknown) => {
+          setFetchState({
+            filters,
+            error:
+              err instanceof Error
+                ? err.message
+                : 'Impossible de charger la banque de QCM.',
+          });
+        })
+        .finally(() => {
+          setIsRetrying(false);
+        }),
+    [filters]
+  );
+
   const loadQuizzes = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const list = await getQuizzes(filters);
-      setQuizzes(list);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de charger la banque de QCM.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [filters]);
+    setIsRetrying(true);
+    await fetchQuizzes();
+  }, [fetchQuizzes]);
 
   useEffect(() => {
-    void loadQuizzes();
-  }, [loadQuizzes]);
+    void fetchQuizzes();
+  }, [fetchQuizzes]);
 
   const hasActiveFilters =
     Boolean(filters.search?.trim()) ||
@@ -179,7 +227,7 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
   const quizFilterBar = (
     <div className="flex flex-col gap-2">
       {hasSelection && (
-        <h2 className="text-base font-bold text-brand-navy">QCM</h2>
+        <h2 className="text-base font-bold text-brand-navy">{t.qcm}</h2>
       )}
 
       <FilterBar
@@ -229,7 +277,7 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
             leftIcon={<PlusIcon className="h-4 w-4" />}
             onClick={() => navigate('/teach/quizzes?new=1')}
           >
-            Créer un QCM
+            {t.createQuiz}
           </Button>
         ) : undefined
       }
@@ -256,7 +304,7 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
               leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
               onClick={() => void loadQuizzes()}
             >
-              Réessayer
+              {t.retry}
             </Button>
           }
         >
@@ -268,10 +316,10 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
             className="h-9 w-9 text-brand-azure mx-auto mb-[var(--space-3)]"
           />
           <h2 className="text-lg font-bold text-ink-primary">
-            Aucun QCM ne correspond à votre recherche
+            {t.emptyTitle}
           </h2>
           <p className="mt-1 text-sm text-ink-muted">
-            Réinitialisez les filtres pour afficher toutes les séries disponibles.
+            {t.emptyHint}
           </p>
           <div className="mt-[var(--space-4)]">
             <Button
@@ -280,7 +328,7 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
               leftIcon={<ArrowCounterClockwiseIcon className="h-4 w-4" />}
               onClick={resetFilters}
             >
-              Tout afficher
+              {t.showAll}
             </Button>
           </div>
         </Card>
@@ -328,15 +376,15 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
                   </h3>
 
                   <div className="flex items-center gap-2 text-[10px] text-ink-muted font-mono tabular-nums">
-                    <span>{quiz.questionsCount} questions</span>
+                    <span>{quiz.questionsCount} {t.questions}</span>
                     <span>·</span>
                     <span className="inline-flex items-center gap-1 font-semibold text-brand-azure">
                       <ClockIcon className="h-3 w-3" />
-                      {quiz.timeLimitMinutes || quiz.estimatedMinutes} min
+                      {quiz.timeLimitMinutes || quiz.estimatedMinutes} {t.min}
                     </span>
                     {quiz.lastAttempt && (
                       <span className="font-semibold text-brand-azure">
-                        · {quiz.lastAttempt.percentage}%
+                        · {quiz.lastAttempt.percentage}{t.percent}
                       </span>
                     )}
                   </div>
@@ -371,18 +419,18 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
 
                 <div className="pt-[var(--space-4)] border-t border-line-subtle flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-[var(--space-3)] text-xs text-ink-muted font-mono tabular-nums">
-                    <span>{quiz.questionsCount} questions</span>
+                    <span>{quiz.questionsCount} {t.questions}</span>
                     <span aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1 font-semibold text-brand-navy">
                       <ClockIcon className="h-3.5 w-3.5 text-brand-azure" aria-hidden="true" />
-                      {quiz.timeLimitMinutes || quiz.estimatedMinutes} min chronométré
+                      {quiz.timeLimitMinutes || quiz.estimatedMinutes} {t.timedMin}
                     </span>
                     {quiz.lastAttempt && (
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1 font-bold text-brand-azure">
                           <CheckCircleIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                          Dernier score : {quiz.lastAttempt.percentage}%
+                          {t.lastScore} {quiz.lastAttempt.percentage}{t.percent}
                         </span>
                       </>
                     )}
@@ -396,7 +444,7 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
                         leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                         onClick={() => navigate(`/teach/quizzes?edit=${quiz.id}`)}
                       >
-                        Modifier
+                        {t.edit}
                       </Button>
                     )}
                     <Button

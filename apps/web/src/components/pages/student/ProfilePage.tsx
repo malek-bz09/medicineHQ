@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLocale } from 'next-intl';
 import { CameraIcon, CheckCircleIcon, FloppyDiskIcon } from '@phosphor-icons/react';
 import { StudentShell } from '@/components/layout';
 import { ProfileIllustration } from '@/components/student/ProfileIllustration';
@@ -26,8 +27,22 @@ const TEACHER_TITLE_OPTIONS = [
   { value: 'Enseignant chercheur', label: 'Enseignant chercheur' },
 ];
 
+const STRINGS = {
+  fr: {
+    changePhoto: 'Changer la photo',
+    remove: 'Supprimer',
+    saveChanges: 'Enregistrer les modifications',
+  },
+  ar: {
+    changePhoto: 'تغيير الصورة',
+    remove: 'حذف',
+    saveChanges: 'حفظ التعديلات',
+  },
+} as const;
+
 export const ProfilePage: React.FC = () => {
   const { user, updateUser } = useAuth();
+  const t = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const isTeacher = user?.role === 'teacher';
 
   const [firstName, setFirstName] = useState(user?.firstName || '');
@@ -104,7 +119,7 @@ export const ProfilePage: React.FC = () => {
                   <div className="mt-[var(--space-3)] flex flex-wrap items-center gap-[var(--space-2)]">
                     <label className="inline-flex items-center gap-2 px-[var(--space-3)] py-[var(--space-2)] rounded-[var(--radius-sm)] border border-line-default bg-surface-primary hover:bg-surface-secondary text-xs font-semibold text-ink-primary cursor-pointer origami-transition">
                       <CameraIcon className="h-3.5 w-3.5 text-brand-azure" />
-                      <span>Changer la photo</span>
+                      <span>{t.changePhoto}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -122,7 +137,7 @@ export const ProfilePage: React.FC = () => {
                           setSavedNotice(false);
                         }}
                       >
-                        Supprimer
+                        {t.remove}
                       </Button>
                     )}
                   </div>
@@ -223,7 +238,7 @@ export const ProfilePage: React.FC = () => {
                     )
                   }
                 >
-                  Enregistrer les modifications
+                  {t.saveChanges}
                 </Button>
               </div>
             </form>

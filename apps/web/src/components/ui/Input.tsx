@@ -2,6 +2,8 @@
 
 import React, { useId } from 'react';
 
+const REQUIRED_MARK = '*';
+
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   helperText?: string;
@@ -41,7 +43,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             <span>{label}</span>
             {required && (
               <span className="text-brand-azure" aria-hidden="true">
-                *
+                {REQUIRED_MARK}
               </span>
             )}
           </label>

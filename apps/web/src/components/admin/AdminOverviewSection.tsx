@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from '@/i18n/navigation';
 import {
@@ -28,6 +29,21 @@ import {
   type QueueAccount,
 } from './adminTypes';
 
+const STRINGS = {
+  fr: {
+    modulesSep: 'mod. ·',
+    qcm: 'QCM',
+  },
+  ar: {
+    modulesSep: 'وحدة ·',
+    qcm: 'اختبار',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
+
 export interface AdminOverviewSectionProps {
   adminFirstName: string;
   accounts: QueueAccount[];
@@ -51,6 +67,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
   t,
   onApproveAccount,
 }) => {
+  const ui = useUi();
   const navigate = useNavigate();
   const isAr = locale === 'ar';
   const [courseFilter, setCourseFilter] = useState<'all' | 'submitted' | 'published' | 'draft'>('all');
@@ -826,7 +843,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
                         {course.creator}
                       </td>
                       <td className="py-3 px-3 text-right text-xs font-mono tabular-nums text-ink-secondary whitespace-nowrap">
-                        {course.modules.length} mod. · {course.quizCount} QCM
+                        {course.modules.length} {ui.modulesSep} {course.quizCount} {ui.qcm}
                       </td>
                       <td className="py-3 px-3 text-right whitespace-nowrap">
                         <Badge

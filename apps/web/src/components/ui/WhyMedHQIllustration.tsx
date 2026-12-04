@@ -1,6 +1,20 @@
 'use client';
 
 import React, { useId } from 'react';
+import { useLocale } from 'next-intl';
+
+const STRINGS = {
+  fr: {
+    coursesQcm: 'Cours & QCM',
+    ecosTutoring: 'ECOS & Tutorat',
+    internshipsResearch: 'Stages & Recherche',
+  },
+  ar: {
+    coursesQcm: 'دروس وأسئلة متعددة الخيارات',
+    ecosTutoring: 'ECOS وتأطير',
+    internshipsResearch: 'تربصات وبحث',
+  },
+} as const;
 
 export type WhyMedHQIllustrationVariant = '01' | '02' | '03';
 
@@ -13,6 +27,7 @@ export const WhyMedHQIllustration: React.FC<WhyMedHQIllustrationProps> = ({
   variant,
   className = '',
 }) => {
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const uid = useId().replace(/:/g, '');
   const navyGradId = `why-navy-grad-${uid}`;
   const azureGradId = `why-azure-grad-${uid}`;
@@ -451,7 +466,7 @@ export const WhyMedHQIllustration: React.FC<WhyMedHQIllustrationProps> = ({
               fontWeight="700"
               fontFamily="var(--font-display)"
             >
-              Cours &amp; QCM
+              {s.coursesQcm}
             </text>
           </g>
 
@@ -479,7 +494,7 @@ export const WhyMedHQIllustration: React.FC<WhyMedHQIllustrationProps> = ({
               fontWeight="700"
               fontFamily="var(--font-display)"
             >
-              ECOS &amp; Tutorat
+              {s.ecosTutoring}
             </text>
           </g>
 
@@ -500,7 +515,7 @@ export const WhyMedHQIllustration: React.FC<WhyMedHQIllustrationProps> = ({
               fontWeight="700"
               fontFamily="var(--font-display)"
             >
-              Stages &amp; Recherche
+              {s.internshipsResearch}
             </text>
           </g>
         </g>

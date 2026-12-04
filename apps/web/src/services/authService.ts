@@ -97,11 +97,31 @@ export function clearMockSession(): void {
   localStorage.removeItem(MOCK_STORAGE_TOKEN_KEY);
 }
 
+/** Better-Auth user as returned by the backend. */
+interface BackendUser {
+  id: string;
+  email: string;
+  name?: string | null;
+  role?: Role | null;
+  status?: string | null;
+  emailVerified?: boolean | null;
+  permissions?: unknown;
+  /** Present on GET /me (contracts `Me`). */
+  latestReview?: { comment: string | null } | null;
+  createdAt?: string | number | Date | null;
+}
+
+interface BackendAuthResponse {
+  user: BackendUser;
+  token?: string;
+  session?: { token?: string } | null;
+}
+
 /**
  * Maps Better-Auth backend user and session into the SOURCE User interface
  */
-export function mapBackendUserToUser(backendUser: any): User {
-  if (!backendUser) return null as any;
+export function mapBackendUserToUser(backendUser: BackendUser | null | undefined): User {
+  if (!backendUser) return null as unknown as User;
   const rawName = (backendUser.name || '').trim();
   const spaceIdx = rawName.indexOf(' ');
   const firstName = spaceIdx > 0 ? rawName.slice(0, spaceIdx) : rawName;
@@ -128,7 +148,9 @@ export function mapBackendUserToUser(backendUser: any): User {
     lastName: lastName,
     role: backendUser.role || 'student',
     status: mappedStatus,
-    permissions: Array.isArray(backendUser.permissions) ? backendUser.permissions : undefined,
+    permissions: Array.isArray(backendUser.permissions)
+      ? (backendUser.permissions as string[])
+      : undefined,
     statusReason: backendUser.latestReview?.comment ?? undefined,
     createdAt: backendUser.createdAt ? new Date(backendUser.createdAt).toISOString() : new Date().toISOString(),
   };
@@ -181,7 +203,7 @@ export const authService = {
     }
 
     const name = `${payload.firstName} ${payload.lastName}`.trim();
-    const res = await apiRequest<{ user: any; token?: string; session?: any }>(
+    const res = await apiRequest<BackendAuthResponse>(
       API_ENDPOINTS.AUTH.SIGN_UP,
       {
         method: 'POST',
@@ -230,7 +252,7 @@ export const authService = {
       return { user: updatedUser, token };
     }
 
-    const res = await apiRequest<{ user: any; token?: string; session?: any }>(
+    const res = await apiRequest<BackendAuthResponse>(
       `${API_ENDPOINTS.AUTH.VERIFY_EMAIL}?token=${encodeURIComponent(payload.code)}`,
       { method: 'GET' }
     );
@@ -387,7 +409,7 @@ export const authService = {
     }
 
     try {
-      const res = await apiRequest<{ user: any; token?: string; session?: any }>(
+      const res = await apiRequest<BackendAuthResponse>(
         API_ENDPOINTS.AUTH.SIGN_IN,
         {
           method: 'POST',
@@ -402,7 +424,7 @@ export const authService = {
       const token = res.token || res.session?.token || '';
       if (token) setApiAuthToken(token);
       return { user, token };
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 401) {
           throw new ApiError('Identifiants incorrects.', 401, {

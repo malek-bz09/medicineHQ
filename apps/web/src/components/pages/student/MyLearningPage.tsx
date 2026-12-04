@@ -283,7 +283,7 @@ export const MyLearningPage: React.FC = () => {
                           leftIcon={<PlayIcon className="h-4 w-4" />}
                           onClick={() =>
                             navigate(
-                              `/courses/${data.continueLearning!.course.slug}/learn/${data.continueLearning!.lesson.id}`
+                              `/learn/${encodeURIComponent(data.continueLearning!.course.slug)}/${encodeURIComponent(data.continueLearning!.lesson.id)}`
                             )
                           }
                         >

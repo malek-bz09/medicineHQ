@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from '@/i18n/navigation';
 import { UPLOAD_RULES } from '@mhq/contracts';
@@ -75,6 +76,95 @@ import {
   ACADEMIC_LEVELS_STUDENT,
   MEDICAL_SPECIALTIES,
 } from '@/services/mocks/mockData';
+
+const STRINGS = {
+  fr: {
+    backToCourses: 'Retour à mes cours',
+    viewPublicPage: 'Voir la fiche publique',
+    editInfo: 'Modifier les informations',
+    addModule: 'Ajouter un module',
+    modules: 'Modules',
+    lessons: 'Leçons',
+    duration: 'Durée',
+    minutes: 'min',
+    price: 'Tarif',
+    structureTitle: 'Structure des modules et leçons',
+    noModule: 'Aucun module créé',
+    noModuleHint: 'Structurez votre cours en ajoutant un premier module thématique.',
+    createModule1: 'Créer le Module 1',
+    lessonSingular: 'leçon',
+    lessonPlural: 'leçons',
+    editModule: 'Éditer module',
+    moduleEmpty: 'Ce module ne contient aucune leçon pour le moment.',
+    addLesson: 'Ajouter une leçon',
+    edit: 'Éditer',
+    resourcesTitle: 'Supports téléchargeables du cours',
+    resourcesHint: 'Fiches de garde, grilles ECOS et schémas annexes.',
+    addResource: 'Ajouter un support',
+    noResource: 'Aucun support attaché à ce cours pour l’instant.',
+    moduleFormHint: 'Organisez votre progression pédagogique par chapitres cliniques.',
+    cancel: 'Annuler',
+    save: 'Enregistrer',
+    lessonFormHint: 'Choisissez le format (Vidéo, Article, Diaporama ou Fiche PDF) et renseignez le contenu.',
+    addPdfResource: 'Ajouter un support PDF',
+    pdfResourceHint: 'Document téléchargeable mis à disposition des étudiants inscrits.',
+    add: 'Ajouter',
+    newCourse: 'Nouveau cours',
+    newCourseHint: 'Publiez un module théorique ou pratique avec ses leçons vidéo, articles, diaporamas et fiches de garde.',
+    createCourse: 'Créer un cours',
+    moduleSingular: 'module',
+    modulePlural: 'modules',
+    registered: 'inscrits',
+    programAndLessons: 'Programme & Leçons',
+    editInfoShort: 'Modifier infos',
+    courseFormHint: 'Renseignez les métadonnées académiques, la tarification et les objectifs d’apprentissage.',
+  },
+  ar: {
+    backToCourses: 'العودة إلى دروسي',
+    viewPublicPage: 'عرض الصفحة العامة',
+    editInfo: 'تعديل المعلومات',
+    addModule: 'إضافة وحدة',
+    modules: 'الوحدات',
+    lessons: 'الدروس',
+    duration: 'المدة',
+    minutes: 'د',
+    price: 'السعر',
+    structureTitle: 'هيكلة الوحدات والدروس',
+    noModule: 'لم يتم إنشاء أي وحدة',
+    noModuleHint: 'نظّم درسك بإضافة أول وحدة موضوعاتية.',
+    createModule1: 'إنشاء الوحدة 1',
+    lessonSingular: 'درس',
+    lessonPlural: 'دروس',
+    editModule: 'تعديل الوحدة',
+    moduleEmpty: 'لا تحتوي هذه الوحدة على أي درس حاليًا.',
+    addLesson: 'إضافة درس',
+    edit: 'تعديل',
+    resourcesTitle: 'موارد الدرس القابلة للتنزيل',
+    resourcesHint: 'بطاقات المناوبة وشبكات ECOS والمخططات الملحقة.',
+    addResource: 'إضافة مورد',
+    noResource: 'لا يوجد أي مورد مرفق بهذا الدرس حاليًا.',
+    moduleFormHint: 'نظّم تدرّجك البيداغوجي حسب فصول سريرية.',
+    cancel: 'إلغاء',
+    save: 'حفظ',
+    lessonFormHint: 'اختر الصيغة (فيديو، مقال، عرض شرائح أو بطاقة PDF) واملأ المحتوى.',
+    addPdfResource: 'إضافة مورد PDF',
+    pdfResourceHint: 'وثيقة قابلة للتنزيل متاحة للطلاب المسجّلين.',
+    add: 'إضافة',
+    newCourse: 'درس جديد',
+    newCourseHint: 'انشر وحدة نظرية أو تطبيقية مع دروسها بالفيديو ومقالاتها وعروضها وبطاقات المناوبة.',
+    createCourse: 'إنشاء درس',
+    moduleSingular: 'وحدة',
+    modulePlural: 'وحدات',
+    registered: 'مسجّلين',
+    programAndLessons: 'البرنامج والدروس',
+    editInfoShort: 'تعديل المعلومات',
+    courseFormHint: 'املأ البيانات الأكاديمية والتسعير وأهداف التعلّم.',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
 
 export interface CreatorCoursesSectionProps {
   courses: Course[];
@@ -186,6 +276,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
   teacher,
   onCoursesChange,
 }) => {
+  const ui = useUi();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<
@@ -236,11 +327,17 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
     [courses, selectedCourseId]
   );
 
-  // Handle ?new=1 or ?edit=<id> shortcuts coming from the student interface
-  useEffect(() => {
-    const isNew = searchParams.get('new');
-    const editId = searchParams.get('edit');
-    if (isNew === '1') {
+  // Handle ?new=1 or ?edit=<id> shortcuts coming from the student interface.
+  // State is adjusted during render when the shortcut changes (no setState in an
+  // effect); the effect below only clears the query string.
+  const shortcutNew = searchParams.get('new');
+  const shortcutEditId = searchParams.get('edit');
+  const shortcutKey =
+    shortcutNew === '1' ? 'new' : shortcutEditId ? `edit:${shortcutEditId}` : null;
+  const [handledShortcutKey, setHandledShortcutKey] = useState<string | null>(null);
+  if (shortcutKey !== handledShortcutKey) {
+    setHandledShortcutKey(shortcutKey);
+    if (shortcutNew === '1') {
       setEditingCourse(null);
       setCoverFile(null);
       setCourseForm({
@@ -248,15 +345,19 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
         specialty: teacher.specialty || '',
       });
       setCourseDialogOpen(true);
-      setSearchParams({}, { replace: true });
-    } else if (editId) {
-      const target = courses.find((c) => c.id === editId);
+    } else if (shortcutEditId) {
+      const target = courses.find((c) => c.id === shortcutEditId);
       if (target) {
         setSelectedCourseId(target.id);
       }
+    }
+  }
+
+  useEffect(() => {
+    if (shortcutKey) {
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, courses, setSearchParams, teacher.specialty]);
+  }, [shortcutKey, setSearchParams]);
 
   const filteredCourses = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -708,7 +809,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
             leftIcon={<ArrowLeftIcon className="h-4 w-4" />}
             onClick={() => setSelectedCourseId(null)}
           >
-            Retour à mes cours
+            {ui.backToCourses}
           </Button>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -717,7 +818,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-azure hover:underline px-2 py-1"
             >
               <ArrowSquareOutIcon className="h-3.5 w-3.5" />
-              <span>Voir la fiche publique</span>
+              <span>{ui.viewPublicPage}</span>
             </Link>
             <Button
               variant="outline"
@@ -725,7 +826,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               leftIcon={<PencilSimpleIcon className="h-4 w-4" />}
               onClick={() => openEditCourse(selectedCourse)}
             >
-              Modifier les informations
+              {ui.editInfo}
             </Button>
             {!USE_MOCKS &&
               (selectedCourse.publishStatus === 'draft' ||
@@ -744,7 +845,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={openAddModule}
             >
-              Ajouter un module
+              {ui.addModule}
             </Button>
           </div>
         </div>
@@ -784,25 +885,25 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
 
             <div className="flex items-center gap-5 shrink-0 font-mono tabular-nums text-xs">
               <div>
-                <p className="text-ink-muted">Modules</p>
+                <p className="text-ink-muted">{ui.modules}</p>
                 <p className="text-lg font-bold text-brand-navy">
                   {selectedCourse.modulesCount}
                 </p>
               </div>
               <div>
-                <p className="text-ink-muted">Leçons</p>
+                <p className="text-ink-muted">{ui.lessons}</p>
                 <p className="text-lg font-bold text-brand-navy">
                   {selectedCourse.lessonsCount}
                 </p>
               </div>
               <div>
-                <p className="text-ink-muted">Durée</p>
+                <p className="text-ink-muted">{ui.duration}</p>
                 <p className="text-lg font-bold text-brand-navy">
-                  {selectedCourse.durationMinutes} min
+                  {selectedCourse.durationMinutes} {ui.minutes}
                 </p>
               </div>
               <div>
-                <p className="text-ink-muted">Tarif</p>
+                <p className="text-ink-muted">{ui.price}</p>
                 <p className="text-lg font-bold text-brand-azure">
                   {selectedCourse.isFree ? 'Gratuit' : `${selectedCourse.priceAmount} €`}
                 </p>
@@ -815,16 +916,16 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
         <section aria-label="Modules et leçons du cours">
           <div className="flex items-center justify-between gap-3 mb-[var(--space-3)]">
             <h3 className="text-lg font-bold text-ink-primary">
-              Structure des modules et leçons
+              {ui.structureTitle}
             </h3>
           </div>
 
           {selectedCourse.modules.length === 0 ? (
             <Card variant="layered" padding="lg" className="text-center">
               <StackIcon className="h-8 w-8 text-brand-azure mx-auto mb-2" />
-              <p className="text-base font-bold text-ink-primary">Aucun module créé</p>
+              <p className="text-base font-bold text-ink-primary">{ui.noModule}</p>
               <p className="mt-1 text-sm text-ink-muted">
-                Structurez votre cours en ajoutant un premier module thématique.
+                {ui.noModuleHint}
               </p>
               <Button
                 variant="primary"
@@ -833,7 +934,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                 leftIcon={<PlusIcon className="h-4 w-4" />}
                 onClick={openAddModule}
               >
-                Créer le Module 1
+                {ui.createModule1}
               </Button>
             </Card>
           ) : (
@@ -851,8 +952,8 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                           {mod.title}
                         </p>
                         <p className="text-xs font-normal text-ink-muted font-mono tabular-nums">
-                          {mod.lessons.length} leçon{mod.lessons.length > 1 ? 's' : ''} ·{' '}
-                          {mod.durationMinutes} min
+                          {mod.lessons.length} {mod.lessons.length > 1 ? ui.lessonPlural : ui.lessonSingular} ·{' '}
+                          {mod.durationMinutes} {ui.minutes}
                         </p>
                       </div>
                     </div>
@@ -889,7 +990,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                           leftIcon={<PencilSimpleIcon className="h-3 w-3" />}
                           onClick={() => openEditModule(mod)}
                         >
-                          Éditer module
+                          {ui.editModule}
                         </Button>
                         <Button
                           variant="danger"
@@ -906,7 +1007,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                     {mod.lessons.length === 0 ? (
                       <div className="p-[var(--space-5)] text-center">
                         <p className="text-xs text-ink-muted mb-3">
-                          Ce module ne contient aucune leçon pour le moment.
+                          {ui.moduleEmpty}
                         </p>
                         <Button
                           variant="outline"
@@ -914,7 +1015,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                           leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
                           onClick={() => openAddLesson(mod.id)}
                         >
-                          Ajouter une leçon
+                          {ui.addLesson}
                         </Button>
                       </div>
                     ) : (
@@ -934,7 +1035,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                                   {lesson.title}
                                 </p>
                                 <p className="text-xs text-ink-muted font-mono tabular-nums">
-                                  {LESSON_TYPE_LABELS[lesson.type]} · {lesson.durationMinutes} min
+                                  {LESSON_TYPE_LABELS[lesson.type]} · {lesson.durationMinutes} {ui.minutes}
                                 </p>
                               </div>
                             </div>
@@ -971,7 +1072,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                                 leftIcon={<PencilSimpleIcon className="h-3 w-3" />}
                                 onClick={() => openEditLesson(mod.id, lesson)}
                               >
-                                Éditer
+                                {ui.edit}
                               </Button>
                               <Button
                                 variant="ghost"
@@ -995,7 +1096,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                         leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
                         onClick={() => openAddLesson(mod.id)}
                       >
-                        Ajouter une leçon
+                        {ui.addLesson}
                       </Button>
                     </div>
                   </AccordionContent>
@@ -1010,10 +1111,10 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 mb-[var(--space-4)]">
             <div>
               <h3 className="text-lg font-bold text-ink-primary">
-                Supports téléchargeables du cours
+                {ui.resourcesTitle}
               </h3>
               <p className="text-xs text-ink-muted">
-                Fiches de garde, grilles ECOS et schémas annexes.
+                {ui.resourcesHint}
               </p>
             </div>
             <Button
@@ -1022,13 +1123,13 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={() => setSupportDialogOpen(true)}
             >
-              Ajouter un support
+              {ui.addResource}
             </Button>
           </div>
 
           {selectedCourse.supports.length === 0 ? (
             <p className="text-sm text-ink-muted">
-              Aucun support attaché à ce cours pour l’instant.
+              {ui.noResource}
             </p>
           ) : (
             <ul className="divide-y divide-line-subtle">
@@ -1071,7 +1172,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                 {editingModule ? 'Modifier le module' : 'Ajouter un module'}
               </DialogTitle>
               <DialogDescription>
-                Organisez votre progression pédagogique par chapitres cliniques.
+                {ui.moduleFormHint}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={(e) => void handleSaveModule(e)} className="flex flex-col gap-4">
@@ -1094,10 +1195,10 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                   variant="outline"
                   onClick={() => setModuleDialogOpen(false)}
                 >
-                  Annuler
+                  {ui.cancel}
                 </Button>
                 <Button type="submit" variant="primary" isLoading={moduleSaving}>
-                  Enregistrer
+                  {ui.save}
                 </Button>
               </div>
             </form>
@@ -1112,7 +1213,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                 {editingLesson ? 'Modifier la leçon' : 'Ajouter une leçon'}
               </DialogTitle>
               <DialogDescription>
-                Choisissez le format (Vidéo, Article, Diaporama ou Fiche PDF) et renseignez le contenu.
+                {ui.lessonFormHint}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={(e) => void handleSaveLesson(e)} className="flex flex-col gap-4">
@@ -1295,7 +1396,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                   variant="outline"
                   onClick={() => setLessonDialogOpen(false)}
                 >
-                  Annuler
+                  {ui.cancel}
                 </Button>
                 <Button type="submit" variant="primary" isLoading={lessonSaving}>
                   {editingLesson ? 'Mettre à jour' : 'Ajouter la leçon'}
@@ -1309,9 +1410,9 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
         <Dialog open={supportDialogOpen} onOpenChange={setSupportDialogOpen}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>Ajouter un support PDF</DialogTitle>
+              <DialogTitle>{ui.addPdfResource}</DialogTitle>
               <DialogDescription>
-                Document téléchargeable mis à disposition des étudiants inscrits.
+                {ui.pdfResourceHint}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={(e) => void handleAddSupport(e)} className="flex flex-col gap-4">
@@ -1345,10 +1446,10 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                   variant="outline"
                   onClick={() => setSupportDialogOpen(false)}
                 >
-                  Annuler
+                  {ui.cancel}
                 </Button>
                 <Button type="submit" variant="primary" isLoading={supportSaving}>
-                  Ajouter
+                  {ui.add}
                 </Button>
               </div>
             </form>
@@ -1387,7 +1488,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={openCreateCourse}
             >
-              Nouveau cours
+              {ui.newCourse}
             </Button>
           }
         >
@@ -1420,7 +1521,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               : 'Aucun cours ne correspond à votre filtre'}
           </h2>
           <p className="mt-1 text-sm text-ink-muted max-w-md mx-auto">
-            Publiez un module théorique ou pratique avec ses leçons vidéo, articles, diaporamas et fiches de garde.
+            {ui.newCourseHint}
           </p>
           <div className="mt-4">
             <Button
@@ -1429,7 +1530,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               leftIcon={<PlusIcon className="h-4 w-4" />}
               onClick={openCreateCourse}
             >
-              Créer un cours
+              {ui.createCourse}
             </Button>
           </div>
         </Card>
@@ -1486,11 +1587,11 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
 
                     <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-ink-muted">
                       <span>
-                        {course.modulesCount} module{course.modulesCount > 1 ? 's' : ''} ·{' '}
-                        {course.lessonsCount} leçon{course.lessonsCount > 1 ? 's' : ''}
+                        {course.modulesCount} {course.modulesCount > 1 ? ui.modulePlural : ui.moduleSingular} ·{' '}
+                        {course.lessonsCount} {course.lessonsCount > 1 ? ui.lessonPlural : ui.lessonSingular}
                       </span>
-                      <span>{course.durationMinutes} min</span>
-                      <span>{course.enrolledStudentsCount ?? 0} inscrits</span>
+                      <span>{course.durationMinutes} {ui.minutes}</span>
+                      <span>{course.enrolledStudentsCount ?? 0} {ui.registered}</span>
                       <span className="font-bold text-brand-navy">
                         {course.isFree ? 'Gratuit' : `${course.priceAmount} ${course.currency}`}
                       </span>
@@ -1504,7 +1605,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                       leftIcon={<StackIcon className="h-3.5 w-3.5" />}
                       onClick={() => setSelectedCourseId(course.id)}
                     >
-                      Programme & Leçons
+                      {ui.programAndLessons}
                     </Button>
                     <Button
                       variant="outline"
@@ -1512,7 +1613,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                       leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
                       onClick={() => openEditCourse(course)}
                     >
-                      Modifier infos
+                      {ui.editInfoShort}
                     </Button>
                     {(USE_MOCKS || courseStatus === 'draft' || courseStatus === 'refused') && (
                       <Button
@@ -1552,7 +1653,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
               {editingCourse ? 'Modifier le cours' : 'Créer un nouveau cours'}
             </DialogTitle>
             <DialogDescription>
-              Renseignez les métadonnées académiques, la tarification et les objectifs d’apprentissage.
+              {ui.courseFormHint}
             </DialogDescription>
           </DialogHeader>
 
@@ -1757,7 +1858,7 @@ export const CreatorCoursesSection: React.FC<CreatorCoursesSectionProps> = ({
                 variant="outline"
                 onClick={() => setCourseDialogOpen(false)}
               >
-                Annuler
+                {ui.cancel}
               </Button>
               <Button type="submit" variant="primary" isLoading={courseSaving}>
                 {editingCourse ? 'Enregistrer les modifications' : 'Créer le cours'}

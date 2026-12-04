@@ -3,6 +3,8 @@
 import React, { useId } from 'react';
 import { CaretDownIcon } from '@phosphor-icons/react';
 
+const REQUIRED_MARK = '*';
+
 export interface SelectOption {
   value: string;
   label: string;
@@ -48,7 +50,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             <span>{label}</span>
             {required && (
               <span className="text-brand-azure" aria-hidden="true">
-                *
+                {REQUIRED_MARK}
               </span>
             )}
           </label>

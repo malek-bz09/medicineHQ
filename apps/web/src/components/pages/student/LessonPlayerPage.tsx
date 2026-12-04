@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocale } from 'next-intl';
 import { Link, useNavigate, useParams } from '@/i18n/navigation';
 import {
   ArrowLeftIcon,
@@ -52,6 +53,59 @@ const LESSON_PLAYER_LABELS = {
   openLink: 'Ouvrir le lien',
 };
 
+const STRINGS = {
+  fr: {
+    percent: '%',
+    videoChapters: 'Chapitres de la vidéo',
+    slide: 'Diapositive',
+    courseSupport: 'Support de cours',
+    clinicalNote: 'Remarque clinique : ',
+    previousSlide: 'Précédente',
+    nextSlide: 'Suivante',
+    downloadSheet: 'Télécharger la fiche',
+    courseProgress: 'Progression du cours',
+    outOf: 'sur',
+    lessons: 'leçons',
+    backToCourse: 'Retour au cours',
+    curriculum: 'Programme',
+    retry: 'Réessayer',
+    completed: 'Terminée',
+    previous: 'Précédent',
+    next: 'Suivant',
+    downloadableSupports: 'Supports téléchargeables',
+    download: 'Télécharger',
+    qna: 'Questions et réponses',
+    postQuestion: 'Publier la question',
+    noQuestions: 'Aucune question posée pour le moment.',
+    courseCurriculum: 'Programme du cours',
+  },
+  ar: {
+    percent: '%',
+    videoChapters: 'فصول الفيديو',
+    slide: 'الشريحة',
+    courseSupport: 'دعامة الدرس',
+    clinicalNote: 'ملاحظة سريرية: ',
+    previousSlide: 'السابقة',
+    nextSlide: 'التالية',
+    downloadSheet: 'تحميل البطاقة',
+    courseProgress: 'تقدم الدورة',
+    outOf: 'من',
+    lessons: 'دروس',
+    backToCourse: 'العودة إلى الدورة',
+    curriculum: 'البرنامج',
+    retry: 'إعادة المحاولة',
+    completed: 'مكتمل',
+    previous: 'السابق',
+    next: 'التالي',
+    downloadableSupports: 'دعامات قابلة للتحميل',
+    download: 'تحميل',
+    qna: 'أسئلة وأجوبة',
+    postQuestion: 'نشر السؤال',
+    noQuestions: 'لا توجد أسئلة حتى الآن.',
+    courseCurriculum: 'برنامج الدورة',
+  },
+} as const;
+
 const isUploadedDocumentLesson = (lesson: Lesson): boolean =>
   Boolean(lesson.fileUrl && (lesson.type === 'file' || lesson.type === 'slides'));
 
@@ -62,6 +116,7 @@ export const LessonPlayerPage: React.FC = () => {
   }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const t = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
 
   const isTeacher = user?.role === 'teacher';
   const studentFullName = user
@@ -74,8 +129,16 @@ export const LessonPlayerPage: React.FC = () => {
     : user?.academicLevel || 'DFASM2 (5e année)';
 
   const [playerData, setPlayerData] = useState<LessonPlayerResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // The request the last completed load was made for, and its error.
+  // Loading is derived: true until a response for the current lesson lands.
+  const requestKey = `${courseId ?? ''}|${lessonId ?? ''}|${isTeacher ? 'teacher' : 'student'}`;
+  const [fetchState, setFetchState] = useState<{
+    key: string | null;
+    error: string | null;
+  }>({ key: null, error: null });
+  const [isRefetching, setIsRefetching] = useState(false);
+  const isLoading = fetchState.key !== requestKey || isRefetching;
+  const error = isLoading ? null : fetchState.error;
 
   // Interactive viewer states per lesson type
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
@@ -91,32 +154,41 @@ export const LessonPlayerPage: React.FC = () => {
   const [qnaSubmitting, setQnaSubmitting] = useState(false);
   const [qnaError, setQnaError] = useState<string | null>(null);
 
+  const fetchLesson = useCallback(async () => {
+    if (!courseId) return;
+    await getLessonPlayerData(courseId, lessonId, isTeacher)
+      .then((res) => {
+        setPlayerData(res);
+        setActiveSlideIndex(0);
+        setIsPlayingVideo(false);
+        setVideoPercent(18);
+        videoCompletedRef.current = false;
+        setDownloadedMessage(null);
+        setFetchState({ key: requestKey, error: null });
+      })
+      .catch((err: unknown) => {
+        setFetchState({
+          key: requestKey,
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Impossible de charger cette leçon.',
+        });
+      })
+      .finally(() => {
+        setIsRefetching(false);
+      });
+  }, [courseId, lessonId, isTeacher, requestKey]);
+
   const loadLesson = useCallback(async () => {
     if (!courseId) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await getLessonPlayerData(courseId, lessonId, isTeacher);
-      setPlayerData(res);
-      setActiveSlideIndex(0);
-      setIsPlayingVideo(false);
-      setVideoPercent(18);
-      videoCompletedRef.current = false;
-      setDownloadedMessage(null);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de charger cette leçon.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [courseId, lessonId, isTeacher]);
+    setIsRefetching(true);
+    await fetchLesson();
+  }, [courseId, fetchLesson]);
 
   useEffect(() => {
-    void loadLesson();
-  }, [loadLesson]);
+    void fetchLesson();
+  }, [fetchLesson]);
 
   /**
    * Optimistic update for completing/uncompleting a lesson (manual checkbox or auto-advance).
@@ -413,7 +485,7 @@ export const LessonPlayerPage: React.FC = () => {
                   />
                 </div>
                 <span className="text-xs font-mono tabular-nums text-ink-inverse-muted">
-                  {videoPercent}%
+                  {videoPercent}{t.percent}
                 </span>
               </div>
                 </>
@@ -423,7 +495,7 @@ export const LessonPlayerPage: React.FC = () => {
             {lesson.videoChapters && lesson.videoChapters.length > 0 && (
               <Card variant="layered" padding="md">
                 <h3 className="text-sm font-bold text-ink-primary mb-[var(--space-3)]">
-                  Chapitres de la vidéo
+                  {t.videoChapters}
                 </h3>
                 <ul className="flex flex-col gap-[var(--space-2)]">
                   {lesson.videoChapters.map((chap, idx) => (
@@ -512,9 +584,9 @@ export const LessonPlayerPage: React.FC = () => {
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-[var(--space-4)]">
                     <Badge variant="info">
-                      Diapositive {activeSlideIndex + 1} / {slides.length}
+                      {t.slide} {activeSlideIndex + 1} / {slides.length}
                     </Badge>
-                    <span className="text-xs text-ink-muted">Support de cours</span>
+                    <span className="text-xs text-ink-muted">{t.courseSupport}</span>
                   </div>
 
                   <h3 className="text-xl font-bold text-ink-primary mb-[var(--space-4)]">
@@ -538,7 +610,7 @@ export const LessonPlayerPage: React.FC = () => {
 
                 {activeSlide.note && (
                   <div className="pt-[var(--space-3)] border-t border-line-subtle text-xs text-ink-muted">
-                    <span className="font-semibold text-brand-navy">Remarque clinique : </span>
+                    <span className="font-semibold text-brand-navy">{t.clinicalNote}</span>
                     {activeSlide.note}
                   </div>
                 )}
@@ -553,7 +625,7 @@ export const LessonPlayerPage: React.FC = () => {
                 disabled={activeSlideIndex === 0}
                 onClick={() => setActiveSlideIndex((prev) => Math.max(0, prev - 1))}
               >
-                Précédente
+                {t.previousSlide}
               </Button>
               <span className="text-xs font-mono tabular-nums text-ink-muted">
                 {activeSlideIndex + 1} / {slides.length}
@@ -567,7 +639,7 @@ export const LessonPlayerPage: React.FC = () => {
                   setActiveSlideIndex((prev) => Math.min(slides.length - 1, prev + 1))
                 }
               >
-                Suivante
+                {t.nextSlide}
               </Button>
             </div>
           </div>
@@ -607,7 +679,7 @@ export const LessonPlayerPage: React.FC = () => {
                   leftIcon={<DownloadSimpleIcon className="h-4 w-4" />}
                   onClick={() => handleDownloadFileLesson(lesson)}
                 >
-                  Télécharger la fiche
+                  {t.downloadSheet}
                 </Button>
               )}
             </div>
@@ -703,11 +775,11 @@ export const LessonPlayerPage: React.FC = () => {
         <div className="p-[var(--space-4)] border-b border-line-subtle bg-surface-primary">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-bold text-ink-primary">
-              Progression du cours
+              {t.courseProgress}
             </span>
             <span className="text-xs font-semibold font-[var(--font-mono)] tabular-nums text-brand-navy">
-              {progressStats.completedCount} sur {progressStats.totalCount} leçons ·{' '}
-              {progressStats.percentage}%
+              {progressStats.completedCount} {t.outOf} {progressStats.totalCount} {t.lessons} ·{' '}
+              {progressStats.percentage}{t.percent}
             </span>
           </div>
           <Progress value={progressStats.percentage} className="h-1.5" />
@@ -813,7 +885,7 @@ export const LessonPlayerPage: React.FC = () => {
             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-navy hover:text-brand-azure origami-transition shrink-0"
           >
             <ArrowLeftIcon className="h-4 w-4" />
-            <span>Retour au cours</span>
+            <span>{t.backToCourse}</span>
           </Link>
           {playerData && (
             <>
@@ -833,7 +905,7 @@ export const LessonPlayerPage: React.FC = () => {
             <div className="hidden md:flex items-center gap-3 w-[200px]">
               <Progress value={progressStats.percentage} className="h-1.5" />
               <span className="text-xs font-bold font-[var(--font-mono)] tabular-nums text-brand-navy shrink-0">
-                {progressStats.percentage}%
+                {progressStats.percentage}{t.percent}
               </span>
             </div>
             <Button
@@ -843,7 +915,7 @@ export const LessonPlayerPage: React.FC = () => {
               onClick={() => setMobileCurriculumOpen(true)}
               className="lg:hidden"
             >
-              Programme
+              {t.curriculum}
             </Button>
           </div>
         ) : undefined
@@ -863,7 +935,7 @@ export const LessonPlayerPage: React.FC = () => {
                   leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
                   onClick={() => void loadLesson()}
                 >
-                  Réessayer
+                  {t.retry}
                 </Button>
                 {courseId && (
                   <Button
@@ -871,7 +943,7 @@ export const LessonPlayerPage: React.FC = () => {
                     size="sm"
                     onClick={() => navigate(`/courses/${courseId}`)}
                   >
-                    Retour au cours
+                    {t.backToCourse}
                   </Button>
                 )}
               </div>
@@ -901,7 +973,7 @@ export const LessonPlayerPage: React.FC = () => {
 
                     {isCompleted && (
                       <Badge variant="success" icon={<CheckCircleIcon className="h-3.5 w-3.5" />}>
-                        Terminée
+                        {t.completed}
                       </Badge>
                     )}
                   </div>
@@ -929,7 +1001,7 @@ export const LessonPlayerPage: React.FC = () => {
                       }
                     }}
                   >
-                    Précédent
+                    {t.previous}
                   </Button>
 
                   <Button
@@ -968,7 +1040,7 @@ export const LessonPlayerPage: React.FC = () => {
                       }
                     }}
                   >
-                    Suivant
+                    {t.next}
                   </Button>
                 </div>
               </Card>
@@ -977,7 +1049,7 @@ export const LessonPlayerPage: React.FC = () => {
               {playerData.course.supports.length > 0 && (
                 <Card variant="default" padding="md">
                   <h2 className="text-base font-bold text-ink-primary mb-[var(--space-3)]">
-                    Supports téléchargeables
+                    {t.downloadableSupports}
                   </h2>
 
                   {downloadedMessage && (
@@ -1010,7 +1082,7 @@ export const LessonPlayerPage: React.FC = () => {
                           leftIcon={<DownloadSimpleIcon className="h-3.5 w-3.5" />}
                           onClick={() => handleDownloadCourseSupport(sup)}
                         >
-                          Télécharger
+                          {t.download}
                         </Button>
                       </li>
                     ))}
@@ -1023,7 +1095,7 @@ export const LessonPlayerPage: React.FC = () => {
                 <div className="flex items-center gap-2 mb-[var(--space-4)]">
                   <ChatCircleTextIcon className="h-5 w-5 text-brand-azure" />
                   <h2 className="text-base font-bold text-ink-primary">
-                    Questions et réponses
+                    {t.qna}
                   </h2>
                 </div>
 
@@ -1046,14 +1118,14 @@ export const LessonPlayerPage: React.FC = () => {
                       isLoading={qnaSubmitting}
                       leftIcon={<PaperPlaneTiltIcon className="h-3.5 w-3.5" />}
                     >
-                      Publier la question
+                      {t.postQuestion}
                     </Button>
                   </div>
                 </form>
 
                 {playerData.course.qna.length === 0 ? (
                   <p className="text-sm text-ink-muted">
-                    Aucune question posée pour le moment.
+                    {t.noQuestions}
                   </p>
                 ) : (
                   <div className="flex flex-col gap-[var(--space-3)]">
@@ -1098,7 +1170,7 @@ export const LessonPlayerPage: React.FC = () => {
       <Dialog open={mobileCurriculumOpen} onOpenChange={setMobileCurriculumOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Programme du cours</DialogTitle>
+            <DialogTitle>{t.courseCurriculum}</DialogTitle>
             <DialogDescription>{playerData?.course.title}</DialogDescription>
           </DialogHeader>
           {renderChecklistSidebar()}

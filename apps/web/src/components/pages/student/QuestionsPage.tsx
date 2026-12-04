@@ -28,6 +28,8 @@ import {
 } from '@/components/ui';
 import { getStudentQuestions, type StudentQuestionItem } from '@/lib/api';
 
+const inParens = (value: string) => `(${value})`;
+
 export const QuestionsPage: React.FC = () => {
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -39,27 +41,32 @@ export const QuestionsPage: React.FC = () => {
   const [filter, setFilter] = useState<'all' | 'waiting' | 'answered'>('all');
   const [search, setSearch] = useState('');
 
+  const fetchQuestions = () =>
+    getStudentQuestions()
+      .then((items) => {
+        setQuestions(items);
+      })
+      .catch((err: unknown) => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : isAr
+              ? 'تعذر تحميل الأسئلة'
+              : 'Impossible de charger vos questions pour le moment.'
+        );
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+
   const loadQuestions = async () => {
     setIsLoading(true);
     setError(null);
-    try {
-      const items = await getStudentQuestions();
-      setQuestions(items);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : isAr
-            ? 'تعذر تحميل الأسئلة'
-            : 'Impossible de charger vos questions pour le moment.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
+    await fetchQuestions();
   };
 
   useEffect(() => {
-    void loadQuestions();
+    void fetchQuestions();
   }, []);
 
   const waitingCount = useMemo(
@@ -290,7 +297,7 @@ export const QuestionsPage: React.FC = () => {
                         </span>
                         {item.answer.responderRole && (
                           <span className="text-[11px] text-ink-muted hidden sm:inline">
-                            ({item.answer.responderRole})
+                            {inParens(item.answer.responderRole)}
                           </span>
                         )}
                       </div>

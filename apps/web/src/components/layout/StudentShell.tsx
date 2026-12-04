@@ -100,6 +100,21 @@ const STUDENT_MOBILE_NAV_ITEMS: NavItem[] = [
   },
 ];
 
+const STRINGS = {
+  fr: {
+    profile: 'Profil',
+    settings: 'Paramètres',
+    testPending: 'Tester vue « En attente »',
+    signOut: 'Déconnexion',
+  },
+  ar: {
+    profile: 'الملف الشخصي',
+    settings: 'الإعدادات',
+    testPending: 'تجربة واجهة « قيد الانتظار »',
+    signOut: 'تسجيل الخروج',
+  },
+} as const;
+
 export const StudentShell: React.FC<StudentShellProps> = ({
   title,
   subtitle,
@@ -127,6 +142,7 @@ export const StudentShell: React.FC<StudentShellProps> = ({
   const navigate = useNavigate();
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const s = STRINGS[isAr ? 'ar' : 'fr'];
   const hasDetail = Boolean(detailPanel);
   const shouldStickHeader = stickyHeader ?? Boolean(filterBar);
 
@@ -136,10 +152,10 @@ export const StudentShell: React.FC<StudentShellProps> = ({
       setIsMasterListOpen(matchesDesktop);
     };
 
+    // The open state only matters while a detail panel is shown, and it is
+    // re-synced each time one opens, so nothing to reset when it closes.
     if (!prevHasDetailRef.current && hasDetail) {
       syncInitial(desktopQuery.matches);
-    } else if (!hasDetail) {
-      setIsMasterListOpen(true);
     }
     prevHasDetailRef.current = hasDetail;
 
@@ -152,18 +168,22 @@ export const StudentShell: React.FC<StudentShellProps> = ({
     return () => desktopQuery.removeEventListener('change', handleChange);
   }, [hasDetail]);
 
-  React.useEffect(() => {
-    if (!hasDetail) return;
-    if (window.matchMedia('(max-width: 47.99rem)').matches) {
+  // On mobile, collapse the master list when navigating to another detail
+  // (state adjusted during render when the pathname changes).
+  const [prevPathname, setPrevPathname] = React.useState(location.pathname);
+  if (prevPathname !== location.pathname) {
+    setPrevPathname(location.pathname);
+    if (
+      hasDetail &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(max-width: 47.99rem)').matches
+    ) {
       setIsMasterListOpen(false);
     }
-  }, [hasDetail, location.pathname]);
+  }
 
   React.useEffect(() => {
-    if (!shouldStickHeader) {
-      setIsMasterScrolled(false);
-      return;
-    }
+    if (!shouldStickHeader) return;
 
     const scrollEl = masterScrollRef.current;
     const checkScroll = () => {
@@ -289,12 +309,12 @@ export const StudentShell: React.FC<StudentShellProps> = ({
 
         <DropdownMenuItem onSelect={() => navigate('/me')}>
           <UserIcon className="h-4 w-4 text-brand-azure" />
-          <span>Profil</span>
+          <span>{s.profile}</span>
         </DropdownMenuItem>
 
         <DropdownMenuItem onSelect={() => navigate('/account')}>
           <GearSixIcon className="h-4 w-4 text-brand-azure" />
-          <span>Paramètres</span>
+          <span>{s.settings}</span>
         </DropdownMenuItem>
 
         {USE_MOCKS && (
@@ -321,7 +341,7 @@ export const StudentShell: React.FC<StudentShellProps> = ({
               }}
             >
               <ClockIcon className="h-4 w-4 text-ink-muted" />
-              <span>Tester vue « En attente »</span>
+              <span>{s.testPending}</span>
             </DropdownMenuItem>
           </>
         )}
@@ -330,7 +350,7 @@ export const StudentShell: React.FC<StudentShellProps> = ({
 
         <DropdownMenuItem onSelect={() => void handleSignOut()}>
           <SignOutIcon className="h-4 w-4 text-ink-muted" />
-          <span>Déconnexion</span>
+          <span>{s.signOut}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -454,7 +474,7 @@ export const StudentShell: React.FC<StudentShellProps> = ({
               {(breadcrumb || title || subtitle || headerAction || filterBar || !detailPanel) && (
                 <StickyFilterHeader
                   sticky={shouldStickHeader}
-                  isScrolled={isMasterScrolled}
+                  isScrolled={shouldStickHeader && isMasterScrolled}
                 >
                   <div className="mx-auto w-full max-w-[var(--container-max)] px-[var(--space-4)] pt-[var(--space-4)] pb-[var(--space-3)]">
                     {(breadcrumb || title || subtitle || headerAction || !detailPanel) && (

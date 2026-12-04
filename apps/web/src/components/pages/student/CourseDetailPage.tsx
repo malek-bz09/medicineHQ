@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLocale } from 'next-intl';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@/i18n/navigation';
 import {
@@ -61,6 +62,111 @@ const isVideoCourseMedia = (url: string): boolean =>
 const isUploadedDocumentLesson = (lesson: Course['modules'][number]['lessons'][number]): boolean =>
   Boolean(lesson.fileUrl && (lesson.type === 'file' || lesson.type === 'slides'));
 
+const STRINGS = {
+  fr: {
+    practical: 'Pratique',
+    theoretical: 'Théorique',
+    modules: 'modules',
+    lessons: 'leçons',
+    qcm: 'QCM',
+    retry: 'Réessayer',
+    resume: 'Reprendre la formation',
+    enrollFree: 'S’inscrire gratuitement',
+    pendingApproval: 'En attente d’approbation',
+    requestAccess: 'Demander l’accès',
+    trainingProgramme: (modules: number, lessons: number) =>
+      `Programme de la formation (${modules} modules · ${lessons} leçons)`,
+    moduleTitle: (index: number, title: string) => `Module ${index} : ${title}`,
+    open: 'Ouvrir',
+    backToCatalogue: 'Retour au catalogue',
+    editCourse: 'Modifier ce cours',
+    courseCurriculum: 'Programme du cours',
+    modulesCount: (count: number) => `${count} module${count > 1 ? 's' : ''}`,
+    lessonsCount: (count: number) => `${count} leçon${count > 1 ? 's' : ''}`,
+    min: 'min',
+    supports: 'Supports de cours',
+    filesCount: (count: number) => `${count} fichier${count > 1 ? 's' : ''}`,
+    noSupports: 'Aucun support complémentaire n’est rattaché à ce module.',
+    download: 'Télécharger',
+    enrolledOnly: 'Réservé aux inscrits',
+    studentQna: 'Questions & réponses des étudiants',
+    sendQuestion: 'Envoyer la question',
+    noQuestions: 'Aucune question n’a encore été posée sur ce cours.',
+    postAnswer: 'Publier la réponse',
+    awaitingAnswer: 'En attente de réponse de l’enseignant.',
+    reviews: 'Avis des étudiants',
+    reviewsUnit: 'avis',
+    modulePrice: 'Tarif du module',
+    pending: 'En attente',
+    practicalReservedFor: 'Ce cours pratique est réservé aux étudiants en',
+    currentYear: (year: string) => `(votre année actuelle : ${year}).`,
+    notUnlockable: 'Pas encore débloquable',
+    noOnlinePayment:
+      'Aucun paiement en ligne n’est effectué sur MedHQ : un administrateur activera votre accès manuellement.',
+    awaitingValidation: 'En attente de validation',
+    simulateGranted: 'Simuler « Accès accordé » (Mock)',
+    enroll: 'S’inscrire',
+    immediateAccess: 'Accès immédiat à toutes les leçons et supports du cours.',
+    requestHint:
+      'Pas de paiement en ligne : votre demande est transmise à l’administration qui ouvre votre accès manuellement.',
+    medicalModule: 'Module médical',
+    year: 'Année',
+    content: 'Contenu',
+    totalDuration: 'Durée totale',
+  },
+  ar: {
+    practical: 'تطبيقي',
+    theoretical: 'نظري',
+    modules: 'وحدات',
+    lessons: 'دروس',
+    qcm: 'اختبارات',
+    retry: 'إعادة المحاولة',
+    resume: 'متابعة التكوين',
+    enrollFree: 'التسجيل مجاناً',
+    pendingApproval: 'في انتظار الموافقة',
+    requestAccess: 'طلب الوصول',
+    trainingProgramme: (modules: number, lessons: number) =>
+      `برنامج التكوين (${modules} وحدات · ${lessons} دروس)`,
+    moduleTitle: (index: number, title: string) => `الوحدة ${index}: ${title}`,
+    open: 'فتح',
+    backToCatalogue: 'العودة إلى الكتالوج',
+    editCourse: 'تعديل هذه الدورة',
+    courseCurriculum: 'برنامج الدورة',
+    modulesCount: (count: number) => `${count} ${count > 1 ? 'وحدات' : 'وحدة'}`,
+    lessonsCount: (count: number) => `${count} ${count > 1 ? 'دروس' : 'درس'}`,
+    min: 'دقيقة',
+    supports: 'دعامات الدرس',
+    filesCount: (count: number) => `${count} ${count > 1 ? 'ملفات' : 'ملف'}`,
+    noSupports: 'لا توجد دعامات إضافية مرتبطة بهذه الوحدة.',
+    download: 'تحميل',
+    enrolledOnly: 'مخصص للمسجلين',
+    studentQna: 'أسئلة وأجوبة الطلبة',
+    sendQuestion: 'إرسال السؤال',
+    noQuestions: 'لم يُطرح أي سؤال حول هذه الدورة بعد.',
+    postAnswer: 'نشر الإجابة',
+    awaitingAnswer: 'في انتظار إجابة الأستاذ.',
+    reviews: 'آراء الطلبة',
+    reviewsUnit: 'آراء',
+    modulePrice: 'سعر الوحدة',
+    pending: 'قيد الانتظار',
+    practicalReservedFor: 'هذه الدورة التطبيقية مخصصة لطلبة',
+    currentYear: (year: string) => `(سنتك الحالية: ${year}).`,
+    notUnlockable: 'غير متاح بعد',
+    noOnlinePayment: 'لا يتم أي دفع عبر الإنترنت على MedHQ: سيقوم مسؤول بتفعيل وصولك يدوياً.',
+    awaitingValidation: 'في انتظار التأكيد',
+    simulateGranted: 'محاكاة « تم منح الوصول » (Mock)',
+    enroll: 'التسجيل',
+    immediateAccess: 'وصول فوري إلى جميع دروس ودعامات الدورة.',
+    requestHint: 'لا دفع عبر الإنترنت: يُرسل طلبك إلى الإدارة التي تفتح وصولك يدوياً.',
+    medicalModule: 'الوحدة الطبية',
+    year: 'السنة',
+    content: 'المحتوى',
+    totalDuration: 'المدة الإجمالية',
+  },
+} as const;
+
+const withColon = (value: string) => `${value}:`;
+
 const EMBEDDED_COURSE_LABELS = {
   openPdf: 'Ouvrir le PDF',
   supports: 'Supports de cours',
@@ -98,6 +204,7 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
   onCoverError,
   action,
 }) => {
+  const t = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
   const summaryPoints = [
     ...course.objectives,
     ...course.modules.map((module) => module.description.trim() || module.title),
@@ -146,11 +253,11 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
             )}
             {course.courseType === 'practical' ? (
               <Badge variant="info" icon={<StethoscopeIcon className="h-3 w-3" />}>
-                Pratique
+                {t.practical}
               </Badge>
             ) : (
               <Badge variant="neutral" icon={<BookOpenIcon className="h-3 w-3" />}>
-                Théorique
+                {t.theoretical}
               </Badge>
             )}
           </div>
@@ -221,9 +328,9 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
             </p>
           )}
           <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-line-subtle pt-3 text-xs text-ink-muted">
-            {course.modulesCount > 0 && <span>{course.modulesCount} modules</span>}
-            {course.lessonsCount > 0 && <span>{course.lessonsCount} leçons</span>}
-            {course.qcmCount > 0 && <span>{course.qcmCount} QCM</span>}
+            {course.modulesCount > 0 && <span>{course.modulesCount} {t.modules}</span>}
+            {course.lessonsCount > 0 && <span>{course.lessonsCount} {t.lessons}</span>}
+            {course.qcmCount > 0 && <span>{course.qcmCount} {t.qcm}</span>}
           </div>
         </aside>
       </div>
@@ -240,6 +347,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
   const courseId = courseIdProp || params.courseId || params.slug;
   const navigate = useNavigate();
   const { user } = useAuth();
+  const t = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
 
   const isTeacher = user?.role === 'teacher';
   const studentAcademicYear = isTeacher
@@ -494,7 +602,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                 leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
                 onClick={() => void loadCourse()}
               >
-                Réessayer
+                {t.retry}
               </Button>
             }
           >
@@ -527,7 +635,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                         }
                       }}
                     >
-                      Reprendre la formation
+                      {t.resume}
                     </Button>
                   ) : course.isFree ? (
                     <Button
@@ -537,11 +645,11 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                       isLoading={actionLoading}
                       onClick={() => void handleEnrollFree()}
                     >
-                      S’inscrire gratuitement
+                      {t.enrollFree}
                     </Button>
                   ) : isPendingApproval ? (
                     <Badge variant="warning" icon={<ClockIcon className="h-3 w-3" />}>
-                      En attente d’approbation
+                      {t.pendingApproval}
                     </Badge>
                   ) : (
                     <Button
@@ -550,7 +658,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                       isLoading={actionLoading}
                       onClick={() => void handleRequestPaidAccess()}
                     >
-                      Demander l’accès
+                      {t.requestAccess}
                     </Button>
                   )}
                 </>
@@ -560,13 +668,13 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
             {/* Syllabus */}
             <Card variant="default" padding="md">
               <h3 className="text-sm font-bold text-ink-primary mb-3">
-                Programme de la formation ({course.modulesCount} modules · {course.lessonsCount} leçons)
+                {t.trainingProgramme(course.modulesCount, course.lessonsCount)}
               </h3>
               <div className="flex flex-col gap-2.5">
                 {course.modules.map((mod, modIdx) => (
                   <div key={mod.id} className="rounded-[var(--radius-md)] border border-line-subtle p-3 bg-white/60">
                     <h4 className="text-xs font-bold text-brand-navy mb-2">
-                      Module {modIdx + 1} : {mod.title}
+                      {t.moduleTitle(modIdx + 1, mod.title)}
                     </h4>
                     <div className="flex flex-col gap-1">
                       {mod.lessons.map((les) => (
@@ -593,7 +701,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                                 to={`/courses/${course.slug}/learn/${les.id}`}
                                 className="text-brand-azure hover:underline text-[11px] font-semibold shrink-0 ms-2"
                               >
-                                Ouvrir
+                                {t.open}
                               </Link>
                             )
                           ) : (
@@ -663,7 +771,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                       {item.answer && (
                         <p className="mt-2 border-s-2 border-brand-azure ps-3 text-sm text-ink-secondary">
                           <span className="font-semibold text-brand-navy">
-                            {item.answer.responderName}:{' '}
+                            {withColon(item.answer.responderName)}{' '}
                           </span>
                           {item.answer.content}
                         </p>
@@ -715,7 +823,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-azure hover:underline"
         >
           <ArrowLeftIcon className="h-3.5 w-3.5" />
-          <span>Retour au catalogue</span>
+          <span>{t.backToCatalogue}</span>
         </Link>
       }
       headerAction={
@@ -726,7 +834,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
             leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
             onClick={() => navigate(`/teach/courses?edit=${course.id}`)}
           >
-            Modifier ce cours
+            {t.editCourse}
           </Button>
         ) : undefined
       }
@@ -747,7 +855,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
               leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
               onClick={() => void loadCourse()}
             >
-              Réessayer
+              {t.retry}
             </Button>
           }
         >
@@ -770,11 +878,11 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
             <section aria-labelledby="curriculum-heading">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-[var(--space-3)]">
                 <h2 id="curriculum-heading" className="text-lg font-bold text-ink-primary">
-                  Programme du cours
+                  {t.courseCurriculum}
                 </h2>
                 <span className="text-xs font-mono tabular-nums text-ink-muted">
-                  {course.modulesCount} module{course.modulesCount > 1 ? 's' : ''} ·{' '}
-                  {course.lessonsCount} leçon{course.lessonsCount > 1 ? 's' : ''}
+                  {t.modulesCount(course.modulesCount)} ·{' '}
+                  {t.lessonsCount(course.lessonsCount)}
                   {durationLabel && <> · {durationLabel}</>}
                 </span>
               </div>
@@ -792,7 +900,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                           {mod.title}
                         </span>
                         <span className="text-xs font-normal text-ink-muted tabular-nums">
-                          {mod.lessons.length} leçon{mod.lessons.length > 1 ? 's' : ''}
+                          {t.lessonsCount(mod.lessons.length)}
                           {mod.durationMinutes > 0 && ` · ${mod.durationMinutes} min`}
                         </span>
                       </div>
@@ -828,7 +936,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                                 )}
                                 {lesson.durationMinutes > 0 && (
                                   <span className="text-xs font-mono tabular-nums text-ink-muted">
-                                    {lesson.durationMinutes} min
+                                    {lesson.durationMinutes} {t.min}
                                   </span>
                                 )}
                               </div>
@@ -875,7 +983,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                                   <div className="flex items-center gap-[var(--space-3)] shrink-0">
                                     {lesson.durationMinutes > 0 && (
                                       <span className="text-xs font-mono tabular-nums text-ink-muted">
-                                        {lesson.durationMinutes} min
+                                        {lesson.durationMinutes} {t.min}
                                       </span>
                                     )}
                                     <LockIcon
@@ -898,9 +1006,9 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
             {/* 6. Course supports */}
             <Card variant="default" padding="md">
               <div className="flex items-center justify-between gap-2 mb-[var(--space-3)]">
-                <h2 className="text-lg font-bold text-ink-primary">Supports de cours</h2>
+                <h2 className="text-lg font-bold text-ink-primary">{t.supports}</h2>
                 <span className="text-xs font-mono tabular-nums text-ink-muted">
-                  {course.supports.length} fichier{course.supports.length > 1 ? 's' : ''}
+                  {t.filesCount(course.supports.length)}
                 </span>
               </div>
 
@@ -912,7 +1020,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
 
               {course.supports.length === 0 ? (
                 <p className="text-sm text-ink-muted">
-                  Aucun support complémentaire n’est rattaché à ce module.
+                  {t.noSupports}
                 </p>
               ) : (
                 <ul className="divide-y divide-line-subtle">
@@ -940,12 +1048,12 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                           leftIcon={<DownloadSimpleIcon className="h-3.5 w-3.5" />}
                           onClick={() => handleDownloadSupport(support)}
                         >
-                          Télécharger
+                          {t.download}
                         </Button>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted shrink-0">
                           <LockIcon className="h-3.5 w-3.5" />
-                          <span>Réservé aux inscrits</span>
+                          <span>{t.enrolledOnly}</span>
                         </span>
                       )}
                     </li>
@@ -959,7 +1067,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
               <div className="flex items-center gap-2 mb-[var(--space-4)]">
                 <ChatCircleTextIcon className="h-5 w-5 text-brand-azure" />
                 <h2 className="text-lg font-bold text-ink-primary">
-                  Questions & réponses des étudiants
+                  {t.studentQna}
                 </h2>
               </div>
 
@@ -983,7 +1091,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                       isLoading={qnaSubmitting}
                       leftIcon={<PaperPlaneTiltIcon className="h-3.5 w-3.5" />}
                     >
-                      Envoyer la question
+                      {t.sendQuestion}
                     </Button>
                   </div>
                 </form>
@@ -991,7 +1099,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
 
               {course.qna.length === 0 ? (
                 <p className="text-sm text-ink-muted">
-                  Aucune question n’a encore été posée sur ce cours.
+                  {t.noQuestions}
                 </p>
               ) : (
                 <div className="flex flex-col gap-[var(--space-4)]">
@@ -1044,13 +1152,13 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                               leftIcon={<PaperPlaneTiltIcon className="h-3.5 w-3.5" />}
                               onClick={() => void handleTeacherReply(item.id)}
                             >
-                              Publier la réponse
+                              {t.postAnswer}
                             </Button>
                           </div>
                         </div>
                       ) : (
                         <p className="text-xs text-ink-muted">
-                          En attente de réponse de l’enseignant.
+                          {t.awaitingAnswer}
                         </p>
                       )}
                     </div>
@@ -1064,10 +1172,10 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
               <Card variant="default" padding="md">
                 <div className="flex items-center justify-between gap-2 mb-[var(--space-4)]">
                   <h2 className="text-lg font-bold text-ink-primary">
-                    Avis des étudiants
+                    {t.reviews}
                   </h2>
                   <span className="text-xs font-mono tabular-nums text-ink-muted">
-                    {course.reviews.length} avis
+                    {course.reviews.length} {t.reviewsUnit}
                   </span>
                 </div>
 
@@ -1112,7 +1220,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
             <Card variant="folded" padding="lg" className="shadow-[var(--shadow-soft)]">
               <div className="flex items-center justify-between gap-3 mb-[var(--space-4)]">
                 <div>
-                  <p className="text-xs font-medium text-ink-muted">Tarif du module</p>
+                  <p className="text-xs font-medium text-ink-muted">{t.modulePrice}</p>
                   <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-navy">
                     {course.isFree
                       ? 'Gratuit'
@@ -1129,7 +1237,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                 )}
                 {isPendingApproval && (
                   <Badge variant="warning" icon={<ClockIcon className="h-3.5 w-3.5" />}>
-                    En attente
+                    {t.pending}
                   </Badge>
                 )}
               </div>
@@ -1147,9 +1255,9 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                 <div className="flex flex-col gap-[var(--space-3)]">
                   <Alert variant="info" title="Pas encore débloquable">
                     <span className="text-xs leading-relaxed">
-                      Ce cours pratique est réservé aux étudiants en{' '}
-                      <strong>{course.academicYear}</strong> (votre année actuelle :{' '}
-                      {studentAcademicYear}).
+                      {t.practicalReservedFor}{' '}
+                      <strong>{course.academicYear}</strong>{' '}
+                      {t.currentYear(studentAcademicYear)}
                     </span>
                   </Alert>
                   <Button
@@ -1159,7 +1267,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                     disabled
                     leftIcon={<LockIcon className="h-4 w-4" />}
                   >
-                    Pas encore débloquable
+                    {t.notUnlockable}
                   </Button>
                 </div>
               ) : hasAccess ? (
@@ -1180,12 +1288,12 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                 <div className="flex flex-col gap-[var(--space-3)]">
                   <Alert variant="warning" title="En attente d’approbation administrateur">
                     <span className="text-xs leading-relaxed">
-                      Aucun paiement en ligne n’est effectué sur MedHQ : un administrateur activera votre accès manuellement.
+                      {t.noOnlinePayment}
                     </span>
                   </Alert>
 
                   <Button variant="secondary" size="md" fullWidth disabled>
-                    En attente de validation
+                    {t.awaitingValidation}
                   </Button>
 
                   {USE_MOCKS && (
@@ -1197,7 +1305,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                       leftIcon={<ShieldCheckIcon className="h-4 w-4" />}
                       onClick={() => void handleSimulateAdminApproval()}
                     >
-                      Simuler « Accès accordé » (Mock)
+                      {t.simulateGranted}
                     </Button>
                   )}
                 </div>
@@ -1211,10 +1319,10 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                     rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                     onClick={() => void handleEnrollFree()}
                   >
-                    S’inscrire
+                    {t.enroll}
                   </Button>
                   <p className="text-xs text-ink-muted text-center">
-                    Accès immédiat à toutes les leçons et supports du cours.
+                    {t.immediateAccess}
                   </p>
                 </div>
               ) : (
@@ -1227,10 +1335,10 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                     rightIcon={<ArrowRightIcon className="h-4 w-4" />}
                     onClick={() => void handleRequestPaidAccess()}
                   >
-                    Demander l’accès
+                    {t.requestAccess}
                   </Button>
                   <p className="text-xs text-ink-muted leading-relaxed">
-                    Pas de paiement en ligne : votre demande est transmise à l’administration qui ouvre votre accès manuellement.
+                    {t.requestHint}
                   </p>
                 </div>
               )}
@@ -1238,25 +1346,25 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
               {/* Course Metadata Summary */}
               <dl className="mt-[var(--space-5)] pt-[var(--space-4)] border-t border-line-subtle flex flex-col gap-[var(--space-2)] text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-ink-muted">Module médical</dt>
+                  <dt className="text-ink-muted">{t.medicalModule}</dt>
                   <dd className="font-semibold text-ink-primary text-right">
                     {course.academicModule}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-ink-muted">Année</dt>
+                  <dt className="text-ink-muted">{t.year}</dt>
                   <dd className="font-semibold text-ink-primary">{course.academicYear}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-ink-muted">Contenu</dt>
+                  <dt className="text-ink-muted">{t.content}</dt>
                   <dd className="font-semibold font-[var(--font-mono)] tabular-nums text-ink-primary">
-                    {course.modulesCount} module{course.modulesCount > 1 ? 's' : ''} ·{' '}
-                    {course.lessonsCount} leçons
+                    {t.modulesCount(course.modulesCount)} ·{' '}
+                    {course.lessonsCount} {t.lessons}
                   </dd>
                 </div>
                 {durationLabel && (
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-ink-muted">Durée totale</dt>
+                    <dt className="text-ink-muted">{t.totalDuration}</dt>
                     <dd className="font-semibold font-[var(--font-mono)] tabular-nums text-ink-primary">
                       {durationLabel}
                     </dd>

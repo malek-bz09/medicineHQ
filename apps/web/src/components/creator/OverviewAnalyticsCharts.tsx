@@ -1,6 +1,20 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import React, { useEffect, useId, useMemo, useState } from 'react';
+
+const STRINGS = {
+  fr: {
+    percentSep: '% ·',
+  },
+  ar: {
+    percentSep: '% ·',
+  },
+} as const;
+
+function useUi() {
+  return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
+}
 
 export interface DonutSegment {
   id: string;
@@ -279,6 +293,7 @@ export const AnimatedSplineAreaChart: React.FC<AnimatedSplineAreaChartProps> = (
   emptyTitle,
   emptySubtitle,
 }) => {
+  const ui = useUi();
   const uid = useId().replace(/:/g, '');
   const primaryGradId = `${uid}-azure-area`;
   const secondaryGradId = `${uid}-sky-area`;
@@ -525,7 +540,7 @@ export const AnimatedSplineAreaChart: React.FC<AnimatedSplineAreaChartProps> = (
             textAnchor="middle"
             className="fill-white text-[11px] font-extrabold font-mono tabular-nums"
           >
-            {activePoint.primaryValue} % · {activePoint.xLabel}
+            {activePoint.primaryValue} {ui.percentSep} {activePoint.xLabel}
           </text>
           <text
             x={pillX + pillWidth / 2}

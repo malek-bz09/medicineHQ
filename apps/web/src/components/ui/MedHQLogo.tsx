@@ -2,6 +2,10 @@
 
 import React, { useId } from 'react';
 
+const WORDMARK_MED = 'Med';
+const WORDMARK_HQ = 'HQ';
+const TAGLINE = 'Learn, Practice, excel';
+
 interface MedHQLogoProps {
   variant?: 'default' | 'inverse';
   showTagline?: boolean;
@@ -87,14 +91,14 @@ export const MedHQLogo: React.FC<MedHQLogoProps> = ({
           <span
             className={`font-[var(--font-display)] font-bold tracking-tight ${wordmarkSize}`}
           >
-            <span className={medColor}>Med</span>
-            <span className={hqColor}>HQ</span>
+            <span className={medColor}>{WORDMARK_MED}</span>
+            <span className={hqColor}>{WORDMARK_HQ}</span>
           </span>
           {showTagline && (
             <span
               className={`mt-1 text-xs font-medium tracking-normal ${taglineColor}`}
             >
-              Learn, Practice, excel
+              {TAGLINE}
             </span>
           )}
         </span>

@@ -1,138 +1,95 @@
 'use client';
 
-import { apiRequest, ApiError, USE_MOCKS } from '@/services/apiClient';
+import {
+  UPLOAD_RULES,
+  type CreateUploadResponse,
+  type MajorList,
+  type Me,
+  type MeDocumentBody,
+  type MeStatusResponse,
+  type OnboardingBody,
+  type UniversityList,
+  type UpdateMeBody,
+} from '@mhq/contracts';
+import { api } from '@/lib/api';
+import { USE_MOCKS } from '@/services/apiClient';
 import { getMockStoredSession, updateMockUser } from '@/services/authService';
-import { API_ENDPOINTS } from '@/services/endpoints';
-import type { OnboardingProfile, UploadedDocumentMeta, User } from '@/types';
 
-const MOCK_ONBOARDING_KEY = 'medhq_mock_onboarding';
-const delay = (ms = 480) => new Promise((resolve) => setTimeout(resolve, ms));
+const DOCUMENT_RULE = UPLOAD_RULES.document;
 
-export interface SubmitOnboardingInput {
-  firstName: string;
-  lastName: string;
-  phone: string;
-  city: string;
-  university: string;
-  faculty: string;
-  academicLevel: string;
-  specialty: string;
-  registrationNumber: string;
-  motivation?: string;
-  documents: UploadedDocumentMeta[];
+/** Accept attribute for document inputs (jpg, png, pdf; spec §8). */
+export const DOCUMENT_ACCEPT = Object.keys(DOCUMENT_RULE.contentTypes).join(',');
+export const DOCUMENT_MAX_BYTES = DOCUMENT_RULE.maxBytes;
+
+export type DocumentFileProblem = 'type' | 'size';
+
+/** Checks a file against the `document` upload rule before asking the API. */
+export function checkDocumentFile(file: File): DocumentFileProblem | null {
+  if (!Object.hasOwn(DOCUMENT_RULE.contentTypes, file.type)) return 'type';
+  if (file.size === 0 || file.size > DOCUMENT_RULE.maxBytes) return 'size';
+  return null;
 }
 
+/**
+ * Onboarding, account and document calls (spec §6 "Auth, onboarding and
+ * profile"). Errors are `ApiClientError` with a contracts `ErrorCode`.
+ */
 export const onboardingService = {
-  /**
-   * Submit multi-step onboarding profile and verification documents.
-   * Transitions user account status from 'onboarding_required' (or 'refused' resubmit) to 'pending'.
-   * // BACKEND: POST /onboarding/profile -> returns updated { user, profile }
-   */
-  async submitOnboarding(
-    input: SubmitOnboardingInput
-  ): Promise<{ user: User; profile: OnboardingProfile }> {
-    if (USE_MOCKS) {
-      await delay();
-      if (!input.documents || input.documents.length === 0) {
-        throw new ApiError('Veuillez joindre au moins un justificatif officiel.', 422, {
-          documents: 'Au moins un document justificatif (carte étudiant ou attestation) est requis.',
-        });
-      }
+  listUniversities(): Promise<UniversityList> {
+    return api<UniversityList>('/universities');
+  },
 
-      const { user } = getMockStoredSession();
-      if (!user) {
-        throw new ApiError('Session expirée. Veuillez vous reconnecter.', 401);
-      }
+  listMajors(): Promise<MajorList> {
+    return api<MajorList>('/majors');
+  },
 
-      const updatedUser: User = {
-        ...user,
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
-        university: input.university,
-        specialty: input.specialty,
-        academicLevel: input.academicLevel,
-        status: 'pending',
-        statusReason: undefined,
-      };
-
-      const profile: OnboardingProfile = {
-        userId: updatedUser.id,
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
-        phone: input.phone.trim(),
-        city: input.city.trim(),
-        university: input.university,
-        faculty: input.faculty.trim(),
-        academicLevel: input.academicLevel,
-        specialty: input.specialty,
-        registrationNumber: input.registrationNumber.trim(),
-        motivation: input.motivation?.trim(),
-        documents: input.documents,
-        submittedAt: new Date().toISOString(),
-      };
-
-      updateMockUser(updatedUser);
-      localStorage.setItem(MOCK_ONBOARDING_KEY, JSON.stringify(profile));
-      return { user: updatedUser, profile };
-    }
-
-    return apiRequest<{ user: User; profile: OnboardingProfile }>(
-      API_ENDPOINTS.ONBOARDING.PROFILE,
-      {
-        method: 'POST',
-        body: input,
-      }
-    );
+  getMe(): Promise<Me> {
+    return api<Me>('/me');
   },
 
   /**
-   * Upload a verification document file (multipart/form-data).
-   * // BACKEND: POST /onboarding/documents -> returns UploadedDocumentMeta
+   * Uploads an enrollment card or diploma: `POST /uploads` (purpose `document`)
+   * for a presigned PUT, then the file straight to storage. Returns the key to
+   * send with the form. Throws `Error('UPLOAD_FAILED')` when the PUT fails.
    */
-  async uploadDocument(
-    file: File,
-    category: UploadedDocumentMeta['category']
-  ): Promise<UploadedDocumentMeta> {
-    if (USE_MOCKS) {
-      await delay(350);
-      return {
-        id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        name: file.name,
-        size: file.size,
-        mimeType: file.type || 'application/pdf',
-        category,
-        uploadedAt: new Date().toISOString(),
-      };
-    }
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('category', category);
-
-    return apiRequest<UploadedDocumentMeta>(API_ENDPOINTS.ONBOARDING.UPLOAD_DOCUMENT, {
+  async uploadDocument(file: File): Promise<string> {
+    const upload = await api<CreateUploadResponse>('/uploads', {
       method: 'POST',
-      body: formData,
+      body: JSON.stringify({ purpose: 'document', contentType: file.type, size: file.size }),
+    });
+    const response = await fetch(upload.url, {
+      method: upload.method,
+      headers: upload.headers,
+      body: file,
+    });
+    if (!response.ok) throw new Error('UPLOAD_FAILED');
+    return upload.key;
+  },
+
+  /** `POST /me/onboarding`: incomplete → pending. */
+  async submitOnboarding(body: OnboardingBody): Promise<MeStatusResponse> {
+    if (USE_MOCKS) {
+      // Mock mode only moves the stored demo user to pending.
+      const { user } = getMockStoredSession();
+      if (user) updateMockUser({ ...user, status: 'pending' });
+      return { status: 'pending' };
+    }
+    return api<MeStatusResponse>('/me/onboarding', {
+      method: 'POST',
+      body: JSON.stringify(body),
     });
   },
 
-  /**
-   * Fetch existing onboarding profile (e.g. for pending summary or resubmission after refusal).
-   * // BACKEND: GET /onboarding/profile
-   */
-  async getOnboardingProfile(): Promise<OnboardingProfile | null> {
-    if (USE_MOCKS) {
-      await delay(200);
-      const raw = localStorage.getItem(MOCK_ONBOARDING_KEY);
-      if (!raw) return null;
-      try {
-        return JSON.parse(raw) as OnboardingProfile;
-      } catch {
-        return null;
-      }
-    }
-
-    return apiRequest<OnboardingProfile | null>(API_ENDPOINTS.ONBOARDING.PROFILE, {
-      method: 'GET',
+  /** `POST /me/document` (refused users): new document or number → pending. */
+  resubmitDocument(body: MeDocumentBody): Promise<MeStatusResponse> {
+    return api<MeStatusResponse>('/me/document', {
+      method: 'POST',
+      body: JSON.stringify(body),
     });
+  },
+
+  /** `PATCH /me`: name and/or locale. */
+  updateMe(body: UpdateMeBody): Promise<Me> {
+    return api<Me>('/me', { method: 'PATCH', body: JSON.stringify(body) });
   },
 };

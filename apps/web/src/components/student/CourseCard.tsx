@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import {
   BookOpenIcon,
@@ -19,6 +20,7 @@ import {
   type Course,
   type Enrollment,
 } from '@/lib/api';
+import { formatCoursePriceBadge } from '@/lib/api/courseMappers';
 
 export interface CourseCardProps {
   course: Course;
@@ -52,6 +54,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
   onSelect,
 }) => {
   const { user } = useAuth();
+  const locale = useLocale();
   const [imgError, setImgError] = useState(false);
   const [isLessonsExpanded, setIsLessonsExpanded] = useState(false);
   const coverUrl = resolveAssetUrl(course.coverUrl);
@@ -60,9 +63,15 @@ export const CourseCard: React.FC<CourseCardProps> = ({
   const isTeacher = user?.role === 'teacher';
   const isUnlocked = isCourseUnlockedForYear(course, studentAcademicYear, user?.role);
 
-  const priceLabel = course.isFree
-    ? 'Gratuit'
-    : `${course.priceAmount} ${course.currency}`;
+  const priceLabel =
+    course.isFree || course.currency === 'DZD'
+      ? formatCoursePriceBadge(course.priceAmount, locale)
+      : `${course.priceAmount} ${course.currency}`;
+  const priceBadge = (
+    <Badge variant={course.isFree ? 'success' : 'info'} className="tabular-nums">
+      {priceLabel}
+    </Badge>
+  );
 
   const progress = enrollment
     ? computeCourseProgress(enrollment.completedLessonIds, course.lessonsCount)
@@ -288,32 +297,21 @@ export const CourseCard: React.FC<CourseCardProps> = ({
                   <LockIcon className="h-3.5 w-3.5 shrink-0" />
                   <span>Pas encore débloquable</span>
                 </span>
-                <span className="text-xs font-bold font-[var(--font-mono)] tabular-nums text-ink-muted">
-                  {priceLabel}
-                </span>
+                {priceBadge}
               </div>
             ) : enrollment?.status === 'pending_admin_approval' ? (
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="warning" icon={<ClockIcon className="h-3 w-3" />}>
                   En attente d’approbation
                 </Badge>
-                <span className="text-xs font-bold font-[var(--font-mono)] tabular-nums text-ink-primary">
-                  {priceLabel}
-                </span>
+                {priceBadge}
               </div>
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-ink-muted">
                   {isTeacher && isPractical ? 'Accès enseignant' : course.academicYear}
                 </span>
-                <span
-                  className={[
-                    'text-sm font-bold font-[var(--font-mono)] tabular-nums',
-                    course.isFree ? 'text-brand-azure' : 'text-brand-navy',
-                  ].join(' ')}
-                >
-                  {priceLabel}
-                </span>
+                {priceBadge}
               </div>
             )}
           </div>

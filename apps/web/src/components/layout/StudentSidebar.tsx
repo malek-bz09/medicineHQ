@@ -15,6 +15,8 @@ import {
 } from '@phosphor-icons/react';
 import { MedHQLogo } from '@/components/ui';
 
+const BRAND_NAME = 'MedHQ';
+
 export interface StudentNavItem {
   id: string;
   labelFr: string;
@@ -134,7 +136,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 isHovered ? 'opacity-100' : 'opacity-0 pointer-events-none w-0',
               ].join(' ')}
             >
-              MedHQ
+              {BRAND_NAME}
             </span>
           </Link>
         </div>

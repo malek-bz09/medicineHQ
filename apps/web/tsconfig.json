@@ -1,8 +1,11 @@
 {
   "extends": "@mhq/config/tsconfig/nextjs.json",
   "compilerOptions": {
+    "noUncheckedIndexedAccess": false,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@mhq/contracts": ["../../packages/contracts/src/index.ts"],
+      "zod": ["./node_modules/zod"]
     }
   },
   "include": [

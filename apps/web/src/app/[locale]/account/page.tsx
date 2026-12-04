@@ -1,3 +1,5 @@
-import { ScaffoldPage } from '@/components/scaffold-page';
+import { SettingsPage } from '@/components/pages/student/SettingsPage';
 
-export default ScaffoldPage;
+export default function Page() {
+  return <SettingsPage />;
+}

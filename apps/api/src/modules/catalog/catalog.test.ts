@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inArray } from 'drizzle-orm';
 import { db } from '../../db/client';
 import {
+  courseAccessGrants,
   courses,
   fields,
   lessons,
@@ -22,6 +23,7 @@ import { runSeed } from '../../db/seed';
 import { SYSTEM_TEACHER_ID } from '../../db/system-teacher';
 import { app } from '../../index';
 import { hasTestDatabase } from '../../test/db';
+import { createTestUser } from '../../test/users';
 import { getCourseDetail } from './service';
 
 const TEACHER_ID = 'catalog-test-teacher';
@@ -36,9 +38,11 @@ const SECRET = {
 
 let fieldA = '';
 let fieldB = '';
+/** A pending student: browsing needs an onboarded user, not a validated one (D-24). */
+let browser = { id: '', cookie: '' };
 
-async function getJson(path: string) {
-  const response = await app.request(path);
+async function getJson(path: string, cookie: string | null = browser.cookie) {
+  const response = await app.request(path, { headers: cookie ? { cookie } : {} });
   const text = await response.text();
   return { status: response.status, text, body: JSON.parse(text) as unknown };
 }
@@ -59,12 +63,13 @@ const COURSE_SLUGS = [
 async function removeCatalogFixtures() {
   // Modules, lessons and QCM rows cascade from their course.
   await db.delete(courses).where(inArray(courses.slug, COURSE_SLUGS));
-  await db.delete(user).where(inArray(user.id, [TEACHER_ID, STUDENT_ID]));
+  await db.delete(user).where(inArray(user.id, [TEACHER_ID, STUDENT_ID, browser.id]));
   await db.delete(fields).where(inArray(fields.slug, ['catalog-test-a', 'catalog-test-b']));
 }
 
 async function seedCatalogFixtures() {
   await runSeed(db, seedOptions);
+  browser = await createTestUser({ status: 'pending', academicYear: 2 });
 
   const insertedFields = await db
     .insert(fields)
@@ -102,7 +107,7 @@ async function seedCatalogFixtures() {
     bio: 'Bio publique',
   });
 
-  const base = { authorId: TEACHER_ID, format: 'mixed' as const, priceDzd: 1500 };
+  const base = { authorId: TEACHER_ID, format: 'mixed' as const };
   const [theoretical, practical] = await db
     .insert(courses)
     .values([
@@ -121,9 +126,11 @@ async function seedCatalogFixtures() {
         slug: 'catalog-cardio-pratique',
         title: 'Cardiologie pratique 100%_réel',
         description: "Lecture d'ECG",
+        objectives: ['Interpréter un ECG'],
         fieldId: fieldB,
         category: 'practical',
         academicYear: 3,
+        priceDzd: 2500,
         format: 'video',
         status: 'published',
         publishedAt: new Date('2026-11-05T10:00:00Z'),
@@ -203,11 +210,44 @@ async function seedCatalogFixtures() {
 }
 
 const studentViewer = (academicYear: number) =>
-  ({ role: 'student', status: 'validated', academicYear }) as const;
+  ({ id: STUDENT_ID, role: 'student', status: 'validated', academicYear }) as const;
 
 describe.skipIf(!hasTestDatabase)('catalogue API (spec §6 Catalogue, §7)', () => {
   beforeAll(seedCatalogFixtures);
   afterAll(removeCatalogFixtures);
+
+  describe('who can browse (spec v3 §6, D-24)', () => {
+    const browsePaths = () => [
+      '/api/courses',
+      '/api/courses/catalog-anatomie',
+      `/api/teachers/${TEACHER_ID}`,
+    ];
+
+    it('answers 401 UNAUTHENTICATED to visitors', async () => {
+      for (const path of browsePaths()) {
+        const { status, body } = await getJson(path, null);
+        expect(status, path).toBe(401);
+        expect(apiErrorSchema.parse(body).code).toBe('UNAUTHENTICATED');
+      }
+    });
+
+    it('answers 403 ONBOARDING_REQUIRED to incomplete users', async () => {
+      const incomplete = await createTestUser({ status: 'incomplete' });
+      try {
+        for (const path of browsePaths()) {
+          const { status, body } = await getJson(path, incomplete.cookie);
+          expect(status, path).toBe(403);
+          expect(apiErrorSchema.parse(body).code).toBe('ONBOARDING_REQUIRED');
+        }
+      } finally {
+        await db.delete(user).where(inArray(user.id, [incomplete.id]));
+      }
+    });
+
+    it('keeps the fields reference list public', async () => {
+      expect((await getJson('/api/fields', null)).status).toBe(200);
+    });
+  });
 
   describe('GET /api/fields', () => {
     it('lists fields', async () => {
@@ -252,7 +292,18 @@ describe.skipIf(!hasTestDatabase)('catalogue API (spec §6 Catalogue, §7)', () 
       expect(courseListSchema.parse(body).items[0]!.slug).toBe('catalog-cardio-pratique');
     });
 
+    it('shows the price on every card (D-27)', async () => {
+      const { body } = await getJson(`/api/courses?authorId=${TEACHER_ID}`);
+      const prices = courseListSchema.parse(body).items.map((c) => [c.slug, c.priceDzd]);
+      expect(prices).toEqual([
+        ['catalog-cardio-pratique', 2500],
+        ['catalog-anatomie', 0],
+      ]);
+    });
+
     it.each([
+      ['paid=true', ['catalog-cardio-pratique']],
+      ['paid=false', ['catalog-anatomie']],
       ['category=practical', ['catalog-cardio-pratique']],
       ['category=theoretical', ['catalog-anatomie']],
       ['academicYear=3', ['catalog-cardio-pratique']],
@@ -300,6 +351,7 @@ describe.skipIf(!hasTestDatabase)('catalogue API (spec §6 Catalogue, §7)', () 
       'sort=oldest',
       'page=0',
       'pageSize=500',
+      'paid=yes',
     ])('rejects the invalid filter %s with 400 VALIDATION', async (filter) => {
       const { status, body } = await getJson(`/api/courses?${filter}`);
       expect(status).toBe(400);
@@ -308,7 +360,7 @@ describe.skipIf(!hasTestDatabase)('catalogue API (spec §6 Catalogue, §7)', () 
   });
 
   describe('GET /api/courses/:slug', () => {
-    it('returns the curriculum in order, without lesson content, prices or access fields for visitors', async () => {
+    it('returns the curriculum in order, without lesson content; a pending viewer cannot learn', async () => {
       const { status, text, body } = await getJson('/api/courses/catalog-anatomie');
       expect(status).toBe(200);
       const detail = courseDetailSchema.parse(body);
@@ -319,13 +371,11 @@ describe.skipIf(!hasTestDatabase)('catalogue API (spec §6 Catalogue, §7)', () 
       ]);
       expect(detail.modules[1]!.lessons.map((l) => l.type)).toEqual(['file', 'qcm']);
 
-      expect(body).not.toHaveProperty('canAccess');
-      expect(body).not.toHaveProperty('lockedReason');
+      expect(detail).toMatchObject({ canAccess: false, lockedReason: 'ACCOUNT_PENDING' });
       for (const forbidden of [
         'youtubeVideoId',
         'fileKey',
         'articleBody',
-        'priceDzd',
         'questions',
         'isCorrect',
         'explanation',
@@ -352,14 +402,60 @@ describe.skipIf(!hasTestDatabase)('catalogue API (spec §6 Catalogue, §7)', () 
       expect(courseDetailSchema.parse(detail)).toMatchObject({
         category: 'practical',
         academicYear: 3,
+        objectives: ['Interpréter un ECG'],
         canAccess: false,
         lockedReason: 'YEAR_REQUIRED',
       });
     });
 
-    it('opens the same course to a Year 3 student', async () => {
-      const detail = await getCourseDetail('catalog-cardio-pratique', studentViewer(3));
+    it('asks a Year 3 student without a grant to pay, and opens the course once granted', async () => {
+      const locked = await getCourseDetail('catalog-cardio-pratique', studentViewer(3));
+      expect(courseDetailSchema.parse(locked)).toMatchObject({
+        priceDzd: 2500,
+        canAccess: false,
+        lockedReason: 'PAYMENT_REQUIRED',
+      });
+
+      const [course] = await db
+        .select({ id: courses.id })
+        .from(courses)
+        .where(inArray(courses.slug, ['catalog-cardio-pratique']));
+      await db.insert(courseAccessGrants).values({ userId: STUDENT_ID, courseId: course!.id });
+      const open = await getCourseDetail('catalog-cardio-pratique', studentViewer(3));
+      expect(courseDetailSchema.parse(open)).toMatchObject({ canAccess: true, lockedReason: null });
+      // Users cascade to their grants: removeCatalogFixtures cleans this row up.
+    });
+
+    it('opens a paid course to its author and to admins without a grant', async () => {
+      const authorView = await getCourseDetail('catalog-cardio-pratique', {
+        id: TEACHER_ID,
+        role: 'teacher',
+        status: 'validated',
+        academicYear: null,
+      });
+      expect(authorView).toMatchObject({ canAccess: true, lockedReason: null });
+
+      const otherTeacher = await getCourseDetail('catalog-cardio-pratique', {
+        id: 'catalog-other-teacher',
+        role: 'teacher',
+        status: 'validated',
+        academicYear: null,
+      });
+      expect(otherTeacher).toMatchObject({ canAccess: false, lockedReason: 'PAYMENT_REQUIRED' });
+
+      const admin = await getCourseDetail('catalog-cardio-pratique', {
+        id: 'catalog-admin',
+        role: 'admin',
+        status: 'validated',
+        academicYear: null,
+      });
+      expect(admin).toMatchObject({ canAccess: true, lockedReason: null });
+    });
+
+    it('opens a free theoretical course to a validated student without a grant', async () => {
+      const detail = await getCourseDetail('catalog-anatomie', studentViewer(1));
       expect(courseDetailSchema.parse(detail)).toMatchObject({
+        priceDzd: 0,
         canAccess: true,
         lockedReason: null,
       });

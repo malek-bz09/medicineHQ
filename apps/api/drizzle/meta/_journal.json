@@ -8,6 +8,27 @@
       "when": 1794415392430,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794489554905,
+      "tag": "0001_paid_courses",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794492460952,
+      "tag": "0002_course_builder",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795642492532,
+      "tag": "0003_sweet_morgan_stark",
+      "breakpoints": true
     }
   ]
 }

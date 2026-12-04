@@ -5,18 +5,31 @@ import type {
   CourseListQuery,
   CurriculumModule,
   Field,
+  Major,
   TeacherProfile,
+  University,
 } from '@mhq/contracts';
-import { and, asc, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../db/client';
-import { courses, fields, lessons, modules, teacherProfiles, user } from '../../db/schema';
+import {
+  courses,
+  fields,
+  lessons,
+  majors,
+  modules,
+  teacherProfiles,
+  universities,
+  user,
+} from '../../db/schema';
 import { getCourseAccess, type CourseAccessViewer } from '../../domain/course-access';
 import { errors } from '../../errors';
+import { loadCourseAccessContext } from '../learning/access-context';
 
 /**
  * Public catalogue (spec §6 Catalogue). Only published courses are visible.
  * Every response is built by explicit column selection, so lesson content,
- * file keys, QCM content and prices can never leak (spec §7).
+ * file keys and QCM content can never leak (spec §7). Cards carry `priceDzd`
+ * so the web app can show the "Paid" / "Free" badge (D-27).
  */
 
 const lessonCount = sql<number>`(
@@ -25,7 +38,8 @@ const lessonCount = sql<number>`(
   where ${modules.courseId} = ${courses.id}
 )`;
 
-const cardColumns = {
+/** Card columns and `toCard` are reused by "My learning" (modules/learning). */
+export const cardColumns = {
   id: courses.id,
   slug: courses.slug,
   title: courses.title,
@@ -34,6 +48,7 @@ const cardColumns = {
   academicYear: courses.academicYear,
   format: courses.format,
   source: courses.source,
+  priceDzd: courses.priceDzd,
   publishedAt: courses.publishedAt,
   createdAt: courses.createdAt,
   fieldId: fields.id,
@@ -61,9 +76,9 @@ function selectCards() {
     .innerJoin(user, eq(user.id, courses.authorId));
 }
 
-type CardRow = Awaited<ReturnType<typeof selectCards>>[number];
+export type CardRow = Awaited<ReturnType<typeof selectCards>>[number];
 
-function toCard(row: CardRow): CourseCard {
+export function toCard(row: CardRow): CourseCard {
   return {
     id: row.id,
     slug: row.slug,
@@ -73,6 +88,7 @@ function toCard(row: CardRow): CourseCard {
     academicYear: row.academicYear,
     format: row.format,
     source: row.source,
+    priceDzd: row.priceDzd,
     field: {
       id: row.fieldId,
       slug: row.fieldSlug,
@@ -86,8 +102,8 @@ function toCard(row: CardRow): CourseCard {
   };
 }
 
-/** Escapes LIKE wildcards so `q` matches literally. */
-function likePattern(text: string): string {
+/** Escapes LIKE wildcards so `q` matches literally (also used by the QCM bank). */
+export function likePattern(text: string): string {
   return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
@@ -102,6 +118,11 @@ export async function listCourses(query: CourseListQuery): Promise<CourseList> {
   const filters: (SQL | undefined)[] = [
     isPublished,
     query.category ? eq(courses.category, query.category) : undefined,
+    query.paid === undefined
+      ? undefined
+      : query.paid
+        ? gt(courses.priceDzd, 0)
+        : eq(courses.priceDzd, 0),
     query.fieldId ? eq(courses.fieldId, query.fieldId) : undefined,
     query.format ? eq(courses.format, query.format) : undefined,
     query.academicYear ? eq(courses.academicYear, query.academicYear) : undefined,
@@ -128,20 +149,21 @@ export async function listCourses(query: CourseListQuery): Promise<CourseList> {
   return { items: rows.map(toCard), total, page: query.page, pageSize: query.pageSize };
 }
 
+/** The catalogue needs the viewer's id to look up authorship and grants. */
+export type CatalogViewer = (NonNullable<CourseAccessViewer> & { id: string }) | null;
+
 /**
  * Course detail with its curriculum. `canAccess` / `lockedReason` are added
- * only for a signed-in viewer (spec §6).
+ * only for a signed-in viewer (spec §6), including `PAYMENT_REQUIRED` for a
+ * paid course without a grant (spec §7 Paid courses).
  */
-export async function getCourseDetail(
-  slug: string,
-  viewer: CourseAccessViewer,
-): Promise<CourseDetail> {
+export async function getCourseDetail(slug: string, viewer: CatalogViewer): Promise<CourseDetail> {
   const [row] = await selectCards()
     .where(and(isPublished, eq(courses.slug, slug)))
     .limit(1);
   if (!row) throw errors.notFound('Course not found');
 
-  const [moduleRows, lessonRows] = await Promise.all([
+  const [moduleRows, lessonRows, courseContent] = await Promise.all([
     db
       .select({ id: modules.id, title: modules.title, position: modules.position })
       .from(modules)
@@ -160,6 +182,11 @@ export async function getCourseDetail(
       .innerJoin(modules, eq(modules.id, lessons.moduleId))
       .where(eq(modules.courseId, row.id))
       .orderBy(asc(lessons.position), asc(lessons.id)),
+    db
+      .select({ objectives: courses.objectives })
+      .from(courses)
+      .where(eq(courses.id, row.id))
+      .limit(1),
   ]);
 
   const curriculum: CurriculumModule[] = moduleRows.map((module) => ({
@@ -177,10 +204,15 @@ export async function getCourseDetail(
       })),
   }));
 
-  const detail: CourseDetail = { ...toCard(row), modules: curriculum };
+  const detail: CourseDetail = {
+    ...toCard(row),
+    modules: curriculum,
+    objectives: courseContent[0]?.objectives ?? [],
+  };
   if (!viewer) return detail;
 
-  const { canAccess, lockedReason } = getCourseAccess(viewer, row);
+  const ctx = await loadCourseAccessContext(db, viewer.id, { id: row.id, authorId: row.authorId });
+  const { canAccess, lockedReason } = getCourseAccess(viewer, row, ctx);
   return { ...detail, canAccess, lockedReason };
 }
 
@@ -207,4 +239,25 @@ export async function getTeacherProfile(id: string): Promise<TeacherProfile> {
     .orderBy(...newestFirst);
 
   return { ...teacher, courses: rows.map(toCard) };
+}
+
+/** GET /universities: reference list for the onboarding select (#9). */
+export async function listUniversities(): Promise<University[]> {
+  return db
+    .select({
+      id: universities.id,
+      slug: universities.slug,
+      nameFr: universities.nameFr,
+      nameAr: universities.nameAr,
+    })
+    .from(universities)
+    .orderBy(asc(universities.nameFr));
+}
+
+/** GET /majors: reference list for the onboarding select (#9). */
+export async function listMajors(): Promise<Major[]> {
+  return db
+    .select({ id: majors.id, slug: majors.slug, nameFr: majors.nameFr, nameAr: majors.nameAr })
+    .from(majors)
+    .orderBy(asc(majors.nameFr));
 }

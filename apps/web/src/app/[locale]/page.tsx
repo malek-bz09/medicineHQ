@@ -1,17 +1,27 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+'use client';
 
-export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
-  const { locale } = await params;
-  setRequestLocale(locale);
-  const t = await getTranslations('home');
+import { useEffect } from 'react';
+import { LandingPage } from '@/components/pages/landing/LandingPage';
+import { useAuth } from '@/hooks/useAuth';
+import { useNavigate } from '@/i18n/navigation';
+import { getDestinationForAccountStatus } from '@/services/authService';
 
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col justify-center gap-4 px-6 py-16">
-      <p className="text-sm font-medium text-primary">Medicine HQ Algeria</p>
-      <h1 className="font-heading text-4xl font-semibold tracking-tight text-primary-deep sm:text-5xl">
-        {t('title')}
-      </h1>
-      <p className="max-w-2xl text-lg text-muted-foreground">{t('subtitle')}</p>
-    </main>
-  );
+export default function Page() {
+  const { user, isInitializing } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (isInitializing || !user) return;
+
+    navigate(
+      user.role === 'admin' || user.role === 'super_admin'
+        ? '/admin'
+        : getDestinationForAccountStatus(user.status),
+      { replace: true },
+    );
+  }, [isInitializing, navigate, user]);
+
+  if (isInitializing || user) return null;
+
+  return <LandingPage />;
 }

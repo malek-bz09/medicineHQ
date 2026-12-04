@@ -1,4 +1,4 @@
-import { eq, sql as drizzleSql } from 'drizzle-orm';
+import { and, eq, inArray, notExists, sql as drizzleSql } from 'drizzle-orm';
 import { pathToFileURL } from 'node:url';
 import { env } from '../env';
 import { auth } from '../lib/auth';
@@ -9,6 +9,7 @@ import {
   lessons,
   majors,
   modules,
+  opportunities,
   opportunityLabels,
   qcmOptions,
   qcmQuestions,
@@ -17,7 +18,9 @@ import {
   user,
 } from './schema';
 import {
+  RETIRED_OPPORTUNITY_LABEL_SLUGS,
   SAMPLE_COURSE,
+  SAMPLE_PAID_COURSE,
   SEED_FIELDS,
   SEED_MAJORS,
   SEED_OPPORTUNITY_LABELS,
@@ -36,6 +39,7 @@ export async function runSeed(database: Database, options: SeedOptions): Promise
   await seedSuperAdmin(database, options);
   await seedSystemTeacher(database);
   await seedSampleCourse(database);
+  await seedSamplePaidCourse(database);
 }
 
 async function seedReferenceData(database: Database) {
@@ -52,6 +56,36 @@ async function seedReferenceData(database: Database) {
         target: table.slug,
         set: { nameFr: drizzleSql`excluded.name_fr`, nameAr: drizzleSql`excluded.name_ar` },
       });
+  }
+  await retireOpportunityLabels(database);
+}
+
+/**
+ * Deletes the labels spec v3 dropped (D-30) unless an opportunity still uses
+ * them: those are kept, and reported so an admin can relabel the posts.
+ */
+async function retireOpportunityLabels(database: Database) {
+  const retired = inArray(opportunityLabels.slug, [...RETIRED_OPPORTUNITY_LABEL_SLUGS]);
+  await database
+    .delete(opportunityLabels)
+    .where(
+      and(
+        retired,
+        notExists(
+          database
+            .select({ id: opportunities.id })
+            .from(opportunities)
+            .where(eq(opportunities.labelId, opportunityLabels.id)),
+        ),
+      ),
+    );
+
+  const kept = await database
+    .select({ slug: opportunityLabels.slug })
+    .from(opportunityLabels)
+    .where(retired);
+  for (const { slug } of kept) {
+    console.warn(`Seed: kept retired opportunity label "${slug}": opportunities still use it.`);
   }
 }
 
@@ -168,6 +202,55 @@ async function seedSampleCourse(database: Database) {
         })),
       );
     }
+  });
+}
+
+/** Paid practical demo course (D-27), created only if absent. */
+async function seedSamplePaidCourse(database: Database) {
+  const sample = SAMPLE_PAID_COURSE;
+  const [existing] = await database
+    .select({ id: courses.id })
+    .from(courses)
+    .where(eq(courses.slug, sample.slug));
+  if (existing) return;
+
+  const [field] = await database
+    .select({ id: fields.id })
+    .from(fields)
+    .where(eq(fields.slug, sample.fieldSlug));
+  if (!field) throw new Error(`Seed field ${sample.fieldSlug} is missing`);
+
+  await database.transaction(async (tx) => {
+    const [course] = await tx
+      .insert(courses)
+      .values({
+        slug: sample.slug,
+        title: sample.title,
+        description: sample.description,
+        fieldId: field.id,
+        category: 'practical',
+        academicYear: sample.academicYear,
+        priceDzd: sample.priceDzd,
+        format: 'mixed',
+        authorId: SYSTEM_TEACHER_ID,
+        source: 'teacher',
+        status: 'published',
+        publishedAt: new Date(),
+      })
+      .returning({ id: courses.id });
+
+    const [module] = await tx
+      .insert(modules)
+      .values({ courseId: course!.id, title: 'Module 1', position: 0 })
+      .returning({ id: modules.id });
+
+    await tx.insert(lessons).values({
+      moduleId: module!.id,
+      title: sample.article.title,
+      type: 'article',
+      position: 0,
+      articleBody: sample.article.body,
+    });
   });
 }
 

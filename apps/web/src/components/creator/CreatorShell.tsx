@@ -13,6 +13,7 @@ import {
 } from '@phosphor-icons/react';
 import { Avatar, MedHQLogo, StickyFilterHeader } from '@/components/ui';
 import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
+import { StatusBanner } from '@/components/layout/StatusBanner';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -307,6 +308,7 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
                   hasHeaderBlock ? 'pt-[var(--space-2)]' : 'pt-[var(--space-3)] md:pt-[var(--space-4)]',
                 ].join(' ')}
               >
+                <StatusBanner />
                 {children}
               </div>
             </div>

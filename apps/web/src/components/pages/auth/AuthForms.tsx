@@ -147,12 +147,7 @@ export const SignInForm: React.FC<SignInFormProps> = ({
     setPendingApprovalNotice(null);
     try {
       const res = await authService.signIn(values);
-      if (res.user.status === 'pending') {
-        setPendingApprovalNotice(
-          'Votre inscription a bien été enregistrée, mais elle est en attente de validation par un administrateur. Vous ne pouvez pas encore vous connecter.',
-        );
-        return;
-      }
+      // Pending users may sign in and browse (spec v3, D-25); the banner explains the wait.
       setSession(res.user, res.token);
       onSuccess?.();
       navigate(

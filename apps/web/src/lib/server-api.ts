@@ -1,5 +1,6 @@
-import type { AccountStatus, Role } from '@mhq/contracts';
+import type { Me } from '@mhq/contracts';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 
 // Server-only module: next/headers fails loudly if a client component imports it.
 
@@ -25,9 +26,8 @@ export async function serverApi<T>(path: string, init?: RequestInit): Promise<T 
   }
 }
 
-/** The fields of GET /api/me the shell needs; the full schema arrives with #9. */
-export type CurrentUser = { id: string; name: string; role: Role; status: AccountStatus };
+/** The signed-in user from GET /api/me (contracts `Me`), or null without a valid session. */
+export type CurrentUser = Me;
 
-export function getCurrentUser(): Promise<CurrentUser | null> {
-  return serverApi<CurrentUser>('/me');
-}
+/** Cached per request, so nested layouts and the header share one GET /api/me. */
+export const getCurrentUser = cache((): Promise<Me | null> => serverApi<Me>('/me'));

@@ -1,5 +1,6 @@
 'use client';
 
+import type { Me } from '@mhq/contracts';
 import { apiRequest, ApiError, setApiAuthToken, USE_MOCKS } from '@/services/apiClient';
 import { API_ENDPOINTS } from '@/services/endpoints';
 import { findDemoAdmin } from '@/services/demoAdminStore';
@@ -28,12 +29,12 @@ export function getDestinationForAccountStatus(status: AccountStatus, role?: Rol
       return '/verify-email';
     case 'onboarding_required':
       return '/onboarding';
-    case 'pending':
-      return '/onboarding/pending';
-    case 'refused':
-      return '/onboarding/refused';
     case 'suspended':
       return '/onboarding/suspended';
+    // Pending and refused users browse like validated ones; a banner explains
+    // that learning starts after validation (spec v3, D-25).
+    case 'pending':
+    case 'refused':
     case 'approved':
       if (role === 'admin' || role === 'super_admin') return '/admin';
       if (role === 'teacher') return '/teach';
@@ -105,6 +106,8 @@ interface BackendUser {
   status?: string | null;
   emailVerified?: boolean | null;
   permissions?: unknown;
+  /** Present on GET /me (contracts `Me`). */
+  latestReview?: { comment: string | null } | null;
   createdAt?: string | number | Date | null;
 }
 
@@ -148,6 +151,7 @@ export function mapBackendUserToUser(backendUser: BackendUser | null | undefined
     permissions: Array.isArray(backendUser.permissions)
       ? (backendUser.permissions as string[])
       : undefined,
+    statusReason: backendUser.latestReview?.comment ?? undefined,
     createdAt: backendUser.createdAt ? new Date(backendUser.createdAt).toISOString() : new Date().toISOString(),
   };
 }
@@ -496,11 +500,11 @@ export const authService = {
     }
 
     try {
-      const res = await apiRequest<Partial<BackendAuthResponse>>(API_ENDPOINTS.AUTH.ME, {
-        method: 'GET',
-      });
-      if (!res || !res.user) return null;
-      return mapBackendUserToUser(res.user);
+      // GET /me (contracts `Me`) carries status, permissions and the latest review.
+      // A session implies a verified email (sign-in requires it, spec §4).
+      const me = await apiRequest<Me>('/me', { method: 'GET' });
+      if (!me) return null;
+      return mapBackendUserToUser({ ...me, emailVerified: true });
     } catch (error) {
       if (error instanceof ApiError && (error.status === 401 || error.status === 404)) {
         return null;

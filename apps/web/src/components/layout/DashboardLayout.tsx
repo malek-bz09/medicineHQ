@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useLocale } from 'next-intl';
 import { Link, useNavigate } from '@/i18n/navigation';
 import { SignOutIcon } from '@phosphor-icons/react';
 import { Avatar, Button, MedHQLogo } from '@/components/ui';
@@ -21,6 +22,11 @@ const ROLE_LABELS: Record<string, string> = {
   super_admin: 'Super Administrateur',
 };
 
+const STRINGS = {
+  fr: { signOut: 'Déconnexion' },
+  ar: { signOut: 'تسجيل الخروج' },
+} as const;
+
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   title,
   subtitle,
@@ -28,6 +34,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 }) => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const s = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
 
   const handleSignOut = async () => {
     navigate('/', { replace: true });
@@ -68,7 +75,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 leftIcon={<SignOutIcon className="h-4 w-4" />}
                 onClick={() => void handleSignOut()}
               >
-                Déconnexion
+                {s.signOut}
               </Button>
             </div>
           </div>

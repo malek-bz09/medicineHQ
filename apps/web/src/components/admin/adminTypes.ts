@@ -31,8 +31,6 @@ export type AdminSection =
   | 'team'
   | 'settings';
 
-export type ReviewStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
-
 export type Permission =
   | 'view_overview'
   | 'review_accounts'
@@ -43,55 +41,6 @@ export type Permission =
   | 'view_payouts'
   | 'view_commissions'
   | 'view_reports';
-
-export interface QueueAccount {
-  id: string;
-  type: 'creator' | 'student';
-  name: string;
-  email: string;
-  university: string;
-  specialty?: string;
-  year?: string;
-  status: ReviewStatus;
-  statusReason?: string;
-  submitted: string;
-  documents: string[];
-  credential?: string;
-  phone?: string;
-  city?: string;
-  faculty?: string;
-  registrationNumber?: string;
-  motivation?: string;
-}
-
-export interface DemoCourse {
-  id: string;
-  title: string;
-  creator: string;
-  status: 'draft' | 'submitted' | 'published' | 'rejected';
-  statusReason?: string;
-  modules: { title: string; lessons: string[] }[];
-  quizCount: number;
-  checks: string[];
-}
-
-export interface DemoOpportunity {
-  id: string;
-  title: string;
-  author: string;
-  organization: string;
-  status: 'pending' | 'published' | 'rejected';
-  statusReason?: string;
-}
-
-export interface DemoAdmin {
-  id: string;
-  name: string;
-  email: string;
-  status: 'active' | 'suspended';
-  permissions: AdminSection[];
-  password?: string;
-}
 
 export interface AdminNavItem {
   id: AdminSection;

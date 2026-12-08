@@ -1,21 +1,21 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import type { CourseCategory, QcmBankItem } from '@mhq/contracts';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useLocale } from 'next-intl';
-import { useNavigate, useParams } from '@/i18n/navigation';
 import {
   ArrowCounterClockwiseIcon,
   ArrowRightIcon,
   ArrowsClockwiseIcon,
-  CheckCircleIcon,
-  ClockIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
   ExamIcon,
+  LockSimpleIcon,
   MagnifyingGlassIcon,
-  PencilSimpleIcon,
-  PlusIcon,
 } from '@phosphor-icons/react';
 import { StudentShell } from '@/components/layout';
-import { QuizRunnerPage } from './QuizRunnerPage';
+import { useMe } from '@/components/layout/StatusBanner';
 import {
   Alert,
   Badge,
@@ -26,301 +26,267 @@ import {
   FilterResetButton,
   Input,
 } from '@/components/ui';
-import { useAuth } from '@/hooks/useAuth';
-import {
-  getQuizFilterOptions,
-  getQuizzes,
-  type Quiz,
-  type QuizFilters,
-} from '@/lib/api';
+import { useNavigate } from '@/i18n/navigation';
+import { getQcmBank, getQcmFields, type QcmBankFilters } from '@/lib/api';
+import { queryKeys } from '@/lib/query-keys';
 
-const DIFFICULTY_VARIANTS: Record<Quiz['difficulty'], 'neutral' | 'info' | 'warning'> = {
-  Fondamental: 'neutral',
-  Intermédiaire: 'info',
-  'Clinique avancé': 'warning',
-};
-
-const DEFAULT_FILTERS: QuizFilters = {
-  search: '',
-  specialty: 'all',
-  academicYear: 'all',
-  difficulty: 'all',
-  attemptStatus: 'all',
-};
-
+const PAGE_SIZE = 20;
+const YEARS = [1, 2, 3, 4, 5, 6, 7] as const;
+const SEARCH_DELAY_MS = 300;
 
 const STRINGS = {
   fr: {
-    qcm: 'QCM',
-    createQuiz: 'Créer un QCM',
+    title: 'Banque QCM',
+    subtitle: 'Tous les QCM des cours publiés. Ouvrir un QCM vous inscrit à son cours.',
+    navLabel: 'Filtres de la banque QCM',
+    searchPlaceholder: 'Rechercher un QCM ou un cours…',
+    searchLabel: 'Rechercher un QCM',
+    field: 'Spécialité',
+    allFields: 'Toutes les spécialités',
+    category: 'Type',
+    allCategories: 'Tous les types',
+    theoretical: 'Théorique',
+    practical: 'Pratique',
+    year: 'Année',
+    allYears: 'Toutes les années',
+    yearN: (n: number) => `Année ${n}`,
+    yearPlus: (n: number) => `Année ${n}+`,
+    reset: 'Réinitialiser',
     retry: 'Réessayer',
+    loadError: 'Impossible de charger la banque de QCM.',
     emptyTitle: 'Aucun QCM ne correspond à votre recherche',
-    emptyHint: 'Réinitialisez les filtres pour afficher toutes les séries disponibles.',
+    emptyHint: 'Réinitialisez les filtres pour afficher tous les QCM disponibles.',
+    emptyBankTitle: 'Aucun QCM pour le moment',
+    emptyBankHint: 'Les QCM apparaîtront ici dès qu’un cours en contenant sera publié.',
     showAll: 'Tout afficher',
-    questions: 'questions',
-    min: 'min',
-    percent: '%',
-    timedMin: 'min chronométré',
-    lastScore: 'Dernier score :',
-    edit: 'Modifier',
+    questions: (n: number) => (n > 1 ? `${n} questions` : `${n} question`),
+    paid: (price: number) => `Payant · ${price} DZD`,
+    start: 'Lancer le QCM',
+    locked: (n: number) => `Réservé à l’année ${n}+`,
+    previous: 'Précédent',
+    next: 'Suivant',
+    pageOf: (page: number, pages: number) => `Page ${page} / ${pages}`,
+    total: (n: number) => `${n} QCM`,
   },
   ar: {
-    qcm: 'الاختبارات',
-    createQuiz: 'إنشاء اختبار',
+    title: 'بنك الاختبارات',
+    subtitle: 'جميع اختبارات الدورات المنشورة. فتح اختبار يسجلك في دورته.',
+    navLabel: 'عوامل تصفية بنك الاختبارات',
+    searchPlaceholder: 'ابحث عن اختبار أو دورة…',
+    searchLabel: 'ابحث عن اختبار',
+    field: 'التخصص',
+    allFields: 'جميع التخصصات',
+    category: 'النوع',
+    allCategories: 'جميع الأنواع',
+    theoretical: 'نظري',
+    practical: 'تطبيقي',
+    year: 'السنة',
+    allYears: 'جميع السنوات',
+    yearN: (n: number) => `السنة ${n}`,
+    yearPlus: (n: number) => `السنة ${n}+`,
+    reset: 'إعادة الضبط',
     retry: 'إعادة المحاولة',
+    loadError: 'تعذر تحميل بنك الاختبارات.',
     emptyTitle: 'لا يوجد اختبار يطابق بحثك',
-    emptyHint: 'أعد ضبط عوامل التصفية لعرض جميع السلاسل المتاحة.',
+    emptyHint: 'أعد ضبط عوامل التصفية لعرض جميع الاختبارات المتاحة.',
+    emptyBankTitle: 'لا توجد اختبارات حالياً',
+    emptyBankHint: 'ستظهر الاختبارات هنا بمجرد نشر دورة تحتوي عليها.',
     showAll: 'عرض الكل',
-    questions: 'أسئلة',
-    min: 'دقيقة',
-    percent: '%',
-    timedMin: 'دقيقة محددة بوقت',
-    lastScore: 'آخر نتيجة:',
-    edit: 'تعديل',
+    questions: (n: number) => `${n} أسئلة`,
+    paid: (price: number) => `مدفوع · ${price} دج`,
+    start: 'بدء الاختبار',
+    locked: (n: number) => `مخصص للسنة ${n} فما فوق`,
+    previous: 'السابق',
+    next: 'التالي',
+    pageOf: (page: number, pages: number) => `الصفحة ${page} / ${pages}`,
+    total: (n: number) => `${n} اختبار`,
   },
 } as const;
 
-export interface QuizBankPageProps {
-  selectedQuizId?: string;
+interface BankFilterState {
+  search: string;
+  fieldId: string;
+  category: CourseCategory | 'all';
+  academicYear: string;
+  page: number;
 }
 
-export const QuizBankPage: React.FC<QuizBankPageProps> = ({
-  selectedQuizId: selectedQuizIdProp,
-}) => {
-  const params = useParams<{ id?: string }>();
-  const activeQuizId = selectedQuizIdProp || params.id;
-  const hasSelection = Boolean(activeQuizId);
-  const navigate = useNavigate();
+const DEFAULT_FILTERS: BankFilterState = {
+  search: '',
+  fieldId: 'all',
+  category: 'all',
+  academicYear: 'all',
+  page: 1,
+};
+
+function toQuery(filters: BankFilterState, q: string): QcmBankFilters {
+  return {
+    q: q.trim() || undefined,
+    fieldId: filters.fieldId === 'all' ? undefined : filters.fieldId,
+    category: filters.category === 'all' ? undefined : filters.category,
+    academicYear: filters.academicYear === 'all' ? undefined : Number(filters.academicYear),
+    page: filters.page,
+    pageSize: PAGE_SIZE,
+  };
+}
+
+/**
+ * QCM bank (spec §7 QCM bank, §9 Routes `/qcm`): every QCM lesson of a
+ * published course, from GET /qcms. Filters are the ones the API supports
+ * (field, category, year, text). Practical QCMs above the student's year are
+ * shown locked; opening a QCM goes to `/qcm/<lessonId>?course=<courseId>`,
+ * which enrolls in the parent course.
+ */
+export const QuizBankPage: React.FC = () => {
   const locale = useLocale();
   const isAr = locale === 'ar';
   const t = STRINGS[isAr ? 'ar' : 'fr'];
-  const { user } = useAuth();
-  const isTeacher = user?.role === 'teacher';
+  const navigate = useNavigate();
+  const { data: me } = useMe();
+  const studentYear = me?.profile?.kind === 'student' ? me.profile.academicYear : null;
 
-  const [filters, setFilters] = useState<QuizFilters>(DEFAULT_FILTERS);
-  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
-  const [specialties, setSpecialties] = useState<string[]>([]);
-  const [academicYears, setAcademicYears] = useState<string[]>([]);
-  const [difficulties, setDifficulties] = useState<Quiz['difficulty'][]>([]);
-
-  // The filters the last completed request was made with, and its error.
-  // Loading is derived: true until a response for the current filters lands.
-  const [fetchState, setFetchState] = useState<{
-    filters: QuizFilters | null;
-    error: string | null;
-  }>({ filters: null, error: null });
-  const [isRetrying, setIsRetrying] = useState(false);
-  const isLoading = fetchState.filters !== filters || isRetrying;
-  const error = isLoading ? null : fetchState.error;
+  const [filters, setFilters] = useState<BankFilterState>(DEFAULT_FILTERS);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
   useEffect(() => {
-    void getQuizFilterOptions().then((opts) => {
-      setSpecialties(opts.specialties);
-      setAcademicYears(opts.academicYears);
-      setDifficulties(opts.difficulties);
-    });
-  }, []);
+    const timer = setTimeout(() => setDebouncedSearch(filters.search), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [filters.search]);
 
-  const fetchQuizzes = useCallback(
-    () =>
-      getQuizzes(filters)
-        .then((list) => {
-          setQuizzes(list);
-          setFetchState({ filters, error: null });
-        })
-        .catch((err: unknown) => {
-          setFetchState({
-            filters,
-            error:
-              err instanceof Error
-                ? err.message
-                : 'Impossible de charger la banque de QCM.',
-          });
-        })
-        .finally(() => {
-          setIsRetrying(false);
-        }),
-    [filters]
-  );
+  const query = toQuery(filters, debouncedSearch);
+  const bankQuery = useQuery({
+    queryKey: queryKeys.qcms({ ...query }),
+    queryFn: () => getQcmBank(query),
+    placeholderData: keepPreviousData,
+  });
+  const fieldsQuery = useQuery({ queryKey: queryKeys.fields, queryFn: getQcmFields });
 
-  const loadQuizzes = useCallback(async () => {
-    setIsRetrying(true);
-    await fetchQuizzes();
-  }, [fetchQuizzes]);
-
-  useEffect(() => {
-    void fetchQuizzes();
-  }, [fetchQuizzes]);
+  const items = bankQuery.data?.items ?? [];
+  const total = bankQuery.data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const fields = fieldsQuery.data ?? [];
 
   const hasActiveFilters =
-    Boolean(filters.search?.trim()) ||
-    filters.specialty !== 'all' ||
-    filters.academicYear !== 'all' ||
-    filters.difficulty !== 'all' ||
-    filters.attemptStatus !== 'all';
+    Boolean(filters.search.trim()) ||
+    filters.fieldId !== 'all' ||
+    filters.category !== 'all' ||
+    filters.academicYear !== 'all';
 
+  const update = (patch: Partial<BankFilterState>) =>
+    setFilters((prev) => ({ ...prev, page: 1, ...patch }));
   const resetFilters = () => {
     setFilters(DEFAULT_FILTERS);
+    setDebouncedSearch('');
   };
 
-  const renderFilterOptions = () => (
-    <>
-      <FilterDropdown
-        label="Spécialité"
-        activeValue={filters.specialty}
-        isActive={Boolean(filters.specialty && filters.specialty !== 'all')}
-        options={[
-          { value: 'all', label: 'Toutes les spécialités' },
-          ...specialties.map((s) => ({ value: s, label: s })),
-        ]}
-        onSelect={(value) => setFilters((prev) => ({ ...prev, specialty: value }))}
-      />
+  const isLocked = (item: QcmBankItem) =>
+    item.course.category === 'practical' &&
+    item.course.academicYear !== null &&
+    studentYear !== null &&
+    studentYear < item.course.academicYear;
 
-      <FilterDropdown
-        label="Année"
-        activeValue={filters.academicYear}
-        isActive={Boolean(filters.academicYear && filters.academicYear !== 'all')}
-        options={[
-          { value: 'all', label: 'Toutes les années' },
-          ...academicYears.map((y) => ({ value: y, label: y })),
-        ]}
-        onSelect={(value) => setFilters((prev) => ({ ...prev, academicYear: value }))}
-      />
-
-      <FilterDropdown
-        label="Difficulté"
-        activeValue={filters.difficulty}
-        isActive={Boolean(filters.difficulty && filters.difficulty !== 'all')}
-        options={[
-          { value: 'all', label: 'Toutes difficultés' },
-          ...difficulties.map((d) => ({ value: d, label: d })),
-        ]}
-        onSelect={(value) =>
-          setFilters((prev) => ({
-            ...prev,
-            difficulty: value as Quiz['difficulty'] | 'all',
-          }))
-        }
-      />
-
-      <FilterDropdown
-        label="Statut"
-        activeValue={filters.attemptStatus}
-        isActive={Boolean(filters.attemptStatus && filters.attemptStatus !== 'all')}
-        options={[
-          { value: 'all', label: 'Tous les QCM' },
-          { value: 'todo', label: 'À faire' },
-          { value: 'completed', label: 'Déjà effectué' },
-        ]}
-        onSelect={(value) =>
-          setFilters((prev) => ({
-            ...prev,
-            attemptStatus: value as 'all' | 'completed' | 'todo',
-          }))
-        }
-      />
-
-      <FilterResetButton onClick={resetFilters} hasActiveFilters={hasActiveFilters} />
-    </>
-  );
-
-  const quizFilterBar = (
-    <div className="flex flex-col gap-2">
-      {hasSelection && (
-        <h2 className="text-base font-bold text-brand-navy">{t.qcm}</h2>
-      )}
-
-      <FilterBar
-        navLabel="Filtres de la banque QCM"
-        search={
-          <Input
-            placeholder="Rechercher un QCM par thème, spécialité..."
-            value={filters.search || ''}
-            onChange={(e) =>
-              setFilters((prev) => ({ ...prev, search: e.target.value }))
-            }
-            leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
-            aria-label="Rechercher un QCM"
-          />
-        }
-      >
-        {renderFilterOptions()}
-      </FilterBar>
-    </div>
-  );
-
-  return (
-    <StudentShell
-      fullHeightContent={hasSelection}
-      masterListLabel={isAr ? 'الاختبارات' : 'les QCM'}
-      detailPanel={
-        activeQuizId ? (
-          <QuizRunnerPage
-            embedded
-            quizIdProp={activeQuizId}
-          />
-        ) : undefined
-      }
-      onCloseDetail={() => navigate('/qcm')}
-      title={hasSelection ? undefined : 'Banque QCM & Entraînement'}
-      subtitle={
-        hasSelection
-          ? undefined
-          : 'Séries de questions cliniques corrigées et commentées par nos enseignants.'
-      }
-      filterBar={quizFilterBar}
-      headerAction={
-        isTeacher ? (
-          <Button
-            variant="primary"
-            size="md"
-            leftIcon={<PlusIcon className="h-4 w-4" />}
-            onClick={() => navigate('/teach/quizzes?new=1')}
-          >
-            {t.createQuiz}
-          </Button>
-        ) : undefined
+  const filterBar = (
+    <FilterBar
+      navLabel={t.navLabel}
+      search={
+        <Input
+          placeholder={t.searchPlaceholder}
+          value={filters.search}
+          onChange={(e) => update({ search: e.target.value })}
+          leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
+          aria-label={t.searchLabel}
+        />
       }
     >
-      <div className="flex flex-col gap-4">
+      <FilterDropdown
+        label={t.field}
+        align="start"
+        activeValue={filters.fieldId}
+        isActive={filters.fieldId !== 'all'}
+        options={[
+          { value: 'all', label: t.allFields },
+          ...fields.map((field) => ({
+            value: field.id,
+            label: isAr ? field.nameAr : field.nameFr,
+          })),
+        ]}
+        onSelect={(value) => update({ fieldId: value })}
+      />
+      <FilterDropdown
+        label={t.category}
+        align="start"
+        activeValue={filters.category}
+        isActive={filters.category !== 'all'}
+        options={[
+          { value: 'all', label: t.allCategories },
+          { value: 'theoretical', label: t.theoretical },
+          { value: 'practical', label: t.practical },
+        ]}
+        onSelect={(value) =>
+          update({ category: value === 'theoretical' || value === 'practical' ? value : 'all' })
+        }
+      />
+      <FilterDropdown
+        label={t.year}
+        align="start"
+        activeValue={filters.academicYear}
+        isActive={filters.academicYear !== 'all'}
+        options={[
+          { value: 'all', label: t.allYears },
+          ...YEARS.map((year) => ({ value: String(year), label: t.yearN(year) })),
+        ]}
+        onSelect={(value) => update({ academicYear: value })}
+      />
+      <FilterResetButton
+        label={t.reset}
+        onClick={resetFilters}
+        hasActiveFilters={hasActiveFilters}
+      />
+    </FilterBar>
+  );
 
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--space-5)]">
-          {[1, 2, 3, 4].map((idx) => (
-            <div
-              key={idx}
-              className="h-[220px] rounded-[var(--radius-md)] bg-surface-primary animate-pulse border border-line-subtle"
-            />
-          ))}
-        </div>
-      ) : error ? (
-        <Alert
-          variant="danger"
-          title="Erreur de chargement"
-          action={
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
-              onClick={() => void loadQuizzes()}
-            >
-              {t.retry}
-            </Button>
-          }
-        >
-          {error}
-        </Alert>
-      ) : quizzes.length === 0 ? (
-        <Card variant="layered" padding="lg" className="text-center">
-          <ExamIcon
-            className="h-9 w-9 text-brand-azure mx-auto mb-[var(--space-3)]"
+  let body: React.ReactNode;
+  if (bankQuery.isPending) {
+    body = (
+      <div className="grid grid-cols-1 gap-[var(--space-5)] md:grid-cols-2">
+        {[1, 2, 3, 4].map((idx) => (
+          <div
+            key={idx}
+            className="h-[180px] animate-pulse rounded-[var(--radius-md)] border border-line-subtle bg-surface-primary"
           />
-          <h2 className="text-lg font-bold text-ink-primary">
-            {t.emptyTitle}
-          </h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            {t.emptyHint}
-          </p>
+        ))}
+      </div>
+    );
+  } else if (bankQuery.isError) {
+    body = (
+      <Alert
+        variant="danger"
+        title={t.loadError}
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
+            onClick={() => void bankQuery.refetch()}
+          >
+            {t.retry}
+          </Button>
+        }
+      >
+        {bankQuery.error.message}
+      </Alert>
+    );
+  } else if (items.length === 0) {
+    body = (
+      <Card variant="layered" padding="lg" className="text-center">
+        <ExamIcon className="mx-auto mb-[var(--space-3)] h-9 w-9 text-brand-azure" aria-hidden="true" />
+        <h2 className="text-lg font-bold text-ink-primary">
+          {hasActiveFilters ? t.emptyTitle : t.emptyBankTitle}
+        </h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          {hasActiveFilters ? t.emptyHint : t.emptyBankHint}
+        </p>
+        {hasActiveFilters && (
           <div className="mt-[var(--space-4)]">
             <Button
               variant="primary"
@@ -331,137 +297,120 @@ export const QuizBankPage: React.FC<QuizBankPageProps> = ({
               {t.showAll}
             </Button>
           </div>
-        </Card>
-      ) : (
-        <div
-          className={
-            hasSelection
-              ? 'flex flex-col divide-y divide-line-subtle'
-              : 'grid grid-cols-1 md:grid-cols-2 gap-[var(--space-5)]'
-          }
-        >
-          {quizzes.map((quiz) => {
-            const isSelected = quiz.id === activeQuizId;
-            if (hasSelection) {
-              return (
-                <button
-                  key={quiz.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => navigate(`/qcm/${quiz.id}`)}
-                  className={[
-                    'group w-full text-left rtl:text-right p-3 rounded-[var(--radius-lg)] origami-transition cursor-pointer flex flex-col gap-1.5',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure',
-                    isSelected
-                      ? 'bg-white/30 shadow-xs'
-                      : 'bg-transparent hover:bg-white/30',
-                  ].join(' ')}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-ink-muted truncate">
-                      {quiz.specialty} · {quiz.academicYear}
-                    </span>
-                    <Badge variant={DIFFICULTY_VARIANTS[quiz.difficulty]}>
-                      {quiz.difficulty}
-                    </Badge>
-                  </div>
-
-                  <h3
-                    className={[
-                      'text-xs font-bold leading-snug line-clamp-2 transition-colors',
-                      isSelected ? 'text-brand-navy' : 'text-ink-primary group-hover:text-brand-azure',
-                    ].join(' ')}
-                  >
-                    {quiz.title}
-                  </h3>
-
-                  <div className="flex items-center gap-2 text-[10px] text-ink-muted font-mono tabular-nums">
-                    <span>{quiz.questionsCount} {t.questions}</span>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-brand-azure">
-                      <ClockIcon className="h-3 w-3" />
-                      {quiz.timeLimitMinutes || quiz.estimatedMinutes} {t.min}
-                    </span>
-                    {quiz.lastAttempt && (
-                      <span className="font-semibold text-brand-azure">
-                        · {quiz.lastAttempt.percentage}{t.percent}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              );
-            }
-
+        )}
+      </Card>
+    );
+  } else {
+    body = (
+      <>
+        <div className="grid grid-cols-1 gap-[var(--space-5)] md:grid-cols-2">
+          {items.map((item) => {
+            const locked = isLocked(item);
+            const { course } = item;
             return (
               <Card
-                key={quiz.id}
+                key={item.lessonId}
                 variant="interactive"
                 padding="md"
                 className="flex flex-col justify-between gap-[var(--space-4)]"
               >
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-[var(--space-3)]">
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-medium text-ink-muted">
-                      {quiz.specialty} · {quiz.academicYear}
+                      {isAr ? course.field.nameAr : course.field.nameFr}
                     </span>
-                    <Badge variant={DIFFICULTY_VARIANTS[quiz.difficulty]}>
-                      {quiz.difficulty}
+                    <Badge variant={course.category === 'practical' ? 'info' : 'neutral'}>
+                      {course.category === 'practical' ? t.practical : t.theoretical}
                     </Badge>
+                    {course.category === 'practical' && course.academicYear !== null && (
+                      <Badge
+                        variant={locked ? 'warning' : 'neutral'}
+                        icon={
+                          locked ? (
+                            <LockSimpleIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : undefined
+                        }
+                      >
+                        {t.yearPlus(course.academicYear)}
+                      </Badge>
+                    )}
+                    {course.priceDzd > 0 && (
+                      <Badge variant="warning">{t.paid(course.priceDzd)}</Badge>
+                    )}
                   </div>
-
-                  <h2 className="text-lg font-bold text-ink-primary leading-snug">
-                    {quiz.title}
-                  </h2>
-                  <p className="mt-[var(--space-2)] text-sm text-ink-secondary leading-relaxed">
-                    {quiz.description}
-                  </p>
+                  <h2 className="text-lg font-bold leading-snug text-ink-primary">{item.title}</h2>
+                  <p className="text-sm text-ink-secondary">{course.title}</p>
                 </div>
 
-                <div className="pt-[var(--space-4)] border-t border-line-subtle flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-[var(--space-3)] text-xs text-ink-muted font-mono tabular-nums">
-                    <span>{quiz.questionsCount} {t.questions}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-brand-navy">
-                      <ClockIcon className="h-3.5 w-3.5 text-brand-azure" aria-hidden="true" />
-                      {quiz.timeLimitMinutes || quiz.estimatedMinutes} {t.timedMin}
-                    </span>
-                    {quiz.lastAttempt && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 font-bold text-brand-azure">
-                          <CheckCircleIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                          {t.lastScore} {quiz.lastAttempt.percentage}{t.percent}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {isTeacher && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
-                        onClick={() => navigate(`/teach/quizzes?edit=${quiz.id}`)}
-                      >
-                        {t.edit}
-                      </Button>
-                    )}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-[var(--space-4)]">
+                  <span className="text-xs text-ink-muted tabular-nums">
+                    {t.questions(item.questionCount)}
+                  </span>
+                  {locked && course.academicYear !== null ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled
+                      leftIcon={<LockSimpleIcon className="h-4 w-4" />}
+                    >
+                      {t.locked(course.academicYear)}
+                    </Button>
+                  ) : (
                     <Button
                       variant="primary"
                       size="sm"
-                      rightIcon={<ArrowRightIcon className="h-4 w-4" />}
-                      onClick={() => navigate(`/qcm/${quiz.id}`)}
+                      rightIcon={<ArrowRightIcon className="h-4 w-4 rtl:rotate-180" />}
+                      onClick={() =>
+                        navigate(
+                          `/qcm/${item.lessonId}?course=${encodeURIComponent(course.id)}`
+                        )
+                      }
                     >
-                      {quiz.lastAttempt ? 'Refaire le QCM' : 'Lancer le QCM'}
+                      {t.start}
                     </Button>
-                  </div>
+                  )}
                 </div>
               </Card>
             );
           })}
         </div>
-      )}
+
+        {pages > 1 && (
+          <nav className="flex flex-wrap items-center justify-between gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={filters.page <= 1 || bankQuery.isFetching}
+              leftIcon={<CaretLeftIcon className="h-4 w-4 rtl:rotate-180" />}
+              onClick={() => setFilters((prev) => ({ ...prev, page: prev.page - 1 }))}
+            >
+              {t.previous}
+            </Button>
+            <span className="text-sm text-ink-muted tabular-nums">
+              {t.pageOf(filters.page, pages)}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={filters.page >= pages || bankQuery.isFetching}
+              rightIcon={<CaretRightIcon className="h-4 w-4 rtl:rotate-180" />}
+              onClick={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
+            >
+              {t.next}
+            </Button>
+          </nav>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <StudentShell title={t.title} subtitle={t.subtitle} filterBar={filterBar}>
+      <div className="flex flex-col gap-4">
+        {bankQuery.isSuccess && total > 0 && (
+          <p className="text-xs font-semibold text-ink-muted tabular-nums">{t.total(total)}</p>
+        )}
+        {body}
       </div>
     </StudentShell>
   );

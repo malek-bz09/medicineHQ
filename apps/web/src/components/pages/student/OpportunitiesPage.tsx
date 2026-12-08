@@ -1,555 +1,307 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { useLocale } from 'next-intl';
-import { Link } from '@/i18n/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import type { Opportunity } from '@mhq/contracts';
 import {
-  ArrowCounterClockwiseIcon,
-  ArrowRightIcon,
   ArrowsClockwiseIcon,
-  CalendarBlankIcon,
-  FirstAidKitIcon,
-  MagnifyingGlassIcon,
-  MapPinIcon,
+  BriefcaseIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  ListBulletsIcon,
   PlusIcon,
-  StethoscopeIcon,
 } from '@phosphor-icons/react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useLocale } from 'next-intl';
+import React, { useState } from 'react';
 import { StudentShell } from '@/components/layout';
+import { useMe } from '@/components/layout/StatusBanner';
 import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  FilterBar,
-  FilterDropdown,
-  FilterResetButton,
-  Input,
-  Select,
-  Textarea,
-} from '@/components/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/shadcn/dialog';
-import { useAuth } from '@/hooks/useAuth';
-import {
-  createOpportunity,
-  getOpportunities,
-  getOpportunityFilterOptions,
-  type Opportunity,
-  type OpportunityFilters,
-  type OpportunityType,
-} from '@/lib/api';
-
-const OPPORTUNITY_TYPE_LABELS: Record<OpportunityType, string> = {
-  stage: 'Stage clinique',
-  recherche: 'Recherche',
-  mentorat: 'Tutorat & ECOS',
-  congres: 'Congrès',
-};
-
-const DEFAULT_FILTERS: OpportunityFilters = {
-  type: 'all',
-  specialty: 'all',
-  authorRole: 'all',
-  search: '',
-};
-
-const postOpportunitySchema = z.object({
-  title: z.string().min(6, 'Saisissez un titre clair (6 caractères minimum).'),
-  type: z.enum(['stage', 'recherche', 'mentorat', 'congres']),
-  organization: z.string().min(3, 'Indiquez l’établissement ou le service.'),
-  location: z.string().min(2, 'Indiquez la ville ou le format.'),
-  specialty: z.string().min(2, 'Indiquez la spécialité concernée.'),
-  deadline: z.string().optional(),
-  contactEmail: z
-    .string()
-    .email('Saisissez une adresse e-mail valide.')
-    .optional()
-    .or(z.literal('')),
-  summary: z.string().min(20, 'Décrivez brièvement l’opportunité (20 caractères min.).'),
-});
+  formatDate,
+  labelName,
+  toUiLocale,
+  useOpportunityLabels,
+  type UiLocale,
+} from '@/components/opportunities/shared';
+import { Alert, Badge, Button, Card } from '@/components/ui';
+import { Link } from '@/i18n/navigation';
+import { getOpportunities, OPPORTUNITY_PAGE_SIZE } from '@/lib/api/opportunities';
+import { queryKeys } from '@/lib/query-keys';
 
 const STRINGS = {
   fr: {
-    publishOpportunity: 'Publier une opportunité',
+    title: 'Opportunités',
+    subtitle:
+      'Stages, emplois, séminaires et missions freelance partagés par les étudiants et enseignants, publiés après modération.',
+    filterLabel: 'Filtrer par type',
+    all: 'Toutes',
+    newPost: 'Publier une annonce',
+    myPosts: 'Mes annonces',
+    loading: 'Chargement des opportunités…',
+    errorTitle: 'Erreur de chargement',
+    error: 'Impossible de charger les opportunités.',
     retry: 'Réessayer',
-    emptyTitle: 'Aucune opportunité dans cette catégorie',
-    emptyHint: 'Modifiez vos critères ou publiez la première annonce pour votre promotion.',
-    showAll: 'Tout afficher',
-    by: 'Par',
-    closes: 'Clôture :',
-    details: 'Détails',
-    dialogDescription:
-      'Partagez un stage hospitalier, un projet de recherche, du tutorat ECOS ou un congrès avec la communauté étudiante.',
-    cancel: 'Annuler',
-    submit: 'Publier l’opportunité',
+    emptyTitle: 'Aucune opportunité publiée',
+    emptyFiltered: 'Aucune annonce de ce type pour le moment.',
+    emptyAll: 'Les annonces apparaissent ici une fois validées par un administrateur.',
+    showAll: 'Voir tous les types',
+    by: (name: string) => `Par ${name}`,
+    published: (date: string) => `Publiée le ${date}`,
+    more: 'Lire la suite',
+    less: 'Réduire',
+    previous: 'Précédent',
+    next: 'Suivant',
+    pageOf: (page: number, pages: number) => `Page ${page} sur ${pages}`,
   },
   ar: {
-    publishOpportunity: 'نشر فرصة',
+    title: 'الفرص',
+    subtitle: 'تربصات ووظائف وملتقيات ومهام حرة يشاركها الطلبة والأساتذة، تُنشر بعد المراجعة.',
+    filterLabel: 'التصفية حسب النوع',
+    all: 'الكل',
+    newPost: 'نشر إعلان',
+    myPosts: 'إعلاناتي',
+    loading: 'جارٍ تحميل الفرص…',
+    errorTitle: 'خطأ في التحميل',
+    error: 'تعذر تحميل الفرص.',
     retry: 'إعادة المحاولة',
-    emptyTitle: 'لا توجد فرص في هذه الفئة',
-    emptyHint: 'عدّل معاييرك أو انشر أول إعلان لدفعتك.',
-    showAll: 'عرض الكل',
-    by: 'بواسطة',
-    closes: 'الإغلاق:',
-    details: 'التفاصيل',
-    dialogDescription:
-      'شارك تدريباً استشفائياً أو مشروع بحث أو تأطيراً لـ ECOS أو مؤتمراً مع مجتمع الطلبة.',
-    cancel: 'إلغاء',
-    submit: 'نشر الفرصة',
+    emptyTitle: 'لا توجد فرص منشورة',
+    emptyFiltered: 'لا توجد إعلانات من هذا النوع حالياً.',
+    emptyAll: 'تظهر الإعلانات هنا بعد مصادقة المشرف عليها.',
+    showAll: 'عرض كل الأنواع',
+    by: (name: string) => `بواسطة ${name}`,
+    published: (date: string) => `نُشرت في ${date}`,
+    more: 'قراءة المزيد',
+    less: 'إخفاء',
+    previous: 'السابق',
+    next: 'التالي',
+    pageOf: (page: number, pages: number) => `الصفحة ${page} من ${pages}`,
   },
 } as const;
 
-type PostOpportunityFormValues = z.infer<typeof postOpportunitySchema>;
+type Strings = (typeof STRINGS)[UiLocale];
 
+const chipClass = (active: boolean) =>
+  [
+    'inline-flex min-h-[36px] items-center rounded-full border px-[var(--space-3)] text-sm font-medium origami-transition',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure',
+    active
+      ? 'border-brand-azure bg-brand-azure text-ink-inverse'
+      : 'border-line-default bg-surface-primary text-ink-secondary hover:border-brand-azure',
+  ].join(' ');
+
+const linkButtonClass =
+  'inline-flex min-h-[44px] items-center justify-center gap-[var(--space-2)] rounded-[var(--radius-sm)] px-[var(--space-4)] text-sm font-semibold origami-transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure';
+
+function OpportunityCard({
+  opportunity,
+  locale,
+  t,
+}: {
+  opportunity: Opportunity;
+  locale: UiLocale;
+  t: Strings;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const descriptionId = `opportunity-${opportunity.id}-description`;
+  return (
+    <Card variant="layered" padding="md" className="flex h-full flex-col gap-[var(--space-3)]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Badge variant="info" icon={<BriefcaseIcon className="h-3 w-3" />}>
+          {labelName(opportunity.label, locale)}
+        </Badge>
+        <span className="text-xs text-ink-muted">
+          {t.published(formatDate(opportunity.publishedAt, locale))}
+        </span>
+      </div>
+      <h2 dir="auto" className="text-lg font-bold leading-snug text-ink-primary break-words">
+        {opportunity.title}
+      </h2>
+      <p
+        id={descriptionId}
+        dir="auto"
+        className={`whitespace-pre-line break-words text-sm leading-relaxed text-ink-secondary ${
+          expanded ? '' : 'line-clamp-4'
+        }`}
+      >
+        {opportunity.description}
+      </p>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-[var(--space-3)] text-xs">
+        <span dir="auto" className="text-ink-muted">
+          {t.by(opportunity.author.name)}
+        </span>
+        <button
+          type="button"
+          className="font-semibold text-brand-azure hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure"
+          aria-expanded={expanded}
+          aria-controls={descriptionId}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? t.less : t.more}
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+/** Published opportunity board (spec §9, D-24): label filter, newest first, paginated. */
 export const OpportunitiesPage: React.FC = () => {
-  const { user } = useAuth();
-  const tx = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
-  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
-  const [filters, setFilters] = useState<OpportunityFilters>(DEFAULT_FILTERS);
-  const [types, setTypes] = useState<OpportunityType[]>([]);
-  const [specialties, setSpecialties] = useState<string[]>([]);
-  // The filters the last completed request was made with, and its error.
-  // Loading is derived: true until a response for the current filters lands.
-  const [fetchState, setFetchState] = useState<{
-    filters: OpportunityFilters | null;
-    error: string | null;
-  }>({ filters: null, error: null });
-  const [isRefetching, setIsRefetching] = useState(false);
-  const isLoading = fetchState.filters !== filters || isRefetching;
-  const error = isLoading ? null : fetchState.error;
+  const locale = toUiLocale(useLocale());
+  const t = STRINGS[locale];
+  const { data: me } = useMe();
+  const canPost = me?.role === 'student' || me?.role === 'teacher';
 
-  const [postDialogOpen, setPostDialogOpen] = useState(false);
-  const [postError, setPostError] = useState<string | null>(null);
+  const [labelId, setLabelId] = useState<string | undefined>(undefined);
+  const [page, setPage] = useState(1);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<PostOpportunityFormValues>({
-    resolver: zodResolver(postOpportunitySchema),
-    defaultValues: {
-      title: '',
-      type: 'stage',
-      organization: '',
-      location: '',
-      specialty: '',
-      deadline: '',
-      contactEmail: '',
-      summary: '',
-    },
+  const labels = useOpportunityLabels();
+  const board = useQuery({
+    queryKey: queryKeys.opportunities({ labelId, page }),
+    queryFn: () => getOpportunities({ labelId, page }),
+    placeholderData: keepPreviousData,
   });
 
-  const loadFilterOptions = useCallback(
-    () =>
-      getOpportunityFilterOptions().then((opts) => {
-        setTypes(opts.types);
-        setSpecialties(opts.specialties);
-      }),
-    []
-  );
-
-  useEffect(() => {
-    void loadFilterOptions();
-  }, [loadFilterOptions]);
-
-  const fetchOpportunities = useCallback(
-    () =>
-      getOpportunities(filters)
-        .then((list) => {
-          setOpportunities(list);
-          setFetchState({ filters, error: null });
-        })
-        .catch((err: unknown) => {
-          setFetchState({
-            filters,
-            error:
-              err instanceof Error
-                ? err.message
-                : 'Impossible de charger les opportunités.',
-          });
-        })
-        .finally(() => {
-          setIsRefetching(false);
-        }),
-    [filters]
-  );
-
-  const loadOpportunities = useCallback(async () => {
-    setIsRefetching(true);
-    await fetchOpportunities();
-  }, [fetchOpportunities]);
-
-  useEffect(() => {
-    void fetchOpportunities();
-  }, [fetchOpportunities]);
-
-  const handleCreateOpportunity = async (values: PostOpportunityFormValues) => {
-    setPostError(null);
-    try {
-      await createOpportunity(
-        {
-          title: values.title,
-          type: values.type,
-          organization: values.organization,
-          location: values.location,
-          specialty: values.specialty,
-          summary: values.summary,
-          deadline: values.deadline,
-          contactEmail: values.contactEmail || undefined,
-        },
-        {
-          name: user ? `${user.firstName} ${user.lastName}` : 'Youssef Mansouri',
-          role: user?.role === 'teacher' ? 'teacher' : 'student',
-        }
-      );
-      reset();
-      setPostDialogOpen(false);
-      await Promise.all([loadOpportunities(), loadFilterOptions()]);
-    } catch (err) {
-      setPostError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de publier cette opportunité.'
-      );
-    }
+  const selectLabel = (next: string | undefined) => {
+    setLabelId(next);
+    setPage(1);
   };
 
-  const hasActiveFilters =
-    Boolean(filters.search?.trim()) ||
-    filters.type !== 'all' ||
-    filters.specialty !== 'all' ||
-    filters.authorRole !== 'all';
+  const totalPages = board.data
+    ? Math.max(1, Math.ceil(board.data.total / OPPORTUNITY_PAGE_SIZE))
+    : 1;
 
-  const resetFilters = () => {
-    setFilters(DEFAULT_FILTERS);
-  };
+  const headerAction = canPost ? (
+    <div className="flex flex-wrap gap-[var(--space-2)]">
+      <Link
+        href="/me/opportunities"
+        className={`${linkButtonClass} border border-line-default bg-surface-primary text-ink-primary hover:border-brand-azure`}
+      >
+        <ListBulletsIcon className="h-4 w-4" aria-hidden="true" />
+        <span>{t.myPosts}</span>
+      </Link>
+      <Link
+        href="/opportunities/new"
+        className={`${linkButtonClass} origami-grad-deep text-ink-inverse`}
+      >
+        <PlusIcon className="h-4 w-4" aria-hidden="true" />
+        <span>{t.newPost}</span>
+      </Link>
+    </div>
+  ) : undefined;
 
-  const renderFilterOptions = () => (
-    <>
-      <FilterDropdown
-        label="Catégorie"
-        activeValue={filters.type}
-        isActive={Boolean(filters.type && filters.type !== 'all')}
-        options={[
-          { value: 'all', label: 'Toutes les catégories' },
-          ...types.map((t) => ({ value: t, label: OPPORTUNITY_TYPE_LABELS[t] || t })),
-        ]}
-        onSelect={(value) =>
-          setFilters((prev) => ({
-            ...prev,
-            type: value as OpportunityType | 'all',
-          }))
+  const filterBar = labels.data?.length ? (
+    <div role="group" aria-label={t.filterLabel} className="flex flex-wrap gap-[var(--space-2)]">
+      <button
+        type="button"
+        className={chipClass(labelId === undefined)}
+        aria-pressed={labelId === undefined}
+        onClick={() => selectLabel(undefined)}
+      >
+        {t.all}
+      </button>
+      {labels.data.map((label) => (
+        <button
+          key={label.id}
+          type="button"
+          className={chipClass(labelId === label.id)}
+          aria-pressed={labelId === label.id}
+          onClick={() => selectLabel(label.id)}
+        >
+          {labelName(label, locale)}
+        </button>
+      ))}
+    </div>
+  ) : undefined;
+
+  let body: React.ReactNode;
+  if (board.isPending) {
+    body = (
+      <div className="grid grid-cols-1 gap-[var(--space-5)] lg:grid-cols-2" aria-busy="true">
+        <span className="sr-only">{t.loading}</span>
+        {[1, 2, 3, 4].map((idx) => (
+          <div
+            key={idx}
+            className="h-[200px] animate-pulse rounded-[var(--radius-md)] border border-line-subtle bg-surface-primary"
+          />
+        ))}
+      </div>
+    );
+  } else if (board.isError) {
+    body = (
+      <Alert
+        variant="danger"
+        title={t.errorTitle}
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
+            onClick={() => void board.refetch()}
+          >
+            {t.retry}
+          </Button>
         }
-      />
-
-      <FilterDropdown
-        label="Spécialité"
-        activeValue={filters.specialty}
-        isActive={Boolean(filters.specialty && filters.specialty !== 'all')}
-        options={[
-          { value: 'all', label: 'Toutes les spécialités' },
-          ...specialties.map((s) => ({ value: s, label: s })),
-        ]}
-        onSelect={(value) => setFilters((prev) => ({ ...prev, specialty: value }))}
-      />
-
-      <FilterDropdown
-        label="Publié par"
-        activeValue={filters.authorRole}
-        isActive={Boolean(filters.authorRole && filters.authorRole !== 'all')}
-        options={[
-          { value: 'all', label: 'Tous les profils' },
-          { value: 'teacher', label: 'Enseignant' },
-          { value: 'student', label: 'Étudiant' },
-        ]}
-        onSelect={(value) =>
-          setFilters((prev) => ({
-            ...prev,
-            authorRole: value as 'all' | 'teacher' | 'student',
-          }))
-        }
-      />
-
-      <FilterResetButton onClick={resetFilters} hasActiveFilters={hasActiveFilters} />
-    </>
-  );
-
-  const opportunitiesFilterBar = (
-    <FilterBar
-      navLabel="Filtres des opportunités"
-      search={
-        <Input
-          placeholder="Rechercher par établissement, spécialité, ville..."
-          value={filters.search || ''}
-          onChange={(e) =>
-            setFilters((prev) => ({ ...prev, search: e.target.value }))
-          }
-          leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
-          aria-label="Rechercher une opportunité"
-        />
-      }
-    >
-      {renderFilterOptions()}
-    </FilterBar>
-  );
+      >
+        {t.error}
+      </Alert>
+    );
+  } else if (board.data.items.length === 0) {
+    body = (
+      <Card variant="layered" padding="lg" className="text-center">
+        <BriefcaseIcon className="mx-auto mb-[var(--space-3)] h-9 w-9 text-brand-azure" />
+        <h2 className="text-lg font-bold text-ink-primary">{t.emptyTitle}</h2>
+        <p className="mt-1 text-sm text-ink-muted">{labelId ? t.emptyFiltered : t.emptyAll}</p>
+        {labelId ? (
+          <div className="mt-[var(--space-4)] flex justify-center">
+            <Button variant="outline" size="sm" onClick={() => selectLabel(undefined)}>
+              {t.showAll}
+            </Button>
+          </div>
+        ) : null}
+      </Card>
+    );
+  } else {
+    body = (
+      <div className="flex flex-col gap-[var(--space-5)]">
+        <div
+          className={`grid grid-cols-1 gap-[var(--space-5)] lg:grid-cols-2 ${board.isPlaceholderData ? 'opacity-60' : ''}`}
+        >
+          {board.data.items.map((opportunity) => (
+            <OpportunityCard key={opportunity.id} opportunity={opportunity} locale={locale} t={t} />
+          ))}
+        </div>
+        {totalPages > 1 ? (
+          <nav className="flex flex-wrap items-center justify-center gap-[var(--space-3)]">
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<CaretLeftIcon className="h-4 w-4 rtl:rotate-180" />}
+              disabled={page <= 1 || board.isPlaceholderData}
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+            >
+              {t.previous}
+            </Button>
+            <span className="text-sm text-ink-muted">{t.pageOf(page, totalPages)}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              rightIcon={<CaretRightIcon className="h-4 w-4 rtl:rotate-180" />}
+              disabled={page >= totalPages || board.isPlaceholderData}
+              onClick={() => setPage((value) => value + 1)}
+            >
+              {t.next}
+            </Button>
+          </nav>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <StudentShell
-      title="Opportunités académiques & cliniques"
-      subtitle="Parcourez les stages hospitaliers, projets de recherche, tutorats ECOS et congrès ouverts aux étudiants."
-      filterBar={opportunitiesFilterBar}
-      headerAction={
-        <Button
-          variant="primary"
-          size="md"
-          leftIcon={<PlusIcon className="h-4 w-4" />}
-          onClick={() => setPostDialogOpen(true)}
-        >
-          {tx.publishOpportunity}
-        </Button>
-      }
+      title={t.title}
+      subtitle={t.subtitle}
+      filterBar={filterBar}
+      headerAction={headerAction}
     >
-      {isLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--space-5)]">
-          {[1, 2, 3, 4].map((idx) => (
-            <div
-              key={idx}
-              className="h-[210px] rounded-[var(--radius-md)] bg-surface-primary animate-pulse border border-line-subtle"
-            />
-          ))}
-        </div>
-      ) : error ? (
-        <Alert
-          variant="danger"
-          title="Erreur de chargement"
-          action={
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
-              onClick={() => void loadOpportunities()}
-            >
-              {tx.retry}
-            </Button>
-          }
-        >
-          {error}
-        </Alert>
-      ) : opportunities.length === 0 ? (
-        <Card variant="layered" padding="lg" className="text-center">
-          <FirstAidKitIcon
-            className="h-9 w-9 text-brand-azure mx-auto mb-[var(--space-3)]"
-          />
-          <h2 className="text-lg font-bold text-ink-primary">
-            {tx.emptyTitle}
-          </h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            {tx.emptyHint}
-          </p>
-          <div className="mt-[var(--space-4)] flex flex-wrap items-center justify-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<ArrowCounterClockwiseIcon className="h-4 w-4" />}
-              onClick={resetFilters}
-            >
-              {tx.showAll}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<PlusIcon className="h-4 w-4" />}
-              onClick={() => setPostDialogOpen(true)}
-            >
-              {tx.publishOpportunity}
-            </Button>
-          </div>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--space-5)]">
-          {opportunities.map((opp) => (
-            <Link
-              key={opp.id}
-              to={`/opportunities/${opp.id}`}
-              className="group block h-full focus-visible:rounded-[var(--radius-md)]"
-            >
-              <Card
-                variant="interactive"
-                padding="md"
-                className="h-full flex flex-col justify-between gap-[var(--space-4)]"
-              >
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-[var(--space-3)]">
-                    <Badge variant="info" icon={<FirstAidKitIcon className="h-3 w-3" />}>
-                      {OPPORTUNITY_TYPE_LABELS[opp.type]}
-                    </Badge>
-                    <span className="text-xs text-ink-muted">{opp.publishedAt}</span>
-                  </div>
-
-                  <h2 className="text-lg font-bold text-ink-primary leading-snug group-hover:text-brand-azure origami-transition">
-                    {opp.title}
-                  </h2>
-
-                  <div className="mt-[var(--space-2)] flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                    <span className="font-medium text-ink-secondary">{opp.organization}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <StethoscopeIcon className="h-3.5 w-3.5 text-brand-azure" />
-                      {opp.specialty}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <MapPinIcon className="h-3.5 w-3.5" />
-                      {opp.location}
-                    </span>
-                  </div>
-
-                  <p className="mt-[var(--space-3)] text-sm text-ink-secondary line-clamp-3 leading-relaxed">
-                    {opp.summary}
-                  </p>
-                </div>
-
-                <div className="pt-[var(--space-3)] border-t border-line-subtle flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 text-ink-muted">
-                    <span>
-                      {tx.by} {opp.authorName} ·{' '}
-                      {opp.authorRole === 'teacher' ? 'Enseignant' : 'Étudiant'}
-                    </span>
-                    {opp.deadline && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1">
-                          <CalendarBlankIcon className="h-3 w-3" />
-                          {tx.closes} {opp.deadline}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  <span className="inline-flex items-center gap-1 font-semibold text-brand-azure shrink-0">
-                    <span>{tx.details}</span>
-                    <ArrowRightIcon className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {/* Post Opportunity Dialog */}
-      <Dialog open={postDialogOpen} onOpenChange={setPostDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{tx.publishOpportunity}</DialogTitle>
-            <DialogDescription>
-              {tx.dialogDescription}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form
-            onSubmit={(e) => void handleSubmit(handleCreateOpportunity)(e)}
-            className="flex flex-col gap-[var(--space-4)]"
-            noValidate
-          >
-            {postError && <Alert variant="danger">{postError}</Alert>}
-
-            <Input
-              label="Titre de l’annonce"
-              placeholder="Ex. Stage d’initiation à la recherche en cardiologie"
-              required
-              error={errors.title?.message}
-              {...register('title')}
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--space-4)]">
-              <Select
-                label="Catégorie"
-                required
-                options={[
-                  { value: 'stage', label: 'Stage clinique' },
-                  { value: 'recherche', label: 'Recherche' },
-                  { value: 'mentorat', label: 'Tutorat & ECOS' },
-                  { value: 'congres', label: 'Congrès' },
-                ]}
-                error={errors.type?.message}
-                {...register('type')}
-              />
-
-              <Input
-                label="Spécialité"
-                placeholder="Ex. Neurologie"
-                required
-                error={errors.specialty?.message}
-                {...register('specialty')}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--space-4)]">
-              <Input
-                label="Établissement / Service"
-                placeholder="Ex. CHU de Lyon"
-                required
-                error={errors.organization?.message}
-                {...register('organization')}
-              />
-              <Input
-                label="Lieu ou format"
-                placeholder="Ex. Lyon · Présentiel"
-                required
-                error={errors.location?.message}
-                {...register('location')}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--space-4)]">
-              <Input
-                label="Date limite (optionnel)"
-                placeholder="Ex. 20 Décembre 2026"
-                error={errors.deadline?.message}
-                {...register('deadline')}
-              />
-              <Input
-                label="E-mail de contact (optionnel)"
-                type="email"
-                placeholder="contact@chu.fr"
-                error={errors.contactEmail?.message}
-                {...register('contactEmail')}
-              />
-            </div>
-
-            <Textarea
-              label="Description et prérequis"
-              placeholder="Présentez le déroulement, le niveau d’étude requis et les modalités de candidature..."
-              required
-              error={errors.summary?.message}
-              {...register('summary')}
-            />
-
-            <div className="pt-[var(--space-2)] flex items-center justify-end gap-[var(--space-3)]">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setPostDialogOpen(false)}
-              >
-                {tx.cancel}
-              </Button>
-              <Button type="submit" variant="primary" isLoading={isSubmitting}>
-                {tx.submit}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {body}
     </StudentShell>
   );
 };

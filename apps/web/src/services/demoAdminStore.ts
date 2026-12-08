@@ -43,11 +43,6 @@ export function getDemoAdminAccounts(): DemoAdminAccount[] {
   }
 }
 
-export function saveDemoAdminAccounts(accounts: DemoAdminAccount[]): void {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
-}
-
 export function findDemoAdmin(email: string): DemoAdminAccount | undefined {
   return getDemoAdminAccounts().find(
     (account) =>

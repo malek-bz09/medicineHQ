@@ -2,40 +2,23 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  CaretDownIcon,
-  CheckCircleIcon,
   CheckIcon,
   CreditCardIcon,
-  EyeIcon,
-  EyeSlashIcon,
   GearSixIcon,
   LockKeyIcon,
-  MagnifyingGlassIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  ProhibitIcon,
   ShieldIcon,
   TrashIcon,
   TrendUpIcon,
-  UploadSimpleIcon,
   WalletIcon,
-  WarningCircleIcon,
-  XIcon,
 } from '@phosphor-icons/react';
+import { useQuery } from '@tanstack/react-query';
 import { useLocale } from 'next-intl';
+import type { AdminStats } from '@mhq/contracts';
 import { usePathname } from '@/i18n/navigation';
 import { useAuth } from '@/hooks/useAuth';
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  FilterBar,
-  FilterDropdown,
-  FilterResetButton,
-  Input,
-  Textarea,
-} from '@/components/ui';
+import { queryKeys } from '@/lib/query-keys';
+import { apiRequest } from '@/services/apiClient';
+import { Alert, Badge, Button, Card, Input } from '@/components/ui';
 import {
   Dialog,
   DialogContent,
@@ -47,26 +30,18 @@ import {
   AnimatedSplineAreaChart,
   AnimatedSteppedDonutChart,
 } from '@/components/creator/OverviewAnalyticsCharts';
-import {
-  getDemoAdminAccounts,
-  getDemoDashboardValue,
-  saveDemoAdminAccounts,
-  saveDemoDashboardValue,
-} from '@/services/demoAdminStore';
+import { getDemoDashboardValue, saveDemoDashboardValue } from '@/services/demoAdminStore';
 import { AdminShell } from './AdminShell';
 import { AdminStatsOverview } from './AdminStatsOverview';
 import { AdminAccountDetail } from './AdminAccountDetail';
 import { AdminAccountsList } from './AdminAccountsList';
-import {
-  ADMIN_NAV_ITEMS,
-  permissionGranted,
-  type AdminSection,
-  type DemoAdmin,
-  type DemoCourse,
-  type DemoOpportunity,
-  type QueueAccount,
-  type ReviewStatus,
-} from './adminTypes';
+import { AdminCourseQueue } from './AdminCourseQueue';
+import { AdminCourseReview } from './AdminCourseReview';
+import { AdminOpportunityQueue } from './AdminOpportunityQueue';
+import { AdminOpportunityReview } from './AdminOpportunityReview';
+import { AdminPlaylistImport } from './AdminPlaylistImport';
+import { AdminTeam } from './AdminTeam';
+import { ADMIN_NAV_ITEMS, permissionGranted, type AdminSection } from './adminTypes';
 
 const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
   fr: {
@@ -83,106 +58,35 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     reports: 'Rapports',
     team: 'Admins & permissions',
     settings: 'Paramètres',
-    admin: 'Administration',
-    subtitle: 'Modération, conformité et pilotage de la plateforme MedHQ.',
-    search: 'Rechercher par nom, e-mail ou faculté',
-    all: 'Tous les statuts',
     pending: 'En attente',
     approved: 'Approuvé',
     rejected: 'Refusé',
     suspended: 'Suspendu',
-    draft: 'Brouillon',
-    submitted: 'Soumis',
     published: 'Publié',
-    reject: 'Refuser',
-    approve: 'Approuver',
-    suspend: 'Suspendre',
-    reason: 'Motif obligatoire',
-    colon: ':',
-    quizIncluded: 'QCM inclus',
-    openParen: '(',
-    closeParen: ')',
+    paid: 'Payés',
     cancel: 'Annuler',
     confirm: 'Confirmer',
     success: 'Action effectuée avec succès.',
-    noItems: 'Rien à traiter pour le moment.',
     loading: 'Chargement de votre espace…',
     forbidden: 'Accès non autorisé',
     forbiddenText: 'Votre compte ne dispose pas de l’autorisation nécessaire pour cette section.',
-    approvePublish: 'Approuver et publier',
-    unpublish: 'Dépublier',
-    accountQueue: 'Comptes à vérifier',
-    courseQueue: 'Cours soumis pour examen',
-    allCourses: 'Tous les cours',
-    opportunityQueue: 'Annonces à modérer',
-    university: 'Université',
-    specialty: 'Spécialité',
-    academicYear: 'Année universitaire',
-    documents: 'Documents déposés',
     actions: 'Actions',
-    preview: 'Aperçu complet',
-    quizzes: 'QCM',
-    contentChecks: 'Contrôles du contenu',
-    playlistLink: 'Lien de playlist YouTube',
-    createCourse: 'Créer le cours gratuit',
     grantAccess: 'Donner l’accès',
     removeAccess: 'Retirer l’accès',
     student: 'Étudiant',
     course: 'Cours',
     accessList: 'Accès accordés',
-    createAdmin: 'Créer un administrateur',
-    name: 'Nom complet',
-    accountName: 'Nom du compte',
-    credential: 'Titre / Fonction',
-    submittedAt: 'Soumis le',
-    author: 'Auteur',
-    organization: 'Organisation',
-    title: 'Titre',
-    modules: 'Modules',
-    scrollHint: 'Glissez horizontalement pour voir toutes les colonnes',
-    email: 'E-mail',
-    password: 'Mot de passe',
     save: 'Enregistrer',
-    resetPassword: 'Réinitialiser le mot de passe',
-    edit: 'Modifier',
-    create: 'Créer',
-    sectionPermissions: 'Sections visibles pour cet administrateur',
-    adminList: 'Administrateurs',
-    active: 'Actif',
-    view: 'Afficher',
-    hide: 'Masquer',
     demoData: 'Données de démonstration',
-    phone: 'Téléphone',
-    city: 'Ville',
-    faculty: 'Faculté',
-    registrationNumber: 'Numéro professionnel',
-    motivation: 'Motivation',
-    confirmText: 'Cette action modifiera les données de démonstration.',
-    adminFormError:
-      'Renseignez un nom, un e-mail valide et un mot de passe de 8 caractères minimum.',
-    emailTaken: 'Un administrateur utilise déjà cette adresse e-mail.',
-    adminDemoInfo: 'La création réelle du compte est à connecter au service d’administration.',
-    documentDemo: '(démo)',
-    noVisibleQueues: 'Aucune file de modération ne vous est attribuée.',
     confirmTitle: 'Confirmer cette action',
-    rejectTitle: 'Refuser avec un motif',
-    requiredReason: 'Saisissez un motif qui sera communiqué à la personne concernée.',
-    feedback: 'Motif / retour obligatoire',
-    paid: 'Payés',
+    confirmText: 'Cette action modifiera les données de démonstration.',
     pendingPayout: 'En attente',
     amount: 'Montant',
     status: 'Statut',
     reference: 'Référence',
     date: 'Date',
     recipient: 'Bénéficiaire',
-    actionRequired: 'À vérifier',
-    quickLinks: 'Accès rapides',
     settingsDemo: 'Paramètres de démonstration enregistrés localement.',
-    noAccounts: 'Aucun compte ne correspond à la recherche.',
-    reset: 'Réinitialiser',
-    allUniversities: 'Toutes les universités',
-    searchCourses: 'Rechercher un cours ou un créateur…',
-    searchOpportunities: 'Rechercher une annonce, organisation ou auteur…',
   },
   ar: {
     overview: 'نظرة عامة',
@@ -198,105 +102,35 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     reports: 'التقارير',
     team: 'المشرفون والصلاحيات',
     settings: 'الإعدادات',
-    admin: 'الإدارة',
-    subtitle: 'إدارة ومراجعة منصة MedHQ.',
-    search: 'البحث بالاسم أو البريد الإلكتروني',
-    all: 'كل الحالات',
     pending: 'قيد الانتظار',
     approved: 'تمت الموافقة',
     rejected: 'مرفوض',
     suspended: 'موقوف',
-    draft: 'مسودة',
-    submitted: 'مرسل',
     published: 'منشور',
-    reject: 'رفض',
-    approve: 'موافقة',
-    suspend: 'إيقاف',
-    reason: 'السبب مطلوب',
-    colon: ':',
-    quizIncluded: 'اختبارات متضمّنة',
-    openParen: '(',
-    closeParen: ')',
+    paid: 'مدفوع',
     cancel: 'إلغاء',
     confirm: 'تأكيد',
     success: 'تم تنفيذ الإجراء بنجاح.',
-    noItems: 'لا توجد عناصر للمراجعة حالياً.',
     loading: 'جارٍ تحميل لوحة الإدارة…',
     forbidden: 'غير مصرح بالوصول',
     forbiddenText: 'حسابك لا يملك صلاحية الوصول إلى هذا القسم.',
-    approvePublish: 'الموافقة والنشر',
-    unpublish: 'إلغاء النشر',
-    accountQueue: 'الحسابات المطلوب التحقق منها',
-    courseQueue: 'الدورات المرسلة للمراجعة',
-    allCourses: 'كل الدورات',
-    opportunityQueue: 'الفرص المطلوب مراجعتها',
-    university: 'الجامعة',
-    specialty: 'التخصص',
-    academicYear: 'السنة الدراسية',
-    documents: 'الوثائق المرفوعة',
     actions: 'الإجراءات',
-    preview: 'معاينة كاملة',
-    quizzes: 'اختبارات',
-    contentChecks: 'فحوصات المحتوى',
-    playlistLink: 'رابط قائمة تشغيل YouTube',
-    createCourse: 'إنشاء دورة مجانية',
     grantAccess: 'منح الوصول',
     removeAccess: 'إزالة الوصول',
     student: 'الطالب',
     course: 'الدورة',
     accessList: 'صلاحيات الوصول الممنوحة',
-    createAdmin: 'إنشاء مشرف',
-    name: 'الاسم الكامل',
-    accountName: 'اسم الحساب',
-    credential: 'الصفة / اللقب',
-    submittedAt: 'تاريخ التقديم',
-    author: 'الناشر',
-    organization: 'المؤسسة',
-    title: 'العنوان',
-    modules: 'الوحدات',
-    scrollHint: 'مرر أفقياً لعرض جميع الأعمدة',
-    email: 'البريد الإلكتروني',
-    password: 'كلمة المرور',
     save: 'حفظ',
-    resetPassword: 'إعادة تعيين كلمة المرور',
-    edit: 'تعديل',
-    create: 'إنشاء',
-    sectionPermissions: 'الأقسام الظاهرة لهذا المشرف',
-    adminList: 'المشرفون',
-    active: 'نشط',
-    view: 'إظهار',
-    hide: 'إخفاء',
     demoData: 'بيانات تجريبية',
-    phone: 'الهاتف',
-    city: 'المدينة',
-    faculty: 'الكلية',
-    registrationNumber: 'الرقم المهني',
-    motivation: 'الدافع',
-    confirmText: 'سيؤدي هذا الإجراء إلى تغيير بيانات العرض التجريبي.',
-    adminFormError: 'أدخل الاسم والبريد الصحيح وكلمة مرور لا تقل عن 8 أحرف.',
-    emailTaken: 'هذا البريد الإلكتروني مستخدم من قبل مشرف آخر.',
-    adminDemoInfo: 'يجب ربط إنشاء الحساب الفعلي بخدمة الإدارة.',
-    documentDemo: '(تجريبي)',
-    noVisibleQueues: 'لم يتم تعيين أي قائمة مراجعة لحسابك.',
     confirmTitle: 'تأكيد هذا الإجراء',
-    rejectTitle: 'الرفض مع ذكر السبب',
-    requiredReason: 'أدخل سبباً سيظهر للشخص المعني.',
-    feedback: 'السبب / الملاحظات مطلوبة',
-    paid: 'مدفوع',
+    confirmText: 'سيؤدي هذا الإجراء إلى تغيير بيانات العرض التجريبي.',
     pendingPayout: 'قيد الانتظار',
     amount: 'المبلغ',
     status: 'الحالة',
     reference: 'المرجع',
     date: 'التاريخ',
     recipient: 'المستفيد',
-    actionRequired: 'يتطلب المراجعة',
-    quickLinks: 'روابط سريعة',
     settingsDemo: 'تم حفظ إعدادات العرض التجريبي محلياً.',
-    noAccounts: 'لا توجد حسابات مطابقة للبحث.',
-    reset: 'إعادة ضبط',
-    allUniversities: 'كل الجامعات',
-    searchCourses: 'ابحث عن دورة أو منشئ…',
-    searchOpportunities: 'ابحث عن فرصة أو مؤسسة أو ناشر…',
   },
 };
 
@@ -305,216 +139,37 @@ const SECTION_SUBTITLES: Record<'fr' | 'ar', Record<AdminSection, string>> = {
     overview: 'Modération, conformité et pilotage de la plateforme MedHQ.',
     creators: 'Vérifiez les diplômes, pièces professionnelles et demandes d’accès enseignant.',
     students: 'Validez les justificatifs universitaires et gérez les comptes apprenants.',
-    courses: 'Inspectez la structure, les leçons, les QCM et les contrôles qualité avant publication.',
-    import: 'Importez une playlist YouTube pour générer un cours gratuit de démonstration.',
+    courses: 'Lisez chaque cours, leçons et QCM avec leurs réponses, puis publiez, refusez ou dépubliez.',
+    import: 'Importez une playlist YouTube pour créer un cours gratuit publié.',
     access: 'Accordez ou révoquez manuellement un accès à un cours payant.',
-    opportunities: 'Modérez les offres de stage, bourses et appels à candidatures soumis.',
+    opportunities: 'Publiez, refusez ou retirez les annonces déposées par les étudiants et enseignants.',
     payments: 'Suivez les transactions encaissées et les paiements étudiants en attente.',
     payouts: 'Contrôlez et validez les demandes de virement des enseignants créateurs.',
     commissions: 'Consultez la répartition des commissions plateforme et parts créateurs.',
     reports: 'Indicateurs clés d’activité, rétention et revenus de la plateforme.',
-    team: 'Créez des comptes administrateurs et ajustez leurs permissions par section.',
+    team: 'Créez des comptes administrateurs, ajustez leurs permissions ou désactivez-les.',
     settings: 'Configuration générale de modération et paramètres de la plateforme.',
   },
   ar: {
     overview: 'إدارة ومراجعة منصة MedHQ.',
     creators: 'تحقق من الشهادات والوثائق المهنية لطلبات الأساتذة والمنشئين.',
     students: 'راجع البطاقات الجامعية وأدر حسابات الطلاب.',
-    courses: 'افحص الوحدات والدروس والاختبارات وفحوصات الجودة قبل النشر.',
-    import: 'استورد قائمة تشغيل YouTube لإنشاء دورة مجانية تجريبية.',
+    courses: 'اقرأ كل دورة ودروسها وأسئلتها مع الإجابات، ثم انشرها أو ارفضها أو ألغِ نشرها.',
+    import: 'استورد قائمة تشغيل YouTube لإنشاء دورة مجانية منشورة.',
     access: 'امنح أو أزل صلاحية الوصول اليدوي للدورات المدفوعة.',
-    opportunities: 'راجع إعلانات التربصات والمنح والفرص المقدمة.',
+    opportunities: 'انشر أو ارفض أو احذف الإعلانات المقدمة من الطلاب والأساتذة.',
     payments: 'تابع المدفوعات المستلمة والعمليات قيد الانتظار.',
     payouts: 'راجع طلبات التحويل البنكي للأساتذة المنشئين.',
     commissions: 'اطلع على تفاصيل عمولات المنصة وحصص المنشئين.',
     reports: 'مؤشرات النشاط والنمو وإيرادات المنصة.',
-    team: 'أنشئ حسابات المشرفين وحدد صلاحيات الأقسام لكل مشرف.',
+    team: 'أنشئ حسابات المشرفين وعدّل صلاحياتهم أو عطّلها.',
     settings: 'الإعدادات العامة للمراجعة وتشغيل المنصة.',
   },
 };
 
-const ACCOUNT_SEED: QueueAccount[] = [
-  {
-    id: 'c-101',
-    type: 'creator',
-    name: 'Dr. Amira Bensaïd',
-    email: 'amira.bensaid@med.dz',
-    university: 'Université d’Alger 1',
-    specialty: 'Cardiologie',
-    status: 'pending',
-    submitted: '18 nov. 2026',
-    credential: 'Maîtresse de conférences · CHU Mustapha',
-    phone: '+213 555 010 101',
-    city: 'Alger',
-    faculty: 'Faculté de médecine',
-    registrationNumber: 'RPPS-DZ-10482',
-    motivation: 'Partager des cours de cardiologie clinique avec les étudiants.',
-    documents: ['Diplôme universitaire.pdf', 'Attestation professionnelle.pdf'],
-  },
-  {
-    id: 'c-102',
-    type: 'creator',
-    name: 'Pr. Karim Haddad',
-    email: 'karim.haddad@univ.dz',
-    university: 'Université d’Oran 1',
-    specialty: 'Neurologie',
-    status: 'approved',
-    submitted: '12 nov. 2026',
-    credential: 'Professeur hospitalo-universitaire',
-    phone: '+213 555 010 102',
-    city: 'Oran',
-    faculty: 'Faculté de médecine',
-    registrationNumber: 'RPPS-DZ-20831',
-    motivation: 'Proposer des ressources de neurologie.',
-    documents: ['Diplôme.pdf', 'Carte professionnelle.pdf'],
-  },
-  {
-    id: 'c-103',
-    type: 'creator',
-    name: 'Dr. Leïla Mansouri',
-    email: 'leila.mansouri@chu.dz',
-    university: 'Université de Constantine 3',
-    specialty: 'Pédiatrie',
-    status: 'rejected',
-    submitted: '08 nov. 2026',
-    credential: 'Praticienne hospitalière',
-    phone: '+213 555 010 103',
-    city: 'Constantine',
-    faculty: 'Faculté de médecine',
-    registrationNumber: 'RPPS-DZ-30814',
-    motivation: 'Créer des cours de pédiatrie.',
-    documents: ['Diplôme.pdf'],
-  },
-  {
-    id: 's-201',
-    type: 'student',
-    name: 'Yasmine Belkacem',
-    email: 'yasmine.belkacem@etu.dz',
-    university: 'Université d’Alger 1',
-    year: '4e année · Médecine',
-    status: 'pending',
-    submitted: '19 nov. 2026',
-    phone: '+213 555 020 201',
-    city: 'Alger',
-    faculty: 'Faculté de médecine',
-    motivation: 'Accéder aux ressources de révision et aux QCM.',
-    documents: ['Carte étudiante 2026-27.pdf', 'Certificat de scolarité.pdf'],
-  },
-  {
-    id: 's-202',
-    type: 'student',
-    name: 'Sofiane Kaci',
-    email: 'sofiane.kaci@etu.dz',
-    university: 'Université de Tlemcen',
-    year: '2e année · Médecine',
-    status: 'approved',
-    submitted: '15 nov. 2026',
-    phone: '+213 555 020 202',
-    city: 'Tlemcen',
-    faculty: 'Faculté de médecine',
-    documents: ['Carte étudiante.pdf'],
-  },
-  {
-    id: 's-203',
-    type: 'student',
-    name: 'Nour Eddine Saïdi',
-    email: 'nour.saidi@etu.dz',
-    university: 'Université d’Annaba',
-    year: '6e année · Médecine',
-    status: 'suspended',
-    submitted: '02 nov. 2026',
-    phone: '+213 555 020 203',
-    city: 'Annaba',
-    faculty: 'Faculté de médecine',
-    documents: ['Carte étudiante.pdf'],
-  },
-];
-
-const COURSE_SEED: DemoCourse[] = [
-  {
-    id: 'crs-01',
-    title: 'Bases de la cardiologie clinique',
-    creator: 'Dr. Amira Bensaïd',
-    status: 'submitted',
-    modules: [
-      {
-        title: 'Module 1 · Sémiologie',
-        lessons: ['Interrogatoire cardiovasculaire', 'Examen clinique'],
-      },
-      { title: 'Module 2 · ECG', lessons: ['Lecture systématique', 'Troubles du rythme'] },
-    ],
-    quizCount: 2,
-    checks: ['Documents vérifiés', 'Aucun lien cassé', 'Contenu médical à valider'],
-  },
-  {
-    id: 'crs-02',
-    title: 'Neurologie : examen clinique',
-    creator: 'Pr. Karim Haddad',
-    status: 'published',
-    modules: [
-      {
-        title: 'Module 1 · Examen neurologique',
-        lessons: ['Paires crâniennes', 'Motricité et réflexes'],
-      },
-    ],
-    quizCount: 1,
-    checks: ['Documents vérifiés', 'Aucun lien cassé'],
-  },
-  {
-    id: 'crs-03',
-    title: 'Urgences pédiatriques',
-    creator: 'Dr. Leïla Mansouri',
-    status: 'draft',
-    modules: [{ title: 'Module 1 · Introduction', lessons: ['Évaluation initiale'] }],
-    quizCount: 0,
-    checks: ['1 contrôle en attente'],
-  },
-];
-
-const OPPORTUNITY_SEED: DemoOpportunity[] = [
-  {
-    id: 'op-01',
-    title: 'Stage de recherche en cardiologie',
-    author: 'Yasmine Belkacem',
-    organization: 'CHU Mustapha · Alger',
-    status: 'pending',
-  },
-  {
-    id: 'op-02',
-    title: 'Mentorat ECOS — médecine interne',
-    author: 'Dr. Amira Bensaïd',
-    organization: 'Université d’Alger 1',
-    status: 'pending',
-  },
-  {
-    id: 'op-03',
-    title: 'Séminaire de neurologie clinique',
-    author: 'Pr. Karim Haddad',
-    organization: 'Université d’Oran 1',
-    status: 'published',
-  },
-];
-
 /** Demo data for the paid-access grant form (names and titles, not UI strings). */
 const ACCESS_DEMO_STUDENTS = ['Yasmine Belkacem', 'Sofiane Kaci', 'Nour Saïdi'];
 const ACCESS_DEMO_COURSES = ['ECG pratique', 'Neurologie clinique', 'Urgences pédiatriques'];
-
-const DEMO_ADMINS: DemoAdmin[] = [
-  {
-    id: 'adm-01',
-    name: 'Nadia Benali',
-    email: 'nadia.benali@medhq.dz',
-    status: 'active',
-    permissions: ['creators', 'students', 'courses'],
-  },
-  {
-    id: 'adm-02',
-    name: 'Riad Cherif',
-    email: 'riad.cherif@medhq.dz',
-    status: 'active',
-    permissions: ['payments'],
-  },
-];
 
 function routeSection(pathname: string): AdminSection {
   const clean = pathname.replace(/^\/(fr|ar)/, '');
@@ -525,10 +180,10 @@ function routeSection(pathname: string): AdminSection {
   return 'overview';
 }
 
-/** `/admin/accounts/<id>` opens the real account detail inside the accounts section. */
-function accountDetailId(pathname: string): string | null {
+/** `/admin/<segment>/<id>` opens the real detail screen inside that section. */
+function detailId(pathname: string, segment: 'accounts' | 'courses' | 'opportunities'): string | null {
   const parts = pathname.replace(/^\/(fr|ar)/, '').split('/');
-  return parts[2] === 'accounts' && parts[3] ? decodeURIComponent(parts[3]) : null;
+  return parts[2] === segment && parts[3] ? decodeURIComponent(parts[3]) : null;
 }
 
 function statusBadge(status: string, t: (key: string) => string) {
@@ -548,52 +203,26 @@ export function AdminDashboardPage() {
   const t = (key: string) => STRINGS[locale][key] ?? key;
   const pathname = usePathname();
   const activeSection = routeSection(pathname);
-  const detailAccountId = accountDetailId(pathname);
+  const detailAccountId = detailId(pathname, 'accounts');
+  const detailCourseId = detailId(pathname, 'courses');
+  const detailOpportunityId = detailId(pathname, 'opportunities');
   const { user, isInitializing } = useAuth();
+  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const superAdmin = user?.role === 'super_admin';
   const permissions = useMemo(() => user?.permissions ?? [], [user?.permissions]);
   // The overview is open to every admin: GET /admin/stats filters by permission (#45).
   const allowed =
     activeSection === 'overview' || permissionGranted(activeSection, permissions, superAdmin);
 
-  const [accounts, setAccounts] = useState(() => getDemoDashboardValue('accounts', ACCOUNT_SEED));
-  const [courses, setCourses] = useState(() => getDemoDashboardValue('courses', COURSE_SEED));
-  const [opportunities, setOpportunities] = useState(() =>
-    getDemoDashboardValue('opportunities', OPPORTUNITY_SEED),
-  );
-  const [admins, setAdmins] = useState<DemoAdmin[]>(() => {
-    const storedAdmins = getDemoAdminAccounts();
-    return storedAdmins.length
-      ? storedAdmins.map((admin) => ({
-          ...admin,
-          status: admin.status === 'suspended' ? 'suspended' : 'active',
-          permissions: admin.permissions.filter((permission): permission is AdminSection =>
-            ADMIN_NAV_ITEMS.some(({ id }) => id === permission),
-          ),
-        }))
-      : DEMO_ADMINS;
+  // Same query as the overview tiles; review screens invalidate it after each decision.
+  const statsQuery = useQuery({
+    queryKey: queryKeys.admin.stats,
+    queryFn: () => apiRequest<AdminStats>('/admin/stats'),
+    staleTime: 30_000,
+    enabled: isAdmin,
   });
 
-  const [filters, setFilters] = useState<Partial<Record<AdminSection, string>>>({});
-  const filter = filters[activeSection] ?? 'all';
-  const setFilter = (value: string) =>
-    setFilters((current) => ({ ...current, [activeSection]: value }));
-  const [universityFilters, setUniversityFilters] = useState<Partial<Record<AdminSection, string>>>({});
-  const universityFilter = universityFilters[activeSection] ?? 'all';
-  const setUniversityFilter = (value: string) =>
-    setUniversityFilters((current) => ({ ...current, [activeSection]: value }));
-  const [queries, setQueries] = useState<Partial<Record<AdminSection, string>>>({});
-  const query = queries[activeSection] ?? '';
-  const setQuery = (value: string) =>
-    setQueries((current) => ({ ...current, [activeSection]: value }));
   const [toast, setToast] = useState('');
-  const [reasonTarget, setReasonTarget] = useState<{
-    kind: 'account' | 'course' | 'opportunity';
-    id: string;
-    action: string;
-  } | null>(null);
-  const [reason, setReason] = useState('');
-  const [playlist, setPlaylist] = useState('');
   const [selectedStudent, setSelectedStudent] = useState('');
   const [selectedCourse, setSelectedCourse] = useState('');
   const [accesses, setAccesses] = useState(() =>
@@ -601,7 +230,6 @@ export function AdminDashboardPage() {
       { student: 'Yasmine Belkacem', course: 'ECG pratique', status: 'Actif' },
     ]),
   );
-  const [newAdmin, setNewAdmin] = useState({ name: '', email: '', password: '' });
   const [formError, setFormError] = useState('');
   const [confirmAction, setConfirmAction] = useState<(() => void) | null>(null);
 
@@ -612,9 +240,6 @@ export function AdminDashboardPage() {
     }
   }, [toast]);
 
-  useEffect(() => saveDemoDashboardValue('accounts', accounts), [accounts]);
-  useEffect(() => saveDemoDashboardValue('courses', courses), [courses]);
-  useEffect(() => saveDemoDashboardValue('opportunities', opportunities), [opportunities]);
   useEffect(() => saveDemoDashboardValue('accesses', accesses), [accesses]);
 
   const visibleNav = useMemo(
@@ -626,89 +251,11 @@ export function AdminDashboardPage() {
   );
   const heading = t(activeSection);
 
-  const navBadges = useMemo<Partial<Record<AdminSection, number>>>(
-    () => ({
-      creators: accounts.filter((a) => a.type === 'creator' && a.status === 'pending').length,
-      students: accounts.filter((a) => a.type === 'student' && a.status === 'pending').length,
-      courses: courses.filter((c) => c.status === 'submitted').length,
-      opportunities: opportunities.filter((o) => o.status === 'pending').length,
-    }),
-    [accounts, courses, opportunities],
-  );
-
-
-  const filteredCourses = useMemo(
-    () =>
-      courses.filter((course) => {
-        const statusMatches = filter === 'all' || course.status === filter;
-        const queryMatches = `${course.title} ${course.creator}`
-          .toLowerCase()
-          .includes(query.trim().toLowerCase());
-        return statusMatches && queryMatches;
-      }),
-    [courses, filter, query],
-  );
-
-  const filteredOpportunities = useMemo(
-    () =>
-      opportunities.filter((opportunity) => {
-        const statusMatches = filter === 'all' || opportunity.status === filter;
-        const queryMatches = `${opportunity.title} ${opportunity.organization} ${opportunity.author}`
-          .toLowerCase()
-          .includes(query.trim().toLowerCase());
-        return statusMatches && queryMatches;
-      }),
-    [opportunities, filter, query],
-  );
-
-  const updateAccount = (id: string, status: ReviewStatus, statusReason?: string) => {
-    setAccounts((current) =>
-      current.map((account) =>
-        account.id === id ? { ...account, status, statusReason } : account,
-      ),
-    );
-    setToast(t('success'));
-  };
-
-  const updateCourse = (id: string, status: DemoCourse['status'], statusReason?: string) => {
-    setCourses((current) =>
-      current.map((course) => (course.id === id ? { ...course, status, statusReason } : course)),
-    );
-    setToast(t('success'));
-  };
-
-  const updateOpportunity = (
-    id: string,
-    status: DemoOpportunity['status'],
-    statusReason?: string,
-  ) => {
-    setOpportunities((current) =>
-      current.map((opportunity) =>
-        opportunity.id === id ? { ...opportunity, status, statusReason } : opportunity,
-      ),
-    );
-    setToast(t('success'));
-  };
-
-  const askReason = (kind: 'account' | 'course' | 'opportunity', id: string, action: string) => {
-    setReason('');
-    setReasonTarget({ kind, id, action });
-  };
-
-  const submitReason = () => {
-    if (!reason.trim()) return;
-    if (reasonTarget?.kind === 'account') {
-      updateAccount(
-        reasonTarget.id,
-        reasonTarget.action === 'suspend' ? 'suspended' : 'rejected',
-        reason.trim(),
-      );
-    }
-    if (reasonTarget?.kind === 'course') updateCourse(reasonTarget.id, 'rejected', reason.trim());
-    if (reasonTarget?.kind === 'opportunity') {
-      updateOpportunity(reasonTarget.id, 'rejected', reason.trim());
-    }
-    setReasonTarget(null);
+  // Accounts are counted for students and teachers together, so no per-role badge.
+  const stats = statsQuery.data;
+  const navBadges: Partial<Record<AdminSection, number>> = {
+    courses: stats?.pendingCourses,
+    opportunities: stats?.pendingOpportunities,
   };
 
   if (isInitializing) {
@@ -719,69 +266,11 @@ export function AdminDashboardPage() {
     );
   }
 
-  if (!user || (user.role !== 'admin' && !superAdmin)) {
+  if (!user || !isAdmin) {
     return <AccessMessage title={t('forbidden')} text={t('forbiddenText')} />;
   }
 
   const isHeaderless = activeSection === 'overview';
-  const hasFilterBar =
-    allowed &&
-    (activeSection === 'courses' || activeSection === 'opportunities');
-
-  const statusOptions =
-    activeSection === 'courses'
-      ? (['all', 'draft', 'submitted', 'published', 'rejected'] as const)
-      : activeSection === 'opportunities'
-        ? (['all', 'pending', 'published', 'rejected'] as const)
-        : (['all', 'pending', 'approved', 'rejected', 'suspended'] as const);
-
-  const hasActiveFilters =
-    filter !== 'all' || universityFilter !== 'all' || Boolean(query.trim());
-
-  const resetSectionFilters = () => {
-    setFilter('all');
-    setUniversityFilter('all');
-    setQuery('');
-  };
-
-  const sectionFilterBar = hasFilterBar ? (
-    <FilterBar
-      navLabel={t('status')}
-      search={
-        <Input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={
-            activeSection === 'courses'
-              ? t('searchCourses')
-              : activeSection === 'opportunities'
-                ? t('searchOpportunities')
-                : t('search')
-          }
-          leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
-          aria-label={t('search')}
-        />
-      }
-    >
-      <FilterDropdown
-        label={t('status')}
-        align="start"
-        activeValue={filter}
-        isActive={filter !== 'all'}
-        options={statusOptions.map((s) => ({
-          value: s,
-          label: t(s),
-        }))}
-        onSelect={setFilter}
-      />
-
-      <FilterResetButton
-        onClick={resetSectionFilters}
-        label={t('reset')}
-        hasActiveFilters={hasActiveFilters}
-      />
-    </FilterBar>
-  ) : undefined;
 
   return (
     <>
@@ -791,7 +280,6 @@ export function AdminDashboardPage() {
         badges={navBadges}
         sectionTitle={isHeaderless ? undefined : heading}
         sectionSubtitle={isHeaderless ? undefined : SECTION_SUBTITLES[locale][activeSection]}
-        filterBar={sectionFilterBar}
       >
         {!allowed ? (
           <Card variant="default" padding="lg">
@@ -821,58 +309,14 @@ export function AdminDashboardPage() {
                 />
               ))}
 
-            {activeSection === 'courses' && (
-              <CoursesSection
-                courses={filteredCourses}
-                t={t}
-                approve={(id) => updateCourse(id, 'published')}
-                reject={(id) => askReason('course', id, 'reject')}
-                unpublish={(id) => setConfirmAction(() => () => updateCourse(id, 'draft'))}
-              />
-            )}
+            {activeSection === 'courses' &&
+              (detailCourseId ? (
+                <AdminCourseReview key={detailCourseId} courseId={detailCourseId} locale={locale} />
+              ) : (
+                <AdminCourseQueue locale={locale} />
+              ))}
 
-            {activeSection === 'import' && (
-              <PlaylistSection
-                value={playlist}
-                setValue={setPlaylist}
-                t={t}
-                create={() => {
-                  if (!/^https?:\/\/(www\.)?youtube\.com\/.*list=/.test(playlist)) {
-                    setFormError(
-                      locale === 'ar'
-                        ? 'أدخل رابط قائمة تشغيل صالحاً.'
-                        : 'Saisissez un lien de playlist YouTube valide.',
-                    );
-                    return;
-                  }
-                  setFormError('');
-                  setCourses((current) => [
-                    ...current,
-                    {
-                      id: `yt-${Date.now()}`,
-                      title: 'Playlist YouTube importée',
-                      creator: 'Admin MedHQ',
-                      status: 'published',
-                      modules: [
-                        {
-                          title: 'Vidéos de la playlist',
-                          lessons: ['Contenu importé en mode démonstration'],
-                        },
-                      ],
-                      quizCount: 0,
-                      checks: ['Lien YouTube validé'],
-                    },
-                  ]);
-                  setToast(
-                    locale === 'ar'
-                      ? 'تمت إضافة دورة تجريبية من قائمة التشغيل.'
-                      : 'Cours de démonstration créé depuis la playlist.',
-                  );
-                  setPlaylist('');
-                }}
-                error={formError}
-              />
-            )}
+            {activeSection === 'import' && <AdminPlaylistImport locale={locale} />}
 
             {activeSection === 'access' && (
               <AccessSection
@@ -908,14 +352,16 @@ export function AdminDashboardPage() {
               />
             )}
 
-            {activeSection === 'opportunities' && (
-              <OpportunitiesSection
-                opportunities={filteredOpportunities}
-                t={t}
-                approve={(id) => updateOpportunity(id, 'published')}
-                reject={(id) => askReason('opportunity', id, 'reject')}
-              />
-            )}
+            {activeSection === 'opportunities' &&
+              (detailOpportunityId ? (
+                <AdminOpportunityReview
+                  key={detailOpportunityId}
+                  opportunityId={detailOpportunityId}
+                  locale={locale}
+                />
+              ) : (
+                <AdminOpportunityQueue locale={locale} />
+              ))}
 
             {activeSection === 'payments' && (
               <FinanceSection
@@ -959,16 +405,7 @@ export function AdminDashboardPage() {
 
             {activeSection === 'reports' && <ReportsSection t={t} locale={locale} />}
 
-            {activeSection === 'team' && (
-              <TeamSection
-                admins={admins}
-                setAdmins={setAdmins}
-                newAdmin={newAdmin}
-                setNewAdmin={setNewAdmin}
-                t={t}
-                toast={setToast}
-              />
-            )}
+            {activeSection === 'team' && superAdmin && <AdminTeam locale={locale} />}
 
             {activeSection === 'settings' && (
               <SettingsSection t={t} locale={locale} onSave={() => setToast(t('settingsDemo'))} />
@@ -976,32 +413,6 @@ export function AdminDashboardPage() {
           </div>
         )}
       </AdminShell>
-
-      <Dialog open={Boolean(reasonTarget)} onOpenChange={(open) => !open && setReasonTarget(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('rejectTitle')}</DialogTitle>
-            <DialogDescription>{t('requiredReason')}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <Textarea
-              label={t('feedback')}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              required
-              rows={4}
-            />
-            <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
-              <Button variant="outline" onClick={() => setReasonTarget(null)}>
-                {t('cancel')}
-              </Button>
-              <Button variant="danger" disabled={!reason.trim()} onClick={submitReason}>
-                {t('confirm')}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={Boolean(confirmAction)} onOpenChange={(open) => !open && setConfirmAction(null)}>
         <DialogContent className="max-w-md">
@@ -1026,340 +437,6 @@ export function AdminDashboardPage() {
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-function CoursesSection({
-  courses,
-  t,
-  approve,
-  reject,
-  unpublish,
-}: {
-  courses: DemoCourse[];
-  t: (key: string) => string;
-  approve: (id: string) => void;
-  reject: (id: string) => void;
-  unpublish: (id: string) => void;
-}) {
-  const [expanded, setExpanded] = useState<string | null>(
-    courses.find((c) => c.status === 'submitted')?.id ?? null,
-  );
-
-  return (
-    <Card variant="default" padding="none" className="overflow-hidden min-w-0">
-      <div className="border-b border-line-subtle px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold text-ink-primary truncate">{t('courseQueue')}</h2>
-          <p className="text-xs text-ink-muted">
-            {courses.length} · {t('demoData')} · {t('scrollHint')}
-          </p>
-        </div>
-        <Badge variant="info">{courses.length}</Badge>
-      </div>
-
-      {courses.length === 0 ? (
-        <Empty text={t('noItems')} />
-      ) : (
-        <div className="w-full overflow-x-auto touch-pan-x">
-          <table className="w-full min-w-[980px] text-left rtl:text-right border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-line-subtle bg-surface-secondary/70 text-xs font-semibold text-ink-muted">
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('course')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('accountName')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('status')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('modules')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('quizzes')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('contentChecks')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('actions')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line-subtle">
-              {courses.map((course) => (
-                <React.Fragment key={course.id}>
-                  <tr className="align-top hover:bg-surface-secondary/45 origami-transition">
-                    <td className="px-4 py-3.5 min-w-[220px]">
-                      <p className="font-bold text-ink-primary">{course.title}</p>
-                      {course.statusReason && (
-                        <p className="mt-1.5 rounded-[var(--radius-xs)] border border-amber-300/60 bg-amber-50/80 px-2 py-1 text-xs text-amber-900">
-                          {t('reason')}{t('colon')} {course.statusReason}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-ink-secondary whitespace-nowrap">
-                      {course.creator}
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      {statusBadge(course.status, t)}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs font-mono tabular-nums text-ink-primary whitespace-nowrap">
-                      {course.modules.length}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs font-mono tabular-nums text-ink-primary whitespace-nowrap">
-                      {course.quizCount}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-ink-secondary min-w-[200px]">
-                      {course.checks.join(' · ')}
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          rightIcon={
-                            <CaretDownIcon
-                              className={`h-4 w-4 transition-transform ${expanded === course.id ? 'rotate-180' : ''}`}
-                              weight="bold"
-                            />
-                          }
-                          onClick={() => setExpanded(expanded === course.id ? null : course.id)}
-                        >
-                          {t('preview')}
-                        </Button>
-                        {course.status === 'submitted' && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              leftIcon={<CheckIcon className="h-4 w-4" weight="bold" />}
-                              onClick={() => approve(course.id)}
-                            >
-                              {t('approvePublish')}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              leftIcon={<XIcon className="h-4 w-4" weight="bold" />}
-                              onClick={() => reject(course.id)}
-                            >
-                              {t('reject')}
-                            </Button>
-                          </>
-                        )}
-                        {course.status === 'published' && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            leftIcon={<EyeSlashIcon className="h-4 w-4" />}
-                            onClick={() => unpublish(course.id)}
-                          >
-                            {t('unpublish')}
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                  {expanded === course.id && (
-                    <tr className="bg-surface-canvas/70">
-                      <td colSpan={7} className="p-4 sm:p-5">
-                        <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
-                          <div>
-                            <h4 className="mb-2 text-sm font-bold text-ink-primary">{t('preview')}</h4>
-                            {course.modules.map((module) => (
-                              <div
-                                key={module.title}
-                                className="mb-2 rounded-[var(--radius-sm)] border border-line-subtle bg-surface-primary p-3"
-                              >
-                                <p className="text-sm font-semibold text-ink-primary">{module.title}</p>
-                                <ul className="mt-1 list-inside list-disc text-xs text-ink-secondary">
-                                  {module.lessons.map((lesson) => (
-                                    <li key={lesson}>{lesson}</li>
-                                  ))}
-                                </ul>
-                              </div>
-                            ))}
-                          </div>
-                          <div>
-                            <h4 className="mb-2 text-sm font-bold text-ink-primary">{t('quizzes')}</h4>
-                            <div className="rounded-[var(--radius-sm)] border border-line-subtle bg-surface-primary p-3">
-                              <p className="text-sm font-semibold font-mono text-brand-navy">
-                                {course.quizCount} {t('quizIncluded')}
-                              </p>
-                            </div>
-                          </div>
-                          <div>
-                            <h4 className="mb-2 text-sm font-bold text-ink-primary">{t('contentChecks')}</h4>
-                            <ul className="space-y-2">
-                              {course.checks.map((check) => (
-                                <li
-                                  key={check}
-                                  className="flex items-center gap-2 text-sm text-ink-primary rounded-[var(--radius-sm)] bg-surface-primary px-3 py-2 border border-line-subtle"
-                                >
-                                  <CheckCircleIcon className="h-4 w-4 text-emerald-600 shrink-0" />
-                                  <span>{check}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function OpportunitiesSection({
-  opportunities,
-  t,
-  approve,
-  reject,
-}: {
-  opportunities: DemoOpportunity[];
-  t: (key: string) => string;
-  approve: (id: string) => void;
-  reject: (id: string) => void;
-}) {
-  return (
-    <Card variant="default" padding="none" className="overflow-hidden min-w-0">
-      <div className="border-b border-line-subtle px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold text-ink-primary truncate">{t('opportunityQueue')}</h2>
-          <p className="text-xs text-ink-muted">
-            {opportunities.length} · {t('demoData')} · {t('scrollHint')}
-          </p>
-        </div>
-        <Badge variant="info">{opportunities.length}</Badge>
-      </div>
-
-      {opportunities.length === 0 ? (
-        <Empty text={t('noItems')} />
-      ) : (
-        <div className="w-full overflow-x-auto touch-pan-x">
-          <table className="w-full min-w-[820px] text-left rtl:text-right border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-line-subtle bg-surface-secondary/70 text-xs font-semibold text-ink-muted">
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('title')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('organization')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('author')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('status')}
-                </th>
-                <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                  {t('actions')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line-subtle">
-              {opportunities.map((opportunity) => (
-                <tr
-                  key={opportunity.id}
-                  className="align-top hover:bg-surface-secondary/45 origami-transition"
-                >
-                  <td className="px-4 py-3.5 min-w-[240px]">
-                    <p className="font-bold text-ink-primary">{opportunity.title}</p>
-                    {opportunity.statusReason && (
-                      <p className="mt-1.5 rounded-[var(--radius-xs)] border border-amber-300/60 bg-amber-50/80 px-2 py-1 text-xs text-amber-900">
-                        {t('reason')}{t('colon')} {opportunity.statusReason}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5 text-ink-secondary whitespace-nowrap">
-                    {opportunity.organization}
-                  </td>
-                  <td className="px-4 py-3.5 text-ink-secondary whitespace-nowrap">
-                    {opportunity.author}
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap">
-                    {statusBadge(opportunity.status, t)}
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap">
-                    {opportunity.status === 'pending' ? (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          leftIcon={<CheckIcon className="h-4 w-4" weight="bold" />}
-                          onClick={() => approve(opportunity.id)}
-                        >
-                          {t('approve')}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          leftIcon={<XIcon className="h-4 w-4" weight="bold" />}
-                          onClick={() => reject(opportunity.id)}
-                        >
-                          {t('reject')}
-                        </Button>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-ink-muted">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function PlaylistSection({
-  value,
-  setValue,
-  t,
-  create,
-  error,
-}: {
-  value: string;
-  setValue: (value: string) => void;
-  t: (key: string) => string;
-  create: () => void;
-  error: string;
-}) {
-  return (
-    <Card variant="default" padding="lg" className="max-w-3xl">
-      <div className="mb-4 flex items-center gap-3">
-        <UploadSimpleIcon className="h-6 w-6 shrink-0 text-red-600" weight="bold" />
-        <div>
-          <h2 className="text-lg font-bold text-ink-primary">{t('import')}</h2>
-          <p className="text-xs text-ink-muted">{t('demoData')}</p>
-        </div>
-      </div>
-      <Input
-        label={t('playlistLink')}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder="https://www.youtube.com/playlist?list=..."
-        error={error || undefined}
-      />
-      <Button
-        className="mt-4"
-        leftIcon={<UploadSimpleIcon className="h-4 w-4" weight="bold" />}
-        onClick={create}
-      >
-        {t('createCourse')}
-      </Button>
-    </Card>
   );
 }
 
@@ -1739,359 +816,6 @@ function ReportsSection({ t, locale }: { t: (key: string) => string; locale: 'fr
   );
 }
 
-function TeamSection({
-  admins,
-  setAdmins,
-  newAdmin,
-  setNewAdmin,
-  t,
-  toast,
-}: {
-  admins: DemoAdmin[];
-  setAdmins: React.Dispatch<React.SetStateAction<DemoAdmin[]>>;
-  newAdmin: { name: string; email: string; password: string };
-  setNewAdmin: React.Dispatch<
-    React.SetStateAction<{ name: string; email: string; password: string }>
-  >;
-  t: (key: string) => string;
-  toast: (value: string) => void;
-}) {
-  const [error, setError] = useState('');
-  const [editingAdmin, setEditingAdmin] = useState<DemoAdmin | null>(null);
-  const [editName, setEditName] = useState('');
-  const [editEmail, setEditEmail] = useState('');
-  const [resetAdmin, setResetAdmin] = useState<DemoAdmin | null>(null);
-  const [resetPwd, setResetPwd] = useState('');
-  const [suspendTarget, setSuspendTarget] = useState<DemoAdmin | null>(null);
-
-  const persist = (next: DemoAdmin[]) => {
-    setAdmins(next);
-    saveDemoAdminAccounts(next);
-  };
-
-  const createAdmin = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (admins.some((admin) => admin.email.toLowerCase() === newAdmin.email.trim().toLowerCase())) {
-      setError(t('emailTaken'));
-      return;
-    }
-    if (
-      !newAdmin.name.trim() ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newAdmin.email) ||
-      newAdmin.password.length < 8
-    ) {
-      setError(t('adminFormError'));
-      return;
-    }
-    persist([
-      ...admins,
-      {
-        id: `adm-${Date.now()}`,
-        name: newAdmin.name.trim(),
-        email: newAdmin.email.trim(),
-        password: newAdmin.password,
-        status: 'active',
-        permissions: [],
-      },
-    ]);
-    setNewAdmin({ name: '', email: '', password: '' });
-    setError('');
-    toast(t('success'));
-  };
-
-  const togglePermission = (adminId: string, permission: AdminSection) => {
-    persist(
-      admins.map((admin) =>
-        admin.id !== adminId
-          ? admin
-          : {
-              ...admin,
-              permissions: admin.permissions.includes(permission)
-                ? admin.permissions.filter((item) => item !== permission)
-                : [...admin.permissions, permission],
-            },
-      ),
-    );
-    toast(t('success'));
-  };
-
-  const setStatus = (adminId: string, status: DemoAdmin['status']) => {
-    persist(admins.map((admin) => (admin.id === adminId ? { ...admin, status } : admin)));
-    toast(t('success'));
-  };
-
-  const saveEditAdmin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingAdmin) return;
-    if (!editName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editEmail)) {
-      toast(t('adminFormError'));
-      return;
-    }
-    if (
-      admins.some(
-        (item) =>
-          item.id !== editingAdmin.id && item.email.toLowerCase() === editEmail.toLowerCase(),
-      )
-    ) {
-      toast(t('emailTaken'));
-      return;
-    }
-    persist(
-      admins.map((item) =>
-        item.id === editingAdmin.id
-          ? { ...item, name: editName.trim(), email: editEmail.trim() }
-          : item,
-      ),
-    );
-    setEditingAdmin(null);
-    toast(t('success'));
-  };
-
-  const saveResetPwd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!resetAdmin || resetPwd.length < 8) {
-      toast(t('adminFormError'));
-      return;
-    }
-    persist(
-      admins.map((item) =>
-        item.id === resetAdmin.id ? { ...item, password: resetPwd } : item,
-      ),
-    );
-    setResetAdmin(null);
-    setResetPwd('');
-    toast(t('success'));
-  };
-
-  return (
-    <div className="flex flex-col gap-[var(--space-6)]">
-      <Card variant="default" padding="md">
-        <h2 className="mb-4 text-lg font-bold text-ink-primary">{t('createAdmin')}</h2>
-        <form onSubmit={createAdmin} className="grid gap-4 md:grid-cols-3">
-          <Input
-            label={t('name')}
-            value={newAdmin.name}
-            onChange={(e) => setNewAdmin({ ...newAdmin, name: e.target.value })}
-            required
-          />
-          <Input
-            label={t('email')}
-            type="email"
-            value={newAdmin.email}
-            onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })}
-            required
-          />
-          <Input
-            label={t('password')}
-            type="password"
-            value={newAdmin.password}
-            onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })}
-            required
-            minLength={8}
-          />
-          {error && (
-            <p role="alert" className="text-sm text-red-600 md:col-span-3">
-              {error}
-            </p>
-          )}
-          <div className="md:col-span-3">
-            <Button
-              type="submit"
-              leftIcon={<PlusIcon className="h-4 w-4" weight="bold" />}
-            >
-              {t('create')}
-            </Button>
-          </div>
-        </form>
-        <p className="mt-3 text-xs text-ink-muted">
-          {t('demoData')} · {t('adminDemoInfo')}
-        </p>
-      </Card>
-
-      <Card variant="default" padding="none" className="overflow-hidden">
-        <div className="border-b border-line-subtle p-4 sm:p-5 font-bold text-ink-primary">
-          {t('adminList')}
-        </div>
-        <div className="divide-y divide-line-subtle">
-          {admins.map((admin) => (
-            <div key={admin.id} className="p-4 sm:p-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-bold text-ink-primary flex flex-wrap items-center gap-2">
-                    <span>{admin.name}</span>
-                    {statusBadge(admin.status, t)}
-                  </p>
-                  <p className="text-sm text-ink-muted break-all">{admin.email}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    leftIcon={<PencilSimpleIcon className="h-4 w-4" />}
-                    onClick={() => {
-                      setEditingAdmin(admin);
-                      setEditName(admin.name);
-                      setEditEmail(admin.email);
-                    }}
-                  >
-                    {t('edit')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    leftIcon={<LockKeyIcon className="h-4 w-4" />}
-                    onClick={() => {
-                      setResetAdmin(admin);
-                      setResetPwd('');
-                    }}
-                  >
-                    {t('resetPassword')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={admin.status === 'active' ? 'danger' : 'outline'}
-                    leftIcon={
-                      admin.status === 'active' ? (
-                        <ProhibitIcon className="h-4 w-4" />
-                      ) : (
-                        <CheckIcon className="h-4 w-4" weight="bold" />
-                      )
-                    }
-                    onClick={() => {
-                      if (admin.status === 'active') {
-                        setSuspendTarget(admin);
-                      } else {
-                        setStatus(admin.id, 'active');
-                      }
-                    }}
-                  >
-                    {t(admin.status === 'active' ? 'suspend' : 'active')}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="mt-4">
-                <p className="mb-2 text-xs font-semibold text-ink-muted">
-                  {t('sectionPermissions')}
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {ADMIN_NAV_ITEMS.filter(({ id }) => id !== 'team' && id !== 'settings').map(
-                    ({ id }) => {
-                      const enabled = admin.permissions.includes(id);
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => togglePermission(admin.id, id)}
-                          className={[
-                            'flex min-h-10 min-w-0 items-center justify-between gap-2 rounded-[var(--radius-sm)] border px-3 text-left rtl:text-right text-xs font-medium origami-transition cursor-pointer',
-                            enabled
-                              ? 'border-brand-azure/45 bg-brand-azure/15 text-brand-navy font-semibold'
-                              : 'border-line-subtle bg-surface-secondary/60 text-ink-secondary hover:bg-surface-secondary',
-                          ].join(' ')}
-                        >
-                          <span className="truncate">{t(id)}</span>
-                          {enabled ? (
-                            <EyeIcon className="h-4 w-4 shrink-0 text-brand-azure" aria-label={t('view')} />
-                          ) : (
-                            <EyeSlashIcon className="h-4 w-4 shrink-0 text-ink-muted" aria-label={t('hide')} />
-                          )}
-                        </button>
-                      );
-                    },
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Dialog open={Boolean(editingAdmin)} onOpenChange={(open) => !open && setEditingAdmin(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('edit')}</DialogTitle>
-            <DialogDescription>{editingAdmin?.email}</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={saveEditAdmin} className="flex flex-col gap-4">
-            <Input
-              label={t('name')}
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              required
-            />
-            <Input
-              label={t('email')}
-              type="email"
-              value={editEmail}
-              onChange={(e) => setEditEmail(e.target.value)}
-              required
-            />
-            <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
-              <Button type="button" variant="outline" onClick={() => setEditingAdmin(null)}>
-                {t('cancel')}
-              </Button>
-              <Button type="submit">{t('save')}</Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={Boolean(resetAdmin)} onOpenChange={(open) => !open && setResetAdmin(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('resetPassword')}</DialogTitle>
-            <DialogDescription>{resetAdmin?.name}</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={saveResetPwd} className="flex flex-col gap-4">
-            <Input
-              label={`${t('password')} (8+)`}
-              type="password"
-              minLength={8}
-              value={resetPwd}
-              onChange={(e) => setResetPwd(e.target.value)}
-              required
-            />
-            <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
-              <Button type="button" variant="outline" onClick={() => setResetAdmin(null)}>
-                {t('cancel')}
-              </Button>
-              <Button type="submit">{t('confirm')}</Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={Boolean(suspendTarget)} onOpenChange={(open) => !open && setSuspendTarget(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('confirmTitle')}</DialogTitle>
-            <DialogDescription>
-              {suspendTarget?.name} {t('openParen')}
-              {suspendTarget?.email}
-              {t('closeParen')}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
-            <Button variant="outline" onClick={() => setSuspendTarget(null)}>
-              {t('cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                if (suspendTarget) setStatus(suspendTarget.id, 'suspended');
-                setSuspendTarget(null);
-              }}
-            >
-              {t('suspend')}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
 function SettingsSection({
   t,
   locale,
@@ -2159,17 +883,6 @@ function SettingsSection({
         </div>
       </div>
     </Card>
-  );
-}
-
-function Empty({ text }: { text: string }) {
-  return (
-    <div className="grid min-h-48 place-items-center p-8 text-center">
-      <div>
-        <WarningCircleIcon className="mx-auto h-6 w-6 text-ink-muted" />
-        <p className="mt-3 text-sm text-ink-muted">{text}</p>
-      </div>
-    </div>
   );
 }
 

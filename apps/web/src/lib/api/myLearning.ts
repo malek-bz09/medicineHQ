@@ -1,84 +1,24 @@
-import { loadStoredCourses, loadStoredEnrollments, mockDelay } from './mockStore';
-import { computeCourseProgress } from './progress';
-import type {
-  Course,
-  Enrollment,
-  MyLearningCourseEntry,
-  MyLearningData,
-} from './types';
+import type { ContinueLearning, Enrollment, EnrollmentList } from '@mhq/contracts';
+import { apiRequest } from '@/services/apiClient';
+import { API_ENDPOINTS } from '@/services/endpoints';
 
-export async function getMyLearningData(): Promise<MyLearningData> {
-  await mockDelay(200);
+/** GET /api/me/enrollments: the viewer's courses with progress, most recently accessed first. */
+export function getMyEnrollments(): Promise<EnrollmentList> {
+  return apiRequest<EnrollmentList>(API_ENDPOINTS.LEARNING.ENROLLMENTS);
+}
 
-  const enrollments = loadStoredEnrollments();
-  const courses = loadStoredCourses();
-  const courseById = new Map<string, Course>(courses.map((c) => [c.id, c]));
+/** GET /api/me/continue: the lesson to resume, or null when there is none. */
+export function getMyContinueLearning(): Promise<ContinueLearning> {
+  return apiRequest<ContinueLearning>(API_ENDPOINTS.LEARNING.CONTINUE);
+}
 
-  const inProgressCourses: MyLearningCourseEntry[] = [];
-  const completedCourses: MyLearningCourseEntry[] = [];
-  const pendingCourses: MyLearningCourseEntry[] = [];
+/** Lesson player link (C-38). */
+export function learnLessonPath(courseSlug: string, lessonId: string): string {
+  return `/learn/${encodeURIComponent(courseSlug)}/${encodeURIComponent(lessonId)}`;
+}
 
-  enrollments.forEach((rawEnrollment) => {
-    const course = courseById.get(rawEnrollment.courseId);
-    if (!course) return;
-
-    const { percentage } = computeCourseProgress(
-      rawEnrollment.completedLessonIds,
-      course.lessonsCount
-    );
-
-    const enrollment: Enrollment = {
-      ...rawEnrollment,
-      progressPercent: percentage,
-    };
-
-    if (enrollment.status === 'pending_admin_approval') {
-      pendingCourses.push({ course, enrollment });
-      return;
-    }
-
-    if (enrollment.status === 'access_granted') {
-      if (percentage >= 100) {
-        completedCourses.push({ course, enrollment });
-      } else {
-        inProgressCourses.push({ course, enrollment });
-      }
-    }
-  });
-
-  // Order in-progress courses so the most advanced active course sits first
-  inProgressCourses.sort(
-    (a, b) => b.enrollment.progressPercent - a.enrollment.progressPercent
-  );
-
-  let continueLearning: MyLearningData['continueLearning'] = null;
-  const primaryActive = inProgressCourses[0];
-
-  if (primaryActive) {
-    const { course, enrollment } = primaryActive;
-    const allLessons = course.modules.flatMap((mod) =>
-      mod.lessons.map((lesson) => ({ moduleTitle: mod.title, lesson }))
-    );
-
-    const matched =
-      allLessons.find((item) => item.lesson.id === enrollment.lastLessonId) ||
-      allLessons.find((item) => !enrollment.completedLessonIds.includes(item.lesson.id)) ||
-      allLessons[0];
-
-    if (matched) {
-      continueLearning = {
-        course,
-        lesson: matched.lesson,
-        moduleTitle: matched.moduleTitle,
-        enrollment,
-      };
-    }
-  }
-
-  return {
-    continueLearning,
-    inProgressCourses,
-    completedCourses,
-    pendingCourses,
-  };
+/** A course is finished once every lesson is completed; a course without lessons never is. */
+export function isEnrollmentCompleted(enrollment: Enrollment): boolean {
+  const { completedLessons, totalLessons } = enrollment.progress;
+  return totalLessons > 0 && completedLessons >= totalLessons;
 }

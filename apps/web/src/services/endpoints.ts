@@ -21,6 +21,7 @@ export const API_ENDPOINTS = {
   },
   LEARNING: {
     ENROLLMENTS: '/me/enrollments',
+    CONTINUE: '/me/continue',
     ENROLL: (courseId: string) => `/courses/${courseId}/enroll`,
     LESSON_CONTENT: (lessonId: string) => `/lessons/${lessonId}`,
     LESSON_PROGRESS: (lessonId: string) => `/lessons/${lessonId}/progress`,

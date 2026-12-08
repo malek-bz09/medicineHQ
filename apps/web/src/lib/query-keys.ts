@@ -12,6 +12,8 @@ export const queryKeys = {
   enrollments: ['me', 'enrollments'] as const,
   continueLearning: ['me', 'continue'] as const,
   lesson: (id: string) => ['lessons', id] as const,
+  qcmAttempts: (lessonId: string) => ['lessons', lessonId, 'qcm-attempts'] as const,
+  qcmCourseLink: (courseId: string) => ['me', 'enrollments', 'course-link', courseId] as const,
   teacherCourses: ['teacher', 'courses'] as const,
   teacherCourse: (id: string) => ['teacher', 'courses', id] as const,
   opportunities: (filters?: Record<string, unknown>) => ['opportunities', filters] as const,

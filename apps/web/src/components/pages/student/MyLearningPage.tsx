@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import { useLocale } from 'next-intl';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@/i18n/navigation';
 import {
   ArrowRightIcon,
@@ -10,182 +11,181 @@ import {
   CheckCircleIcon,
   ExamIcon,
   FirstAidKitIcon,
-  GraduationCapIcon,
   PlayIcon,
   QuestionIcon,
 } from '@phosphor-icons/react';
-import { resolveAssetUrl } from '@/assets/media';
 import { StudentShell } from '@/components/layout';
 import {
   CardCornerMoleculeBackdrop,
   type CardBackdropVariant,
 } from '@/components/creator/OverviewIllustrations';
-import { CourseCard } from '@/components/student/CourseCard';
-import { LESSON_TYPE_LABELS, LessonTypeIcon } from '@/components/student/LessonTypeIcon';
-import { Alert, Badge, Button, Card, ScrollSlideUp, type ScrollSlideUpDelayStep } from '@/components/ui';
+import { EnrolledCourseCard } from '@/components/student/EnrolledCourseCard';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  ScrollSlideUp,
+  type ScrollSlideUpDelayStep,
+} from '@/components/ui';
 import { Progress } from '@/components/ui/shadcn/progress';
 import { useAuth } from '@/hooks/useAuth';
 import {
-  computeCourseProgress,
-  getMyLearningData,
-  type MyLearningData,
-} from '@/lib/api';
+  getMyContinueLearning,
+  getMyEnrollments,
+  isEnrollmentCompleted,
+  learnLessonPath,
+} from '@/lib/api/myLearning';
+import { queryKeys } from '@/lib/query-keys';
+
+type ShortcutId = 'courses' | 'qcm' | 'opportunities' | 'questions';
 
 const STRINGS = {
-  fr: { retry: 'Réessayer', percent: '%' },
-  ar: { retry: 'إعادة المحاولة', percent: '%' },
+  fr: {
+    greeting: (name: string) => `Bonjour, ${name}`,
+    fallbackName: 'Étudiant',
+    subtitle:
+      'Ravi de vous revoir. Poursuivez votre formation médicale là où vous vous étiez arrêté.',
+    quickAccess: 'Accès rapide',
+    shortcuts: {
+      courses: {
+        label: 'Catalogue des cours',
+        desc: 'Explorez tous les modules théoriques et pratiques',
+      },
+      qcm: { label: 'Banque QCM', desc: 'Entraînez-vous sur des dossiers progressifs' },
+      opportunities: {
+        label: 'Opportunités & Stages',
+        desc: 'Offres hospitalières, gardes et thèses',
+      },
+      questions: {
+        label: 'Mes questions médicales',
+        desc: 'Posez vos questions et consultez les réponses',
+      },
+    },
+    errorTitle: 'Chargement impossible',
+    errorBody: 'Impossible de charger vos cours pour le moment.',
+    retry: 'Réessayer',
+    continueSection: 'Continuer l’apprentissage',
+    continueBadge: 'Continuer l’apprentissage',
+    percentDone: '% terminé',
+    resume: 'Reprendre la leçon',
+    viewCourse: 'Voir le cours',
+    allDone: 'Tous vos cours sont terminés',
+    nothingYet: 'Vous n’êtes inscrit à aucun cours pour le moment',
+    browseHint: 'Parcourez le catalogue pour vous inscrire à un cours de votre cursus.',
+    explore: 'Explorer les cours',
+    inProgress: 'En cours',
+    exploreCatalogue: 'Explorer le catalogue',
+    noInProgress: 'Aucun cours en cours. Choisissez un cours dans le catalogue pour commencer.',
+    completed: 'Formations terminées',
+    completedCount: (n: number) => `${n} terminé(s)`,
+  },
+  ar: {
+    greeting: (name: string) => `مرحباً، ${name}`,
+    fallbackName: 'طالبنا',
+    subtitle: 'مرحباً بك في مساحتك التعليمية. واصل تقدمك في دراستك الطبية.',
+    quickAccess: 'الوصول السريع',
+    shortcuts: {
+      courses: { label: 'كتالوج الدورات', desc: 'استكشف الوحدات النظرية والتطبيقية' },
+      qcm: { label: 'بنك أسئلة QCM', desc: 'تدرب على ملفات سريرية واختبر معلوماتك' },
+      opportunities: {
+        label: 'الفرص والتدريب',
+        desc: 'عروض المستشفيات والتدريبات والأطروحات',
+      },
+      questions: { label: 'أسئلتي الطبية', desc: 'اطرح استفساراتك وتابع إجابات الأساتذة' },
+    },
+    errorTitle: 'تعذر التحميل',
+    errorBody: 'تعذر تحميل دوراتك حالياً.',
+    retry: 'إعادة المحاولة',
+    continueSection: 'متابعة التعلم',
+    continueBadge: 'متابعة التعلم',
+    percentDone: '% مكتمل',
+    resume: 'استئناف الدرس',
+    viewCourse: 'تفاصيل المقرر',
+    allDone: 'لقد أكملت جميع دوراتك بنجاح!',
+    nothingYet: 'لم تسجل في أي دورة بعد',
+    browseHint: 'تصفح الكتالوج للتسجيل في مقرر يطابق مرحلتك الدراسية.',
+    explore: 'استكشاف المقررات',
+    inProgress: 'دوراتي قيد التقدم',
+    exploreCatalogue: 'تصفح كل الكتالوج',
+    noInProgress: 'ليس لديك أي دورة قيد الدراسة حالياً.',
+    completed: 'المقررات المكتملة',
+    completedCount: (n: number) => `${n} مكتمل`,
+  },
 } as const;
 
-const inParens = (value: string) => `(${value})`;
+const SHORTCUTS: {
+  id: ShortcutId;
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  to: string;
+  backdrop: CardBackdropVariant;
+}[] = [
+  { id: 'courses', icon: BookOpenIcon, to: '/courses', backdrop: 'helix' },
+  { id: 'qcm', icon: ExamIcon, to: '/qcm', backdrop: 'pulse' },
+  { id: 'opportunities', icon: FirstAidKitIcon, to: '/opportunities', backdrop: 'rings' },
+  { id: 'questions', icon: QuestionIcon, to: '/questions', backdrop: 'molecules' },
+];
 
+/** `/learn` (spec §9): Continue learning card and the viewer's enrolled courses with progress. */
 export const MyLearningPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const locale = useLocale();
-  const isAr = locale === 'ar';
-  const t = STRINGS[isAr ? 'ar' : 'fr'];
+  const t = STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
 
-  const [data, setData] = useState<MyLearningData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const enrollmentsQuery = useQuery({
+    queryKey: queryKeys.enrollments,
+    queryFn: getMyEnrollments,
+  });
+  const continueQuery = useQuery({
+    queryKey: queryKeys.continueLearning,
+    queryFn: getMyContinueLearning,
+  });
 
-  const isTeacher = user?.role === 'teacher';
-  const studentAcademicYear = isTeacher
-    ? 'Interne / Résident'
-    : user?.academicLevel || 'DFASM2 (5e année)';
-  const studentFirstName = user?.firstName || (isAr ? 'طالبنا' : 'Étudiant');
+  const isLoading = enrollmentsQuery.isPending || continueQuery.isPending;
+  const isError = enrollmentsQuery.isError || continueQuery.isError;
+  const retry = () => {
+    void enrollmentsQuery.refetch();
+    void continueQuery.refetch();
+  };
 
-  const fetchMyLearning = useCallback(
-    () =>
-      getMyLearningData()
-        .then((res) => {
-          setData(res);
-        })
-        .catch((err: unknown) => {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Impossible de charger vos cours pour le moment.'
-          );
-        })
-        .finally(() => {
-          setIsLoading(false);
-        }),
-    []
-  );
-
-  const loadMyLearning = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    await fetchMyLearning();
-  }, [fetchMyLearning]);
-
-  useEffect(() => {
-    if (isTeacher) {
-      navigate('/teach', { replace: true });
-      return;
-    }
-    void fetchMyLearning();
-  }, [isTeacher, fetchMyLearning, navigate]);
-
-  const continueProgress = data?.continueLearning
-    ? computeCourseProgress(
-        data.continueLearning.enrollment.completedLessonIds,
-        data.continueLearning.course.lessonsCount
-      )
-    : null;
-
-  const quickShortcuts: {
-    id: string;
-    labelFr: string;
-    labelAr: string;
-    descFr: string;
-    descAr: string;
-    icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
-    to: string;
-    backdrop: CardBackdropVariant;
-  }[] = [
-    {
-      id: 'courses',
-      labelFr: 'Catalogue des cours',
-      labelAr: 'كتالوج الدورات',
-      descFr: 'Explorez tous les modules théoriques et pratiques',
-      descAr: 'استكشف الوحدات النظرية والسريرية',
-      icon: BookOpenIcon,
-      to: '/courses',
-      backdrop: 'helix',
-    },
-    {
-      id: 'qcm',
-      labelFr: 'Banque QCM',
-      labelAr: 'بنك أسئلة QCM',
-      descFr: 'Entraînez-vous sur des dossiers progressifs',
-      descAr: 'تدرب على ملفات سريرية واختبر معلوماتك',
-      icon: ExamIcon,
-      to: '/qcm',
-      backdrop: 'pulse',
-    },
-    {
-      id: 'opportunities',
-      labelFr: 'Opportunités & Stages',
-      labelAr: 'الفرص والتدريب',
-      descFr: 'Offres hospitalières, gardes et thèses',
-      descAr: 'عروض المستشفيات والتدريبات والأطروحات',
-      icon: FirstAidKitIcon,
-      to: '/opportunities',
-      backdrop: 'rings',
-    },
-    {
-      id: 'questions',
-      labelFr: 'Mes questions médicales',
-      labelAr: 'أسئلتي الطبية',
-      descFr: 'Posez vos questions et consultez les réponses',
-      descAr: 'اطرح استفساراتك وتابع إجابات الأساتذة',
-      icon: QuestionIcon,
-      to: '/questions',
-      backdrop: 'molecules',
-    },
-  ];
+  const enrollments = enrollmentsQuery.data ?? [];
+  const inProgress = enrollments.filter((item) => !isEnrollmentCompleted(item));
+  const completed = enrollments.filter(isEnrollmentCompleted);
+  const resume = continueQuery.data ?? null;
+  const resumeEnrollment = resume
+    ? enrollments.find((item) => item.course.slug === resume.courseSlug)
+    : undefined;
 
   return (
     <StudentShell
       stickyHeader={false}
-      title={
-        isAr
-          ? `مرحباً، د. ${studentFirstName}`
-          : `Bonjour, ${studentFirstName}`
-      }
-      subtitle={
-        isAr
-          ? 'مرحباً بك في مساحتك التعليمية. واصل تقدمك في دراستك الطبية.'
-          : 'Ravi de vous revoir. Poursuivez votre formation médicale là où vous vous étiez arrêté.'
-      }
+      title={t.greeting(user?.firstName || t.fallbackName)}
+      subtitle={t.subtitle}
     >
       <div className="flex flex-col gap-[var(--space-6)] sm:gap-[var(--space-8)]">
-        {/* Quick Access Shortcuts Grid */}
-        <section aria-label={isAr ? 'الوصول السريع' : 'Accès rapide'}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--space-4)]">
-            {quickShortcuts.map((item, idx) => {
+        <section aria-label={t.quickAccess}>
+          <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2 lg:grid-cols-4">
+            {SHORTCUTS.map((item, idx) => {
               const Icon = item.icon;
+              const strings = t.shortcuts[item.id];
               const delayStep = Math.min(idx + 1, 4) as ScrollSlideUpDelayStep;
               return (
-                <ScrollSlideUp key={item.id} className="w-full h-full" delayStep={delayStep}>
+                <ScrollSlideUp key={item.id} className="h-full w-full" delayStep={delayStep}>
                   <Link
                     to={item.to}
-                    className="origami-grad-sky group relative overflow-hidden rounded-[var(--radius-xl)] border border-transparent p-4 text-brand-navy shadow-[var(--shadow-soft)] origami-transition hover:shadow-[var(--shadow-elevated)] hover:border-brand-azure/60 hover:-translate-y-0.5 flex items-start gap-3.5 h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure"
+                    className="origami-grad-sky group relative flex h-full items-start gap-3.5 overflow-hidden rounded-[var(--radius-xl)] border border-transparent p-4 text-brand-navy shadow-[var(--shadow-soft)] origami-transition hover:-translate-y-0.5 hover:border-brand-azure/60 hover:shadow-[var(--shadow-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure"
                   >
                     <CardCornerMoleculeBackdrop variant={item.backdrop} tone="sky" />
-
                     <Icon
-                      className="relative z-10 h-6 w-6 shrink-0 mt-0.5 text-brand-azure group-hover:scale-110 transition-transform"
+                      className="relative z-10 mt-0.5 h-6 w-6 shrink-0 text-brand-azure transition-transform group-hover:scale-110"
                       aria-hidden={true}
                     />
-                    <div className="relative z-10 flex flex-col min-w-0">
-                      <span className="text-sm font-bold text-brand-navy group-hover:text-brand-azure truncate transition-colors">
-                        {isAr ? item.labelAr : item.labelFr}
+                    <div className="relative z-10 flex min-w-0 flex-col">
+                      <span className="truncate text-sm font-bold text-brand-navy transition-colors group-hover:text-brand-azure">
+                        {strings.label}
                       </span>
-                      <span className="text-xs text-brand-navy/75 line-clamp-1 mt-0.5">
-                        {isAr ? item.descAr : item.descFr}
+                      <span className="mt-0.5 line-clamp-1 text-xs text-brand-navy/75">
+                        {strings.desc}
                       </span>
                     </div>
                   </Link>
@@ -196,101 +196,72 @@ export const MyLearningPage: React.FC = () => {
         </section>
 
         {isLoading ? (
-          <div className="flex flex-col gap-[var(--space-6)]">
+          <div className="flex flex-col gap-[var(--space-6)]" aria-busy="true">
             <Card
               variant="default"
               padding="none"
-              className="h-[220px] rounded-[var(--radius-xl)] animate-pulse shadow-[var(--shadow-soft)]"
+              className="h-[180px] animate-pulse rounded-[var(--radius-xl)] shadow-[var(--shadow-soft)]"
             />
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-4)]">
+            <div className="grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3].map((idx) => (
                 <Card
                   key={idx}
                   variant="default"
                   padding="none"
-                  className="h-[310px] rounded-[var(--radius-xl)] animate-pulse shadow-[var(--shadow-soft)]"
+                  className="h-[310px] animate-pulse rounded-[var(--radius-xl)] shadow-[var(--shadow-soft)]"
                 />
               ))}
             </div>
           </div>
-        ) : error || !data ? (
+        ) : isError ? (
           <Alert
             variant="danger"
-            title="Chargement impossible"
+            title={t.errorTitle}
             action={
               <Button
                 variant="outline"
                 size="sm"
                 leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
-                onClick={() => void loadMyLearning()}
+                onClick={retry}
               >
                 {t.retry}
               </Button>
             }
           >
-            {error || 'Une erreur inattendue est survenue.'}
+            {t.errorBody}
           </Alert>
         ) : (
           <div className="flex flex-col gap-[var(--space-8)] sm:gap-[var(--space-10)]">
-            {/* 1. Large Continue Learning Card */}
-            <section aria-label="Continuer l’apprentissage">
-              <ScrollSlideUp className="w-full" delayStep={0}>
-              {data.continueLearning && continueProgress ? (
-                <Card
-                  variant="default"
-                  padding="none"
-                  className="rounded-[var(--radius-xl)] p-5 sm:p-6 lg:p-7 shadow-[var(--shadow-soft)] overflow-hidden"
-                >
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-[var(--space-6)] items-center">
-                    <div className="lg:col-span-4 aspect-[16/9] rounded-[var(--radius-md)] overflow-hidden bg-surface-secondary border border-line-subtle">
-                      <img
-                        src={resolveAssetUrl(data.continueLearning.course.coverUrl)}
-                        alt={data.continueLearning.course.title}
-                        loading="eager"
-                        decoding="async"
-                        fetchPriority="high"
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-
-                    <div className="lg:col-span-8 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 mb-[var(--space-2)]">
+            {(resume || inProgress.length === 0) && (
+              <section aria-label={t.continueSection}>
+                <ScrollSlideUp className="w-full" delayStep={0}>
+                  {resume ? (
+                    <Card
+                      variant="default"
+                      padding="none"
+                      className="overflow-hidden rounded-[var(--radius-xl)] p-5 shadow-[var(--shadow-soft)] sm:p-6 lg:p-7"
+                    >
+                      <div className="mb-[var(--space-2)] flex flex-wrap items-center gap-2">
                         <Badge variant="info" icon={<PlayIcon className="h-3 w-3" />}>
-                          {isAr ? 'متابعة التعلم' : 'Continuer l’apprentissage'}
+                          {t.continueBadge}
                         </Badge>
-                        <span className="text-xs font-medium text-ink-muted">
-                          {data.continueLearning.course.academicModule} ·{' '}
-                          {data.continueLearning.course.academicYear}
-                        </span>
                       </div>
-
-                      <h2 className="text-xl sm:text-2xl font-bold text-ink-primary leading-snug">
-                        {data.continueLearning.course.title}
+                      <h2 className="text-xl font-bold leading-snug text-ink-primary sm:text-2xl">
+                        {resume.courseTitle}
                       </h2>
+                      <p className="mt-[var(--space-2)] truncate text-sm font-medium text-ink-secondary">
+                        {resume.lessonTitle}
+                      </p>
 
-                      <div className="mt-[var(--space-2)] flex items-center gap-2 text-sm text-ink-secondary">
-                        <LessonTypeIcon
-                          type={data.continueLearning.lesson.type}
-                          className="h-4 w-4 text-brand-azure shrink-0"
-                        />
-                        <span className="truncate font-medium text-ink-primary">
-                          {data.continueLearning.lesson.title}
-                        </span>
-                        <span className="text-xs text-ink-muted shrink-0">
-                          {inParens(LESSON_TYPE_LABELS[data.continueLearning.lesson.type])}
-                        </span>
-                      </div>
-
-                      {/* Thin Progress Bar */}
-                      <div className="mt-[var(--space-4)] max-w-md">
-                        <div className="flex items-center justify-between text-xs mb-1.5">
-                          <span className="font-semibold text-ink-secondary">
-                            {continueProgress.percentage}{t.percent} {isAr ? 'مكتمل' : 'terminé'}
-                          </span>
+                      {resumeEnrollment && (
+                        <div className="mt-[var(--space-4)] max-w-md">
+                          <p className="mb-1.5 text-xs font-semibold text-ink-secondary">
+                            {resumeEnrollment.progress.percent}
+                            {t.percentDone}
+                          </p>
+                          <Progress value={resumeEnrollment.progress.percent} className="h-1.5" />
                         </div>
-                        <Progress value={continueProgress.percentage} className="h-1.5" />
-                      </div>
+                      )}
 
                       <div className="mt-[var(--space-5)] flex flex-wrap items-center gap-[var(--space-3)]">
                         <Button
@@ -298,136 +269,111 @@ export const MyLearningPage: React.FC = () => {
                           size="md"
                           leftIcon={<PlayIcon className="h-4 w-4" />}
                           onClick={() =>
-                            navigate(
-                              `/learn/${encodeURIComponent(data.continueLearning!.course.slug)}/${encodeURIComponent(data.continueLearning!.lesson.id)}`
-                            )
+                            navigate(learnLessonPath(resume.courseSlug, resume.lessonId))
                           }
                         >
-                          {isAr ? 'استئناف الدرس' : 'Reprendre la leçon'}
+                          {t.resume}
                         </Button>
                         <Button
                           variant="outline"
                           size="md"
                           onClick={() =>
-                            navigate(`/courses/${data.continueLearning!.course.slug}`)
+                            navigate(`/courses/${encodeURIComponent(resume.courseSlug)}`)
                           }
                         >
-                          {isAr ? 'تفاصيل المقرر' : 'Voir le cours'}
+                          {t.viewCourse}
                         </Button>
                       </div>
-                    </div>
-                  </div>
-                </Card>
-              ) : (
-                <Card
-                  variant="default"
-                  padding="none"
-                  className="rounded-[var(--radius-xl)] p-6 sm:p-8 shadow-[var(--shadow-soft)]"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--space-4)]">
-                    <div>
-                      <h2 className="text-lg font-bold text-ink-primary">
-                        {data.completedCourses.length > 0
-                          ? isAr
-                            ? 'لقد أكملت جميع دوراتك الحالية بنجاح!'
-                            : 'Tous vos cours en cours sont terminés'
-                          : isAr
-                            ? 'لا توجد دورات قيد المتابعة حالياً'
-                            : 'Aucun cours en cours pour le moment'}
-                      </h2>
-                      <p className="mt-1 text-sm text-ink-secondary">
-                        {isAr
-                          ? 'تصفح الكتالوج للتسجيل في مقرر جديد يطابق مرحلتك الدراسية.'
-                          : 'Parcourez le catalogue pour vous inscrire à un nouveau cours de votre cursus.'}
-                      </p>
-                    </div>
-                    <Button
-                      variant="primary"
-                      size="md"
-                      rightIcon={<ArrowRightIcon className="h-4 w-4" />}
-                      onClick={() => navigate('/courses')}
+                    </Card>
+                  ) : (
+                    <Card
+                      variant="default"
+                      padding="none"
+                      className="rounded-[var(--radius-xl)] p-6 shadow-[var(--shadow-soft)] sm:p-8"
                     >
-                      {isAr ? 'استكشاف المقررات' : 'Explorer les cours'}
-                    </Button>
-                  </div>
-                </Card>
-              )}
-              </ScrollSlideUp>
-            </section>
+                      <div className="flex flex-col justify-between gap-[var(--space-4)] sm:flex-row sm:items-center">
+                        <div>
+                          <h2 className="text-lg font-bold text-ink-primary">
+                            {enrollments.length > 0 ? t.allDone : t.nothingYet}
+                          </h2>
+                          <p className="mt-1 text-sm text-ink-secondary">{t.browseHint}</p>
+                        </div>
+                        <Button
+                          variant="primary"
+                          size="md"
+                          rightIcon={<ArrowRightIcon className="h-4 w-4 rtl:rotate-180" />}
+                          onClick={() => navigate('/courses')}
+                        >
+                          {t.explore}
+                        </Button>
+                      </div>
+                    </Card>
+                  )}
+                </ScrollSlideUp>
+              </section>
+            )}
 
-            {/* 2. Enrolled Courses In Progress */}
-            <section aria-labelledby="in-progress-heading">
-              <div className="flex items-center justify-between gap-3 mb-[var(--space-4)]">
-                <h2 id="in-progress-heading" className="text-xl font-bold text-ink-primary">
-                  {isAr ? 'دوراتي قيد التقدم' : 'En cours'}
-                </h2>
-                <Link
-                  to="/courses"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-azure hover:underline"
-                >
-                  <span>{isAr ? 'تصفح كل الكتالوج' : 'Explorer le catalogue'}</span>
-                  <ArrowRightIcon className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-
-              {data.inProgressCourses.length === 0 ? (
-                <Card
-                  variant="default"
-                  padding="none"
-                  className="rounded-[var(--radius-xl)] p-6 text-center text-sm text-ink-muted shadow-[var(--shadow-soft)]"
-                >
-                  {isAr
-                    ? 'ليس لديك أي دورة قيد الدراسة حالياً.'
-                    : 'Aucun cours en cours. Choisissez un cours dans le catalogue pour commencer.'}
-                </Card>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-4)]">
-                  {data.inProgressCourses.map(({ course, enrollment }, idx) => (
-                    <ScrollSlideUp
-                      key={course.id}
-                      className="w-full h-full"
-                      delayStep={(idx % 3) as ScrollSlideUpDelayStep}
-                    >
-                      <CourseCard
-                        course={course}
-                        enrollment={enrollment}
-                        studentAcademicYear={studentAcademicYear}
-                        showProgress={true}
-                      />
-                    </ScrollSlideUp>
-                  ))}
+            {enrollments.length > 0 && (
+              <section aria-labelledby="in-progress-heading">
+                <div className="mb-[var(--space-4)] flex items-center justify-between gap-3">
+                  <h2 id="in-progress-heading" className="text-xl font-bold text-ink-primary">
+                    {t.inProgress}
+                  </h2>
+                  <Link
+                    to="/courses"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-azure hover:underline"
+                  >
+                    <span>{t.exploreCatalogue}</span>
+                    <ArrowRightIcon className="h-3.5 w-3.5 rtl:rotate-180" />
+                  </Link>
                 </div>
-              )}
-            </section>
 
-            {/* 3. Completed Courses */}
-            {data.completedCourses.length > 0 && (
+                {inProgress.length === 0 ? (
+                  <Card
+                    variant="default"
+                    padding="none"
+                    className="rounded-[var(--radius-xl)] p-6 text-center text-sm text-ink-muted shadow-[var(--shadow-soft)]"
+                  >
+                    {t.noInProgress}
+                  </Card>
+                ) : (
+                  <div className="grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-2 lg:grid-cols-3">
+                    {inProgress.map((enrollment, idx) => (
+                      <ScrollSlideUp
+                        key={enrollment.course.id}
+                        className="h-full w-full"
+                        delayStep={(idx % 3) as ScrollSlideUpDelayStep}
+                      >
+                        <EnrolledCourseCard enrollment={enrollment} />
+                      </ScrollSlideUp>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {completed.length > 0 && (
               <section aria-labelledby="completed-heading">
-                <div className="flex items-center justify-between gap-3 mb-[var(--space-4)]">
+                <div className="mb-[var(--space-4)] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <CheckCircleIcon className="h-5 w-5 text-semantic-success-text" />
                     <h2 id="completed-heading" className="text-xl font-bold text-ink-primary">
-                      {isAr ? 'المقررات المكتملة' : 'Formations terminées'}
+                      {t.completed}
                     </h2>
                   </div>
                   <span className="text-xs font-semibold text-ink-muted">
-                    {data.completedCourses.length} {isAr ? 'مكتمل' : 'terminé(s)'}
+                    {t.completedCount(completed.length)}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-4)]">
-                  {data.completedCourses.map(({ course, enrollment }, idx) => (
+                <div className="grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-2 lg:grid-cols-3">
+                  {completed.map((enrollment, idx) => (
                     <ScrollSlideUp
-                      key={course.id}
-                      className="w-full h-full"
+                      key={enrollment.course.id}
+                      className="h-full w-full"
                       delayStep={(idx % 3) as ScrollSlideUpDelayStep}
                     >
-                      <CourseCard
-                        course={course}
-                        enrollment={enrollment}
-                        studentAcademicYear={studentAcademicYear}
-                        showProgress={true}
-                      />
+                      <EnrolledCourseCard enrollment={enrollment} />
                     </ScrollSlideUp>
                   ))}
                 </div>

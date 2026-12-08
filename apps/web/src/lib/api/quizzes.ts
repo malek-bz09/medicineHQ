@@ -1,137 +1,94 @@
-import {
-  loadQuizAttempts,
-  loadStoredQuizzes,
-  mockDelay,
-  saveQuizAttempt,
-} from './mockStore';
-import type { Quiz, QuizQuestionReview, QuizResult } from './types';
+import type {
+  EnrollmentList,
+  EnrollmentResult,
+  FieldList,
+  LessonContent,
+  QcmAttemptInput,
+  QcmAttemptList,
+  QcmAttemptResult,
+  QcmBankList,
+  QcmBankQuery,
+} from '@mhq/contracts';
+import { api } from '@/lib/api';
 
-export interface QuizFilters {
-  search?: string;
-  specialty?: string;
-  academicYear?: string;
-  difficulty?: Quiz['difficulty'] | 'all';
-  attemptStatus?: 'all' | 'completed' | 'todo';
+/**
+ * QCM bank and standalone QCM player (spec §7 QCM bank, §6 Learning).
+ * Real API only. Uses the `api` wrapper so callers get an `ApiClientError`
+ * with the `ErrorCode` (`YEAR_REQUIRED`, `PAYMENT_REQUIRED`, `NOT_ENROLLED`…)
+ * and can show the parent course's locked reason.
+ */
+
+/** A QCM lesson as GET /lessons/:id returns it. */
+export type QcmLessonContent = Extract<LessonContent, { type: 'qcm' }>;
+
+/** Bank filters the API supports (`GET /qcms`); `page`/`pageSize` default server-side. */
+export type QcmBankFilters = Partial<QcmBankQuery>;
+
+const POST_JSON = (body: unknown): RequestInit => ({
+  method: 'POST',
+  body: JSON.stringify(body),
+});
+
+/** GET /qcms: QCM lessons of published courses (never their questions). */
+export async function getQcmBank(filters: QcmBankFilters = {}): Promise<QcmBankList> {
+  const params = new URLSearchParams();
+  if (filters.q?.trim()) params.set('q', filters.q.trim());
+  if (filters.fieldId) params.set('fieldId', filters.fieldId);
+  if (filters.category) params.set('category', filters.category);
+  if (filters.academicYear) params.set('academicYear', String(filters.academicYear));
+  if (filters.page) params.set('page', String(filters.page));
+  if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
+  const search = params.toString();
+  return api<QcmBankList>(`/qcms${search ? `?${search}` : ''}`);
 }
 
-export async function getQuizzes(filters?: QuizFilters): Promise<Quiz[]> {
-  await mockDelay(200);
-
-  const attempts = loadQuizAttempts();
-  const quizzes = loadStoredQuizzes();
-  const query = filters?.search?.trim().toLowerCase() || '';
-
-  return quizzes.map((quiz) => ({
-    ...quiz,
-    lastAttempt: attempts[quiz.id],
-  })).filter((quiz) => {
-    if (filters?.specialty && filters.specialty !== 'all') {
-      if (quiz.specialty !== filters.specialty) return false;
-    }
-    if (filters?.academicYear && filters.academicYear !== 'all') {
-      if (quiz.academicYear !== filters.academicYear) return false;
-    }
-    if (filters?.difficulty && filters.difficulty !== 'all') {
-      if (quiz.difficulty !== filters.difficulty) return false;
-    }
-    if (filters?.attemptStatus && filters.attemptStatus !== 'all') {
-      const done = Boolean(quiz.lastAttempt);
-      if (filters.attemptStatus === 'completed' && !done) return false;
-      if (filters.attemptStatus === 'todo' && done) return false;
-    }
-    if (query) {
-      const text = `${quiz.title} ${quiz.specialty} ${quiz.description} ${quiz.academicYear} ${quiz.difficulty}`.toLowerCase();
-      if (!text.includes(query)) return false;
-    }
-    return true;
-  });
+/** GET /fields: the field filter of the bank. */
+export async function getQcmFields(): Promise<FieldList> {
+  return api<FieldList>('/fields');
 }
 
-export async function getQuizFilterOptions(): Promise<{
-  specialties: string[];
-  academicYears: string[];
-  difficulties: Quiz['difficulty'][];
-}> {
-  await mockDelay(80);
-
-  const quizzes = loadStoredQuizzes();
-  const specialties = Array.from(new Set(quizzes.map((q) => q.specialty)));
-  const academicYears = Array.from(new Set(quizzes.map((q) => q.academicYear)));
-  const difficulties: Quiz['difficulty'][] = [
-    'Fondamental',
-    'Intermédiaire',
-    'Clinique avancé',
-  ];
-
-  return { specialties, academicYears, difficulties };
-}
-
-export async function getQuizById(quizId: string): Promise<Quiz> {
-  await mockDelay(180);
-
-  const quiz = loadStoredQuizzes().find((q) => q.id === quizId);
-  if (!quiz) {
-    throw new Error('Ce questionnaire QCM est introuvable.');
+/**
+ * GET /lessons/:id for a QCM lesson: questions and options without answers,
+ * plus the viewer's best score. Throws when the lesson is not a QCM.
+ */
+export async function getQcmLesson(lessonId: string): Promise<QcmLessonContent> {
+  const lesson = await api<LessonContent>(`/lessons/${encodeURIComponent(lessonId)}`);
+  if (lesson.type !== 'qcm') {
+    throw new Error('This lesson is not a QCM');
   }
-
-  const attempts = loadQuizAttempts();
-  return {
-    ...quiz,
-    lastAttempt: attempts[quiz.id],
-  };
+  return lesson;
 }
 
-export async function submitQuizAttempt(
-  quizId: string,
-  answers: Record<string, string>,
-  timeSpentSeconds?: number
-): Promise<QuizResult> {
-  await mockDelay(260);
+/** POST /courses/:id/enroll (course id, D-23). Idempotent. */
+export async function enrollForQcm(courseId: string): Promise<EnrollmentResult> {
+  return api<EnrollmentResult>(`/courses/${encodeURIComponent(courseId)}/enroll`, POST_JSON({}));
+}
 
-  const quiz = loadStoredQuizzes().find((q) => q.id === quizId);
-  if (!quiz) {
-    throw new Error('Questionnaire introuvable.');
-  }
+/** POST /lessons/:id/qcm/attempts: graded on the server. */
+export async function submitQcmAttempt(
+  lessonId: string,
+  input: QcmAttemptInput
+): Promise<QcmAttemptResult> {
+  return api<QcmAttemptResult>(
+    `/lessons/${encodeURIComponent(lessonId)}/qcm/attempts`,
+    POST_JSON(input)
+  );
+}
 
-  let score = 0;
-  const reviews: QuizQuestionReview[] = quiz.questions.map((q) => {
-    const selectedOptionId = answers[q.id];
-    const isCorrect = selectedOptionId === q.correctOptionId;
-    if (isCorrect) score += 1;
+/** GET /lessons/:id/qcm/attempts: the viewer's attempts, newest first. */
+export async function getQcmAttempts(lessonId: string): Promise<QcmAttemptList> {
+  return api<QcmAttemptList>(`/lessons/${encodeURIComponent(lessonId)}/qcm/attempts`);
+}
 
-    return {
-      questionId: q.id,
-      order: q.order,
-      stem: q.stem,
-      clinicalContext: q.clinicalContext,
-      options: q.options,
-      selectedOptionId,
-      correctOptionId: q.correctOptionId,
-      isCorrect,
-      explanation: q.explanation,
-    };
-  });
-
-  const total = quiz.questions.length;
-  const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
-  const completedAt = new Date().toISOString();
-
-  saveQuizAttempt(quiz.id, {
-    score,
-    total,
-    percentage,
-    completedAt,
-  });
-
-  return {
-    quizId: quiz.id,
-    quizTitle: quiz.title,
-    score,
-    total,
-    percentage,
-    completedAt,
-    timeSpentSeconds,
-    timeLimitMinutes: quiz.timeLimitMinutes || quiz.estimatedMinutes,
-    reviews,
-  };
+/**
+ * The parent course's slug and title, for the "Go to course" link. Read from
+ * GET /me/enrollments (lesson content carries only the course id); null when
+ * the viewer opens the lesson without an enrollment (author, admin).
+ */
+export async function getQcmCourseLink(
+  courseId: string
+): Promise<{ slug: string; title: string } | null> {
+  const enrollments = await api<EnrollmentList>('/me/enrollments');
+  const match = enrollments.find((item) => item.course.id === courseId);
+  return match ? { slug: match.course.slug, title: match.course.title } : null;
 }

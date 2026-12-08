@@ -27,6 +27,7 @@ export const queryKeys = {
     admins: ['super', 'admins'] as const,
     // Detail keys sit outside the list prefixes, so a decision can refresh the
     // lists without refetching (and re-signing) the detail it just received.
+    account: (id: string) => ['admin', 'account', id] as const,
     course: (id: string) => ['admin', 'course', id] as const,
     opportunity: (id: string) => ['admin', 'opportunity', id] as const,
   },

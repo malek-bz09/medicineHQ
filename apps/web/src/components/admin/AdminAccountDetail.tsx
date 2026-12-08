@@ -2,18 +2,21 @@
 
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftIcon, ArrowsClockwiseIcon, FileTextIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, ArrowsClockwiseIcon } from '@phosphor-icons/react';
 import type { AdminAccountDetail as AdminAccountDetailData, Me } from '@mhq/contracts';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { Link } from '@/i18n/navigation';
 import { api, ApiClientError } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
+import { AccountDecisionPanel } from './AccountDecisionPanel';
+import { AccountDocumentViewer } from './AccountDocumentViewer';
 import { AccountGrantsSection } from './AccountGrantsSection';
 import {
   ACCOUNT_DECISION_LABELS,
   ACCOUNT_ROLE_LABELS,
   ACCOUNT_STATUS_LABELS,
   ADMIN_ACCOUNT_STRINGS,
+  CREDENTIAL_TYPE_LABELS,
   accountStatusVariant,
   formatAdminDate,
 } from './adminAccountStrings';
@@ -32,11 +35,14 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-/** /admin/accounts/[id]: account info (GET /admin/accounts/:id) and paid course grants. */
+/**
+ * /admin/accounts/[id]: account info and document (GET /admin/accounts/:id),
+ * review decisions, and paid course grants (all review_accounts).
+ */
 export function AdminAccountDetail({ accountId, locale }: AdminAccountDetailProps) {
   const t = ADMIN_ACCOUNT_STRINGS[locale];
   const accountQuery = useQuery({
-    queryKey: ['admin', 'accounts', accountId, 'detail'],
+    queryKey: queryKeys.admin.account(accountId),
     queryFn: () => api<AdminAccountDetailData>(`/admin/accounts/${encodeURIComponent(accountId)}`),
   });
   const meQuery = useQuery({
@@ -44,10 +50,11 @@ export function AdminAccountDetail({ accountId, locale }: AdminAccountDetailProp
     queryFn: () => api<Me>('/me'),
     staleTime: 60_000,
   });
-  const canManageGrants = meQuery.data?.permissions.includes('review_accounts') ?? false;
+  const canReview = meQuery.data?.permissions.includes('review_accounts') ?? false;
 
   const account = accountQuery.data;
   const backPath = account?.role === 'student' ? '/admin/students' : '/admin/accounts';
+  const lastReview = account?.reviews[0];
 
   return (
     <div className="flex flex-col gap-4 min-w-0">
@@ -107,6 +114,16 @@ export function AdminAccountDetail({ accountId, locale }: AdminAccountDetailProp
               </div>
             </div>
 
+            {canReview && (
+              <div className="mt-5">
+                <AccountDecisionPanel
+                  account={account}
+                  locale={locale}
+                  onStale={() => accountQuery.refetch()}
+                />
+              </div>
+            )}
+
             <h3 className="mt-5 mb-3 text-sm font-bold text-ink-primary">{t.info}</h3>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
               <InfoRow label={t.createdAt}>{formatAdminDate(account.createdAt, locale)}</InfoRow>
@@ -114,6 +131,7 @@ export function AdminAccountDetail({ accountId, locale }: AdminAccountDetailProp
                 {formatAdminDate(account.submittedAt, locale)}
               </InfoRow>
               <InfoRow label={t.locale}>{account.locale === 'ar' ? 'العربية' : 'Français'}</InfoRow>
+              {!account.profile && <InfoRow label={t.profile}>{t.noProfile}</InfoRow>}
               {account.profile?.kind === 'student' && (
                 <>
                   <InfoRow label={t.university}>
@@ -121,40 +139,44 @@ export function AdminAccountDetail({ accountId, locale }: AdminAccountDetailProp
                       ? account.profile.university.nameAr
                       : account.profile.university.nameFr}
                   </InfoRow>
+                  <InfoRow label={t.major}>
+                    {locale === 'ar' ? account.profile.major.nameAr : account.profile.major.nameFr}
+                  </InfoRow>
                   <InfoRow label={t.academicYear}>
                     {t.yearLabel} {account.profile.academicYear}
                   </InfoRow>
                 </>
               )}
+              {account.profile?.kind === 'teacher' && (
+                <>
+                  <InfoRow label={t.specialty}>{account.profile.specialty}</InfoRow>
+                  <InfoRow label={t.credentialType}>
+                    {CREDENTIAL_TYPE_LABELS[locale][account.profile.credentialType]}
+                  </InfoRow>
+                  {account.profile.bio && <InfoRow label={t.bio}>{account.profile.bio}</InfoRow>}
+                </>
+              )}
               {account.professionalNumber && (
                 <InfoRow label={t.professionalNumber}>{account.professionalNumber}</InfoRow>
               )}
-              <InfoRow label={t.document}>
-                {account.documentUrl ? (
-                  <a
-                    href={account.documentUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-brand-azure hover:underline"
-                  >
-                    <FileTextIcon className="h-4 w-4" aria-hidden="true" />
-                    {t.openDocument}
-                  </a>
-                ) : (
-                  t.noDocument
-                )}
-              </InfoRow>
-              {account.reviews[0] && (
+              {lastReview && (
                 <InfoRow label={t.lastReview}>
-                  {ACCOUNT_DECISION_LABELS[locale][account.reviews[0].decision]} · {account.reviews[0].reviewedBy.name} ·{' '}
-                  {formatAdminDate(account.reviews[0].createdAt, locale)}
-                  {account.reviews[0].comment ? ` — ${account.reviews[0].comment}` : ''}
+                  {ACCOUNT_DECISION_LABELS[locale][lastReview.decision]} ·{' '}
+                  {lastReview.reviewedBy.name} · {formatAdminDate(lastReview.createdAt, locale)}
+                  {lastReview.comment ? ` — ${lastReview.comment}` : ''}
                 </InfoRow>
               )}
             </dl>
           </Card>
 
-          {canManageGrants && <AccountGrantsSection accountId={account.id} locale={locale} />}
+          <AccountDocumentViewer
+            locale={locale}
+            url={account.documentUrl}
+            refreshing={accountQuery.isFetching}
+            onRefresh={() => void accountQuery.refetch()}
+          />
+
+          {canReview && <AccountGrantsSection accountId={account.id} locale={locale} />}
         </>
       )}
     </div>

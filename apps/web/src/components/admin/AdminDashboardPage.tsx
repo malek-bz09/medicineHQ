@@ -166,9 +166,14 @@ export function AdminDashboardPage() {
 
           {(activeSection === 'creators' || activeSection === 'students') &&
             (detailAccountId ? (
-              <AdminAccountDetail accountId={detailAccountId} locale={locale} />
+              <AdminAccountDetail
+                key={detailAccountId}
+                accountId={detailAccountId}
+                locale={locale}
+              />
             ) : (
               <AdminAccountsList
+                key={activeSection}
                 role={activeSection === 'students' ? 'student' : 'teacher'}
                 locale={locale}
               />

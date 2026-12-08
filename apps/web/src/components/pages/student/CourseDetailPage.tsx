@@ -50,6 +50,7 @@ import {
   type Enrollment,
 } from '@/lib/api';
 import { formatCoursePriceBadge } from '@/lib/api/courseMappers';
+import { queryKeys } from '@/lib/query-keys';
 import { ApiError, USE_MOCKS } from '@/services/apiClient';
 
 export interface CourseDetailPageProps {
@@ -516,6 +517,12 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
       );
       updateEnrollment(updated);
       setActionFeedback(accessStrings.enrolled);
+      // My learning and Continue learning change with every enrolment (#16).
+      void queryClient.invalidateQueries({ queryKey: queryKeys.enrollments });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.continueLearning });
+      // Enrolling opens the first lesson (spec §9 learner flow).
+      const firstLessonId = course.modules[0]?.lessons[0]?.id;
+      if (firstLessonId) navigate(playerPath(firstLessonId));
     } catch (err) {
       if (!USE_MOCKS && err instanceof ApiError && err.status === 403) {
         // 403 PAYMENT_REQUIRED / YEAR_REQUIRED / ACCOUNT_*: reload the detail so

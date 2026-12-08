@@ -3,7 +3,6 @@ export * from './CourseDetailPage';
 export * from './LessonPlayerPage';
 export * from './MyLearningPage';
 export * from './OpportunitiesPage';
-export * from './OpportunityDetailPage';
 export * from './ProfilePage';
 export * from './QuizBankPage';
 export * from './QuizRunnerPage';

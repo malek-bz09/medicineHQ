@@ -2,45 +2,17 @@ import type React from 'react';
 import {
   BookOpenIcon,
   ClipboardTextIcon,
-  CreditCardIcon,
-  FileTextIcon,
-  GearSixIcon,
   GraduationCapIcon,
-  LockKeyIcon,
-  PercentIcon,
   ShieldIcon,
   SquaresFourIcon,
   UploadSimpleIcon,
   UsersIcon,
-  WalletIcon,
   type IconWeight,
 } from '@phosphor-icons/react';
+import type { Permission } from '@mhq/contracts';
 
 export type AdminSection =
-  | 'overview'
-  | 'creators'
-  | 'students'
-  | 'courses'
-  | 'import'
-  | 'access'
-  | 'opportunities'
-  | 'payments'
-  | 'payouts'
-  | 'commissions'
-  | 'reports'
-  | 'team'
-  | 'settings';
-
-export type Permission =
-  | 'view_overview'
-  | 'review_accounts'
-  | 'review_courses'
-  | 'review_opportunities'
-  | 'manage_access'
-  | 'view_payments'
-  | 'view_payouts'
-  | 'view_commissions'
-  | 'view_reports';
+  'overview' | 'creators' | 'students' | 'courses' | 'import' | 'opportunities' | 'team';
 
 export interface AdminNavItem {
   id: AdminSection;
@@ -57,7 +29,6 @@ export interface AdminNavItem {
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   {
     id: 'overview',
-    permission: 'view_overview',
     to: '/admin',
     labelFr: 'Vue d’ensemble',
     labelAr: 'نظرة عامة',
@@ -106,16 +77,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     icon: UploadSimpleIcon,
   },
   {
-    id: 'access',
-    permission: 'manage_access',
-    to: '/admin/access',
-    labelFr: 'Accès payant',
-    labelAr: 'الوصول المدفوع',
-    mobileLabelFr: 'Accès',
-    mobileLabelAr: 'الوصول',
-    icon: LockKeyIcon,
-  },
-  {
     id: 'opportunities',
     permission: 'review_opportunities',
     to: '/admin/opportunities',
@@ -124,46 +85,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     mobileLabelFr: 'Offres',
     mobileLabelAr: 'الفرص',
     icon: ClipboardTextIcon,
-  },
-  {
-    id: 'payments',
-    permission: 'view_payments',
-    to: '/admin/payments',
-    labelFr: 'Paiements',
-    labelAr: 'المدفوعات',
-    mobileLabelFr: 'Paiements',
-    mobileLabelAr: 'المدفوعات',
-    icon: CreditCardIcon,
-  },
-  {
-    id: 'payouts',
-    permission: 'view_payouts',
-    to: '/admin/payouts',
-    labelFr: 'Virements',
-    labelAr: 'التحويلات',
-    mobileLabelFr: 'Virements',
-    mobileLabelAr: 'التحويلات',
-    icon: WalletIcon,
-  },
-  {
-    id: 'commissions',
-    permission: 'view_commissions',
-    to: '/admin/commissions',
-    labelFr: 'Commissions',
-    labelAr: 'العمولات',
-    mobileLabelFr: 'Commissions',
-    mobileLabelAr: 'العمولات',
-    icon: PercentIcon,
-  },
-  {
-    id: 'reports',
-    permission: 'view_reports',
-    to: '/admin/reports',
-    labelFr: 'Rapports',
-    labelAr: 'التقارير',
-    mobileLabelFr: 'Rapports',
-    mobileLabelAr: 'التقارير',
-    icon: FileTextIcon,
   },
   {
     id: 'team',
@@ -175,30 +96,14 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     mobileLabelAr: 'الفريق',
     icon: ShieldIcon,
   },
-  {
-    id: 'settings',
-    superOnly: true,
-    to: '/admin/settings',
-    labelFr: 'Paramètres',
-    labelAr: 'الإعدادات',
-    mobileLabelFr: 'Réglages',
-    mobileLabelAr: 'الإعدادات',
-    icon: GearSixIcon,
-  },
 ];
 
 export const SECTION_PERMISSIONS: { permission: Permission; section: AdminSection }[] = [
-  { permission: 'view_overview', section: 'overview' },
   { permission: 'review_accounts', section: 'creators' },
   { permission: 'review_accounts', section: 'students' },
   { permission: 'review_courses', section: 'courses' },
   { permission: 'review_courses', section: 'import' },
-  { permission: 'manage_access', section: 'access' },
   { permission: 'review_opportunities', section: 'opportunities' },
-  { permission: 'view_payments', section: 'payments' },
-  { permission: 'view_payouts', section: 'payouts' },
-  { permission: 'view_commissions', section: 'commissions' },
-  { permission: 'view_reports', section: 'reports' },
 ];
 
 export function permissionGranted(
@@ -207,8 +112,7 @@ export function permissionGranted(
   superAdmin: boolean,
 ): boolean {
   if (superAdmin) return true;
-  if (section === 'team' || section === 'settings') return false;
-  if (permissions.includes(section)) return true;
+  if (section === 'team') return false;
   return SECTION_PERMISSIONS.some(
     (entry) => entry.section === section && permissions.includes(entry.permission),
   );

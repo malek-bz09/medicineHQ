@@ -23,5 +23,9 @@ export const queryKeys = {
     opportunities: (filters?: Record<string, unknown>) =>
       ['admin', 'opportunities', filters] as const,
     admins: ['super', 'admins'] as const,
+    // Detail keys sit outside the list prefixes, so a decision can refresh the
+    // lists without refetching (and re-signing) the detail it just received.
+    course: (id: string) => ['admin', 'course', id] as const,
+    opportunity: (id: string) => ['admin', 'opportunity', id] as const,
   },
 };

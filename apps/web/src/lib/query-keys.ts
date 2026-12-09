@@ -31,6 +31,11 @@ export const queryKeys = {
     course: (id: string) => ['admin', 'course', id] as const,
     opportunity: (id: string) => ['admin', 'opportunity', id] as const,
   },
+  /**
+   * Lessons the player saw completed in this session, per course (the API has
+   * no per-lesson completion list for a course); client-only cache.
+   */
+  lessonCompletions: (courseId: string) => ['learn', 'completed', courseId] as const,
   // QCM builder (#30): the author's lesson (answers included) and the raw
   // GET /teacher/courses/:id response, under the `teacherCourses` prefix.
   teacherLesson: (id: string) => ['teacher', 'lessons', id] as const,

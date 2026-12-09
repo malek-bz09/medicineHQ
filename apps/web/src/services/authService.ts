@@ -529,7 +529,8 @@ export const authService = {
     }
 
     try {
-      await apiRequest<void>(API_ENDPOINTS.AUTH.SIGN_OUT, { method: 'POST' });
+      // Better Auth needs a JSON body here: none is 400, no content type is 415.
+      await apiRequest<void>(API_ENDPOINTS.AUTH.SIGN_OUT, { method: 'POST', body: {} });
     } finally {
       setApiAuthToken(null);
     }

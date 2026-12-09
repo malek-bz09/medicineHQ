@@ -22,6 +22,8 @@ const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().min(1),
 
   YOUTUBE_API_KEY: z.string().min(1),
+  // Playlist import only accepts playlists of this channel (@medecine-hqalgeria8353).
+  YOUTUBE_CHANNEL_ID: z.string().min(1).default('UCVZ4kyhBHMdBFu33nZkg9lw'),
   RESEND_API_KEY: z.string().min(1),
   MAIL_FROM: z.string().min(1),
   // Log verification/reset links to stdout outside development (staging only, never production).

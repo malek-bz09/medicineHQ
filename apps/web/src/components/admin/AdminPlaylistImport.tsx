@@ -7,11 +7,12 @@ import {
   importPlaylistBodySchema,
   MAX_ACADEMIC_YEAR,
   MIN_ACADEMIC_YEAR,
+  type ChannelPlaylists,
   type FieldList,
   type ImportPlaylistBody,
   type ImportPlaylistResult,
 } from '@mhq/contracts';
-import { Alert, Button, Card, Input, Select } from '@/components/ui';
+import { Alert, Button, Card, Select } from '@/components/ui';
 import { Link } from '@/i18n/navigation';
 import { queryKeys } from '@/lib/query-keys';
 import { apiRequest } from '@/services/apiClient';
@@ -22,8 +23,13 @@ const STRINGS = {
     title: 'Importer une playlist YouTube',
     intro:
       'Le cours est créé gratuit et publié directement, avec une leçon par vidéo publique de la playlist.',
-    url: 'Lien de la playlist',
-    urlHelp: 'Un lien youtube.com contenant « list= », ou l’identifiant de la playlist.',
+    playlist: 'Playlist de la chaîne Medecine - HQ Algeria',
+    playlistsLoading: 'Chargement des playlists de la chaîne…',
+    playlistsError: 'Impossible de charger les playlists de la chaîne.',
+    playlistsEmpty: 'Aucune playlist publique sur la chaîne.',
+    retry: 'Réessayer',
+    videos: 'vidéos',
+    imported: 'Déjà importée',
     field: 'Filière',
     fieldPlaceholder: 'Choisir une filière',
     fieldsError: 'Impossible de charger les filières.',
@@ -32,9 +38,9 @@ const STRINGS = {
     yearOption: 'année',
     submit: 'Importer',
     pending: 'Import en cours… Cela peut prendre une minute pour une longue playlist.',
-    urlRequired: 'Saisissez le lien de la playlist.',
+    urlRequired: 'Choisissez une playlist.',
     fieldRequired: 'Choisissez une filière.',
-    invalidUrl: 'Ce lien ne contient pas de playlist YouTube.',
+    invalidUrl: 'Cette playlist n’appartient pas à la chaîne Medecine - HQ Algeria.',
     alreadyImported: 'Cette playlist a déjà été importée.',
     nothingImportable: 'Playlist introuvable, ou aucune vidéo publique à importer.',
     youtubeFailure: 'YouTube n’a pas répondu correctement. Réessayez dans quelques minutes.',
@@ -49,8 +55,13 @@ const STRINGS = {
   ar: {
     title: 'استيراد قائمة تشغيل YouTube',
     intro: 'تُنشأ الدورة مجانية وتُنشر مباشرة، بدرس لكل فيديو عام في قائمة التشغيل.',
-    url: 'رابط قائمة التشغيل',
-    urlHelp: 'رابط youtube.com يحتوي على «list=»، أو معرّف قائمة التشغيل.',
+    playlist: 'قائمة تشغيل من قناة Medecine - HQ Algeria',
+    playlistsLoading: 'جارٍ تحميل قوائم تشغيل القناة…',
+    playlistsError: 'تعذّر تحميل قوائم تشغيل القناة.',
+    playlistsEmpty: 'لا توجد قوائم تشغيل عامة في القناة.',
+    retry: 'إعادة المحاولة',
+    videos: 'فيديو',
+    imported: 'مستوردة سابقاً',
     field: 'الشعبة',
     fieldPlaceholder: 'اختر شعبة',
     fieldsError: 'تعذّر تحميل الشعب.',
@@ -59,9 +70,9 @@ const STRINGS = {
     yearOption: 'السنة',
     submit: 'استيراد',
     pending: 'جارٍ الاستيراد… قد يستغرق ذلك دقيقة لقائمة طويلة.',
-    urlRequired: 'أدخل رابط قائمة التشغيل.',
+    urlRequired: 'اختر قائمة تشغيل.',
     fieldRequired: 'اختر شعبة.',
-    invalidUrl: 'هذا الرابط لا يحتوي على قائمة تشغيل YouTube.',
+    invalidUrl: 'قائمة التشغيل هذه لا تنتمي إلى قناة Medecine - HQ Algeria.',
     alreadyImported: 'تم استيراد قائمة التشغيل هذه من قبل.',
     nothingImportable: 'قائمة التشغيل غير موجودة، أو لا تحتوي على فيديو عام للاستيراد.',
     youtubeFailure: 'لم يستجب YouTube بشكل صحيح. أعد المحاولة بعد دقائق.',
@@ -101,7 +112,11 @@ const YEARS = Array.from(
   (_, index) => MIN_ACADEMIC_YEAR + index,
 );
 
-/** /admin/import: POST /admin/courses/import-playlist (review_courses, spec §6 Admin, §7). */
+/**
+ * /admin/import: pick one of the Medecine HQ channel's playlists
+ * (GET /admin/youtube/playlists), then POST /admin/courses/import-playlist
+ * with its id (review_courses, spec §6 Admin, §7; owner 2026-12-09).
+ */
 export function AdminPlaylistImport({ locale }: { locale: AdminLocale }) {
   const t = STRINGS[locale];
   const queryClient = useQueryClient();
@@ -116,6 +131,12 @@ export function AdminPlaylistImport({ locale }: { locale: AdminLocale }) {
     staleTime: 5 * 60_000,
   });
 
+  const playlistsQuery = useQuery({
+    queryKey: queryKeys.admin.channelPlaylists,
+    queryFn: () => apiRequest<ChannelPlaylists>('/admin/youtube/playlists'),
+    staleTime: 60_000,
+  });
+
   const importMutation = useMutation({
     mutationFn: (body: ImportPlaylistBody) =>
       apiRequest<ImportPlaylistResult>('/admin/courses/import-playlist', {
@@ -126,6 +147,7 @@ export function AdminPlaylistImport({ locale }: { locale: AdminLocale }) {
       setPlaylistUrl('');
       // The import is published straight away: refresh the course queue lists.
       await queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.channelPlaylists });
     },
   });
 
@@ -203,19 +225,77 @@ export function AdminPlaylistImport({ locale }: { locale: AdminLocale }) {
         </div>
 
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <Input
-            label={t.url}
-            value={playlistUrl}
-            onChange={(event) => setPlaylistUrl(event.target.value)}
-            placeholder="https://www.youtube.com/playlist?list=…"
-            helperText={t.urlHelp}
-            error={fieldErrors.playlistUrl}
-            dir="ltr"
-            inputMode="url"
-            autoComplete="off"
-            required
-            disabled={importMutation.isPending}
-          />
+          <fieldset className="flex min-w-0 flex-col gap-2">
+            <legend className="mb-2 text-sm font-semibold text-ink-primary">{t.playlist}</legend>
+            {playlistsQuery.isLoading && (
+              <p role="status" className="text-sm text-ink-secondary">
+                {t.playlistsLoading}
+              </p>
+            )}
+            {playlistsQuery.isError && (
+              <Alert
+                variant="danger"
+                action={
+                  <Button variant="outline" size="sm" onClick={() => void playlistsQuery.refetch()}>
+                    {t.retry}
+                  </Button>
+                }
+              >
+                {t.playlistsError}
+              </Alert>
+            )}
+            {playlistsQuery.data?.items.length === 0 && (
+              <p className="text-sm text-ink-secondary">{t.playlistsEmpty}</p>
+            )}
+            {playlistsQuery.data && playlistsQuery.data.items.length > 0 && (
+              <ul className="flex max-h-[420px] flex-col gap-1.5 overflow-y-auto pe-1">
+                {playlistsQuery.data.items.map((playlist) => {
+                  const imported = playlist.importedCourseId !== null;
+                  const selected = playlistUrl === playlist.id;
+                  return (
+                    <li key={playlist.id}>
+                      <label
+                        className={`flex min-h-11 items-center gap-3 rounded-[var(--radius-sm)] border px-3 py-2 text-sm ${
+                          imported
+                            ? 'cursor-not-allowed border-line-subtle bg-surface-secondary text-ink-muted'
+                            : selected
+                              ? 'cursor-pointer border-brand-azure bg-surface-secondary'
+                              : 'cursor-pointer border-line-default hover:bg-surface-secondary'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="playlist"
+                          value={playlist.id}
+                          checked={selected}
+                          disabled={imported || importMutation.isPending}
+                          onChange={() => setPlaylistUrl(playlist.id)}
+                          className="h-4 w-4 shrink-0 accent-[var(--color-brand-azure)]"
+                        />
+                        <span className="min-w-0 flex-1 break-words font-medium" dir="auto">
+                          {playlist.title}
+                        </span>
+                        <span className="shrink-0 text-xs tabular-nums text-ink-muted">
+                          {playlist.videoCount} {t.videos}
+                        </span>
+                        {imported && playlist.importedCourseId && (
+                          <Link
+                            to={`/admin/courses/${playlist.importedCourseId}`}
+                            className="shrink-0 text-xs font-semibold text-brand-azure hover:underline"
+                          >
+                            {t.imported}
+                          </Link>
+                        )}
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {fieldErrors.playlistUrl && (
+              <p className="text-sm text-[var(--color-semantic-danger-text)]">{fieldErrors.playlistUrl}</p>
+            )}
+          </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
             <Select
               label={t.field}

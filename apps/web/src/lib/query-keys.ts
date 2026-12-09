@@ -30,6 +30,7 @@ export const queryKeys = {
     account: (id: string) => ['admin', 'account', id] as const,
     course: (id: string) => ['admin', 'course', id] as const,
     opportunity: (id: string) => ['admin', 'opportunity', id] as const,
+    channelPlaylists: ['admin', 'youtube', 'playlists'] as const,
   },
   /**
    * Lessons the player saw completed in this session, per course (the API has

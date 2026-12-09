@@ -44,6 +44,7 @@ const STRINGS = {
     resubmit: 'Renvoyer pour validation',
     required: 'Ce champ est obligatoire.',
     documentRequired: 'Envoyez votre justificatif.',
+    uploadRunning: 'Attendez la fin de l’envoi du fichier.',
     success: 'Justificatif envoyé : votre dossier est de nouveau en cours de validation.',
     error: 'Impossible d’envoyer votre justificatif pour le moment. Réessayez.',
     invalidUpload: 'Le justificatif est introuvable ou invalide. Envoyez-le à nouveau.',
@@ -72,6 +73,7 @@ const STRINGS = {
     resubmit: 'إعادة الإرسال للمراجعة',
     required: 'هذا الحقل مطلوب.',
     documentRequired: 'أرسل الوثيقة المطلوبة.',
+    uploadRunning: 'انتظر انتهاء إرسال الملف.',
     success: 'تم إرسال الوثيقة: ملفك قيد المراجعة من جديد.',
     error: 'تعذر إرسال الوثيقة حاليًا. أعد المحاولة.',
     invalidUpload: 'الوثيقة غير موجودة أو غير صالحة. أرسلها مرة أخرى.',
@@ -149,6 +151,7 @@ function ResubmitForm({ me, t, onDone }: { me: Me; t: Strings; onDone: () => voi
   const [fieldError, setFieldError] = useState<string | undefined>();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   const buildBody = (): MeDocumentBody | null => {
     if (!isTeacher) {
@@ -165,6 +168,10 @@ function ResubmitForm({ me, t, onDone }: { me: Me; t: Strings; onDone: () => voi
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setServerError(null);
+    if (isUploading) {
+      setFieldError(t.uploadRunning);
+      return;
+    }
     const body = buildBody();
     if (!body) {
       setFieldError(
@@ -205,6 +212,7 @@ function ResubmitForm({ me, t, onDone }: { me: Me; t: Strings; onDone: () => voi
         <TeacherCredentialFields
           value={credential}
           onChange={setCredential}
+          onBusyChange={setIsUploading}
           error={fieldError}
           disabled={isSubmitting}
         />
@@ -213,6 +221,7 @@ function ResubmitForm({ me, t, onDone }: { me: Me; t: Strings; onDone: () => voi
           label={t.studentDocument}
           value={document}
           onChange={setDocument}
+          onBusyChange={setIsUploading}
           error={fieldError}
           disabled={isSubmitting}
         />

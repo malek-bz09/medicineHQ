@@ -31,12 +31,6 @@ export const API_ENDPOINTS = {
     UPLOAD_DOCUMENT: '/uploads',
   },
   UPLOADS: '/uploads',
-  LANDING: {
-    CATEGORIES: '/fields',
-    OPPORTUNITIES: '/opportunities',
-    TESTIMONIALS: '/public/testimonials',
-    TEACHERS: '/public/teachers',
-  },
   CREATOR: {
     OVERVIEW: '/teacher/overview',
     COURSES: '/teacher/courses',

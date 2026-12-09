@@ -48,6 +48,7 @@ const STRINGS = {
     retry: 'Réessayer',
     required: 'Ce champ est obligatoire.',
     documentRequired: 'Envoyez votre justificatif.',
+    uploadRunning: 'Attendez la fin de l’envoi du fichier.',
     submitError: 'Impossible d’envoyer votre dossier pour le moment. Réessayez.',
     invalidUpload: 'Le justificatif est introuvable ou invalide. Envoyez-le à nouveau.',
     alreadyDone: 'Votre profil est déjà complété.',
@@ -74,6 +75,7 @@ const STRINGS = {
     retry: 'إعادة المحاولة',
     required: 'هذا الحقل مطلوب.',
     documentRequired: 'أرسل الوثيقة المطلوبة.',
+    uploadRunning: 'انتظر انتهاء إرسال الملف.',
     submitError: 'تعذر إرسال ملفك حاليًا. أعد المحاولة.',
     invalidUpload: 'الوثيقة غير موجودة أو غير صالحة. أرسلها مرة أخرى.',
     alreadyDone: 'ملفك مكتمل بالفعل.',
@@ -82,7 +84,9 @@ const STRINGS = {
 } as const;
 
 type Strings = (typeof STRINGS)[keyof typeof STRINGS];
-type FieldErrors = Partial<Record<'university' | 'major' | 'year' | 'document' | 'specialty' | 'credential', string>>;
+type FieldErrors = Partial<
+  Record<'university' | 'major' | 'year' | 'document' | 'specialty' | 'credential', string>
+>;
 
 export interface OnboardingPageProps {
   role: SignUpRole;
@@ -167,6 +171,7 @@ function StudentForm({ t }: { t: Strings }) {
   const [majorId, setMajorId] = useState('');
   const [year, setYear] = useState('');
   const [document, setDocument] = useState<UploadedDocument | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const { submit, isSubmitting, serverError } = useSubmit(t, 'student');
 
@@ -211,7 +216,8 @@ function StudentForm({ t }: { t: Strings }) {
     if (!universityId) nextErrors.university = t.required;
     if (!majorId) nextErrors.major = t.required;
     if (!year) nextErrors.year = t.required;
-    if (!document) nextErrors.document = t.documentRequired;
+    if (isUploading) nextErrors.document = t.uploadRunning;
+    else if (!document) nextErrors.document = t.documentRequired;
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || !document) return;
 
@@ -277,6 +283,7 @@ function StudentForm({ t }: { t: Strings }) {
         label={t.document}
         value={document}
         onChange={setDocument}
+        onBusyChange={setIsUploading}
         error={errors.document}
         disabled={isSubmitting}
       />
@@ -293,6 +300,7 @@ function TeacherForm({ t }: { t: Strings }) {
   const [specialty, setSpecialty] = useState('');
   const [bio, setBio] = useState('');
   const [credential, setCredential] = useState<TeacherCredentialValue>(EMPTY_TEACHER_CREDENTIAL);
+  const [isUploading, setIsUploading] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const { submit, isSubmitting, serverError } = useSubmit(t, 'teacher');
 
@@ -300,7 +308,9 @@ function TeacherForm({ t }: { t: Strings }) {
     event.preventDefault();
     const nextErrors: FieldErrors = {};
     if (!specialty.trim()) nextErrors.specialty = t.required;
-    if (credential.type === 'diploma' && !credential.diploma) {
+    if (credential.type === 'diploma' && isUploading) {
+      nextErrors.credential = t.uploadRunning;
+    } else if (credential.type === 'diploma' && !credential.diploma) {
       nextErrors.credential = t.documentRequired;
     }
     if (credential.type === 'professional_number' && !credential.professionalNumber.trim()) {
@@ -354,6 +364,7 @@ function TeacherForm({ t }: { t: Strings }) {
       <TeacherCredentialFields
         value={credential}
         onChange={setCredential}
+        onBusyChange={setIsUploading}
         error={errors.credential}
         disabled={isSubmitting}
       />

@@ -1,4 +1,29 @@
-import type { MedicalCategory, Opportunity, ServicePillar, Testimonial } from '@/types';
+/**
+ * Static landing copy (spec §1, §9; D-24): what the platform offers, sign up,
+ * sign in. No course, QCM or opportunity data is shown to visitors.
+ */
+
+export type LandingOffer = {
+  id: 'theory' | 'practice' | 'qcm' | 'opportunities';
+  title: string;
+  subtitle: string;
+  description: string;
+};
+
+export type LandingService = {
+  slug: 'education' | 'carriere';
+  indexLabel: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  imageUrl: string;
+  imageAlt: string;
+  note: string;
+  cta: string;
+  points: { title: string; description: string }[];
+};
+
+export type LandingPillar = { index: string; title: string; subtitle: string };
 
 export interface LandingTranslations {
   hero: {
@@ -6,69 +31,45 @@ export interface LandingTranslations {
     title: string;
     titleParts: [string, string, string];
     subtitle: string;
-    ctaLearn: string;
-    ctaDiscover: string;
+    signUpStudent: string;
+    signUpTeacher: string;
+    haveAccount: string;
+    signIn: string;
+    videoLabel: string;
+    playVideo: string;
+    pauseVideo: string;
   };
-  categories: {
+  offers: {
     titlePrefix: string;
     titleHighlight: string;
     subtitle: string;
-    loading: string;
-    empty: string;
-    retry: string;
-    modulesLabel: string;
-    qcmLabel: string;
-    viewCategory: string;
-    modalNote: string;
+    items: LandingOffer[];
   };
   services: {
     titleLine1: string;
     titleLine2: string;
+    subtitle: string;
     tabEducation: string;
     tabCareer: string;
-    ctaExploreCourses: string;
-    ctaOpportunities: string;
+    items: LandingService[];
   };
   why: {
-    tag: string;
-    title: string;
-    step1Title: string;
-    step1Desc: string;
-    step2Title: string;
-    step2Desc: string;
-    step3Title: string;
-    step3Desc: string;
-  };
-  opportunities: {
     title: string;
     subtitle: string;
-    filterAll: string;
-    filterInternship: string;
-    filterJob: string;
-    filterResearch: string;
-    viewAll: string;
-    apply: string;
-    deadline: string;
-    postOpportunity: string;
+    showPoint: (n: number) => string;
+    pillars: LandingPillar[];
   };
   teachers: {
     tag: string;
     title: string;
     desc: string;
     cta: string;
-    showcasePrefix: string;
-    showcaseSuffix: string;
-  };
-  testimonials: {
-    titlePrefix: string;
-    titleSuffix: string;
-  };
-  cta: {
-    title: string;
-    subtitle: string;
-    button: string;
+    signIn: string;
   };
 }
+
+const EDUCATION_IMAGE = '/src/assets/images/showcase_med_collaboration_1794661804729.jpg';
+const CAREER_IMAGE = '/src/assets/images/opportunity_clinical_research_1794661805202.jpg';
 
 export const LANDING_STRINGS_FR: LandingTranslations = {
   hero: {
@@ -76,75 +77,152 @@ export const LANDING_STRINGS_FR: LandingTranslations = {
     title: 'Apprenez. Pratiquez. Partagez votre savoir.',
     titleParts: ['Apprenez.', 'Pratiquez.', 'Partagez votre savoir.'],
     subtitle:
-      'MedHQ réunit étudiants et enseignants en médecine : apprenez par la pratique, entraînez-vous avec les QCM, et partagez votre expertise.',
-    ctaLearn: 'Commencer à apprendre',
-    ctaDiscover: 'Découvrir',
+      'MedHQ réunit étudiants et enseignants en médecine : suivez des cours théoriques et pratiques, entraînez-vous avec les QCM corrigés, et partagez votre expertise.',
+    signUpStudent: 'S’inscrire comme étudiant',
+    signUpTeacher: 'S’inscrire comme enseignant',
+    haveAccount: 'Déjà inscrit ?',
+    signIn: 'Se connecter',
+    videoLabel: 'Démonstration de la plateforme MedHQ',
+    playVideo: 'Lire la démonstration',
+    pauseVideo: 'Mettre la démonstration en pause',
   },
-  categories: {
-    titlePrefix: 'Explorez les cours par catégorie ',
-    titleHighlight: 'médicale ou spécialité',
+  offers: {
+    titlePrefix: 'Ce que vous trouverez ',
+    titleHighlight: 'sur MedHQ',
     subtitle:
-      'Sélectionnez une discipline pour consulter les modules disponibles et le volume de QCM d’entraînement.',
-    loading: 'Chargement des spécialités médicales...',
-    empty: 'Aucune spécialité disponible pour le moment.',
-    retry: 'Réessayer',
-    modulesLabel: 'Modules disponibles',
-    qcmLabel: 'Banque de QCM',
-    viewCategory: 'Consulter la spécialité',
-    modalNote:
-      'L’accès complet aux cours et QCM nécessite un compte vérifié et validé par notre équipe académique.',
+      'Après la validation de votre compte par notre équipe, tout le contenu est accessible depuis votre espace.',
+    items: [
+      {
+        id: 'theory',
+        title: 'Cours théoriques',
+        subtitle: 'Toutes les années',
+        description:
+          'Chapitres structurés en vidéos, supports, articles et QCM, rédigés par des enseignants vérifiés.',
+      },
+      {
+        id: 'practice',
+        title: 'Cours pratiques',
+        subtitle: 'Selon votre année',
+        description:
+          'Démonstrations et gestes ciblés, ouverts aux étudiants à partir de l’année indiquée sur chaque cours.',
+      },
+      {
+        id: 'qcm',
+        title: 'Banque de QCM',
+        subtitle: 'Score et corrections',
+        description:
+          'Chaque QCM des cours publiés est aussi disponible seul, avec votre score et l’explication de chaque réponse.',
+      },
+      {
+        id: 'opportunities',
+        title: 'Opportunités',
+        subtitle: 'Modérées par l’équipe',
+        description:
+          'Stages, séminaires, emplois et missions publiés par la communauté et vérifiés avant leur mise en ligne.',
+      },
+    ],
   },
   services: {
     titleLine1: 'Deux services complémentaires',
     titleLine2: 'au cœur de MedHQ',
+    subtitle:
+      'Une plateforme dédiée à votre formation médicale et à l’évolution de votre parcours clinique.',
     tabEducation: 'Formation Médicale',
     tabCareer: 'Carrière & Opportunités',
-    ctaExploreCourses: 'Explorer les modules',
-    ctaOpportunities: 'Consulter les opportunités',
+    items: [
+      {
+        slug: 'education',
+        indexLabel: '01',
+        title: 'Éducation',
+        subtitle: 'Apprendre et pratiquer avec méthode',
+        description:
+          'Les cours s’articulent autour de deux catégories complémentaires, théorique et pratique ; les cours pratiques sont réservés aux étudiants de l’année requise.',
+        imageUrl: EDUCATION_IMAGE,
+        imageAlt: 'Enseignante et étudiants en médecine autour d’un support clinique',
+        note: 'Cours théoriques, cours pratiques et QCM corrigés, avec le suivi de votre progression.',
+        cta: 'Commencer ma formation',
+        points: [
+          {
+            title: 'Volet théorique structuré',
+            description: 'Chapitres et leçons rédigés par des enseignants vérifiés.',
+          },
+          {
+            title: 'Volet pratique',
+            description: 'Démonstrations ciblées selon votre année d’études.',
+          },
+          {
+            title: 'QCM corrigés',
+            description: 'Score immédiat et explication de chaque réponse.',
+          },
+          {
+            title: 'Reprendre où vous en étiez',
+            description: 'Votre progression est enregistrée leçon par leçon.',
+          },
+        ],
+      },
+      {
+        slug: 'carriere',
+        indexLabel: '02',
+        title: 'Carrière',
+        subtitle: 'Stages, séminaires et emplois',
+        description:
+          'Étudiants et enseignants validés publient des opportunités ; chaque annonce est relue par un administrateur avant d’être visible.',
+        imageUrl: CAREER_IMAGE,
+        imageAlt: 'Centre hospitalo-universitaire dédié aux stages et à la recherche clinique',
+        note: 'Les opportunités sont visibles par les membres connectés.',
+        cta: 'Créer mon compte',
+        points: [
+          {
+            title: 'Stages',
+            description: 'Offres de stage partagées par la communauté.',
+          },
+          {
+            title: 'Séminaires',
+            description: 'Formations et événements à ne pas manquer.',
+          },
+          {
+            title: 'Emplois & missions',
+            description: 'Postes et missions freelance dans le domaine médical.',
+          },
+          {
+            title: 'Annonces vérifiées',
+            description: 'Chaque annonce est approuvée par l’équipe avant publication.',
+          },
+        ],
+      },
+    ],
   },
   why: {
-    tag: 'Rigueur académique & clinique',
     title: 'Ce qui rend MedHQ différent',
-    step1Title: 'Pédagogie médicale duale',
-    step1Desc:
-      'Une articulation rigoureuse entre fondements théoriques et démonstrations pratiques adaptées au niveau de chaque promotion.',
-    step2Title: 'Validation par des pairs hospitalo-universitaires',
-    step2Desc:
-      'Chaque ressource, cas clinique et série de QCM est revue et certifiée par des enseignants hospitalo-universitaires en exercice.',
-    step3Title: 'Écosystème académique complet',
-    step3Desc:
-      'De la préparation des examens facultaires jusqu’à la candidature à des stages cliniques et opportunités de recherche.',
-  },
-  opportunities: {
-    title: 'Opportunités académiques & cliniques',
-    subtitle:
-      'Stages, postes d’assistanat, bourses et appels à projets vérifiés pour étudiants et jeunes praticiens.',
-    filterAll: 'Toutes',
-    filterInternship: 'Stages & Internat',
-    filterJob: 'Postes & Assistanat',
-    filterResearch: 'Recherche & Bourses',
-    viewAll: 'Voir toutes les opportunités',
-    apply: 'Postuler',
-    deadline: 'Date limite',
-    postOpportunity: 'Publier une opportunité',
+    subtitle: 'Conçu spécifiquement pour le cursus médical, sans contenu non vérifié.',
+    showPoint: (n) => `Afficher le point ${n}`,
+    pillars: [
+      {
+        index: '01',
+        title: 'Parcours théorique, pratique & QCM',
+        subtitle:
+          'Cours structurés, démonstrations pratiques ciblées par année et QCM avec corrections argumentées pour ancrer chaque notion.',
+      },
+      {
+        index: '02',
+        title: 'Comptes et cours vérifiés',
+        subtitle:
+          'Chaque étudiant et enseignant est validé sur justificatif, et chaque cours est relu par un administrateur avant publication.',
+      },
+      {
+        index: '03',
+        title: 'Révisions & opportunités au même endroit',
+        subtitle:
+          'Vos cours, vos QCM et les opportunités de la communauté médicale réunis sur une seule plateforme.',
+      },
+    ],
   },
   teachers: {
     tag: 'Espace Enseignants & Praticiens',
     title: 'Partagez votre expertise médicale auprès de la prochaine génération',
-    desc: 'Créez des cours théoriques et pratiques, concevez des séries de QCM d’entraînement et diffusez vos opportunités de stage auprès d’étudiants motivés.',
+    desc: 'Créez des cours théoriques et pratiques, concevez des QCM d’entraînement et soumettez-les à la validation de l’équipe.',
     cta: 'Rejoindre l’équipe pédagogique',
-    showcasePrefix: 'Des praticiens d’excellence ',
-    showcaseSuffix: 'déjà engagés sur MedHQ',
-  },
-  testimonials: {
-    titlePrefix: 'Retours de la communauté ',
-    titleSuffix: 'étudiante et enseignante',
-  },
-  cta: {
-    title: 'Rejoignez l’espace d’apprentissage de référence en médecine',
-    subtitle:
-      'Accédez dès maintenant aux cours structurés, aux séries de QCM d’entraînement et aux opportunités académiques.',
-    button: 'Créer mon compte MedHQ',
+    signIn: 'Déjà inscrit ? Se connecter',
   },
 };
 
@@ -154,151 +232,119 @@ export const LANDING_STRINGS_AR: LandingTranslations = {
     title: 'تعلّم. تدرّب. وشارك معارفك الطبية.',
     titleParts: ['تعلّم.', 'تدرّب.', 'وشارك معارفك الطبية.'],
     subtitle:
-      'تجمع MedHQ بين طلاب الطب وأساتذته: تعلّم بالممارسة السريرية، وتدرّب مع بنك أسئلة QCM التفاعلي، وشارك خبراتك الأكاديمية.',
-    ctaLearn: 'ابدأ التعلم الآن',
-    ctaDiscover: 'اكتشف المنصة',
+      'تجمع MedHQ بين طلاب الطب وأساتذته: تابع دورات نظرية وتطبيقية، وتدرّب مع أسئلة QCM مصححة، وشارك خبراتك الأكاديمية.',
+    signUpStudent: 'التسجيل كطالب',
+    signUpTeacher: 'التسجيل كأستاذ',
+    haveAccount: 'لديك حساب بالفعل؟',
+    signIn: 'تسجيل الدخول',
+    videoLabel: 'فيديو تعريفي لمنصة MedHQ',
+    playVideo: 'تشغيل فيديو العرض',
+    pauseVideo: 'إيقاف فيديو العرض مؤقتاً',
   },
-  categories: {
-    titlePrefix: 'استكشف الدورات حسب ',
-    titleHighlight: 'التخصص أو الفئة الطبية',
-    subtitle:
-      'اختر تخصصاً للاطلاع على الوحدات التعليمية المتوفرة وبنك أسئلة التدريب التفاعلية المعتمدة.',
-    loading: 'جاري تحميل التخصصات الطبية...',
-    empty: 'لا توجد تخصصات متوفرة حالياً.',
-    retry: 'إعادة المحاولة',
-    modulesLabel: 'وحدات متوفرة',
-    qcmLabel: 'أسئلة تدريبية',
-    viewCategory: 'عرض التفاصيل',
-    modalNote:
-      'يتطلب الوصول الكامل إلى الدورات والأسئلة حساباً موثقاً من قبل الفريق الأكاديمي للجامعة.',
+  offers: {
+    titlePrefix: 'ما ستجده ',
+    titleHighlight: 'على MedHQ',
+    subtitle: 'بعد أن يقبل فريقنا حسابك، يصبح كل المحتوى متاحًا من فضائك.',
+    items: [
+      {
+        id: 'theory',
+        title: 'دورات نظرية',
+        subtitle: 'لكل السنوات',
+        description: 'فصول منظمة من فيديوهات ودعائم ومقالات وأسئلة QCM، يعدّها أساتذة موثقون.',
+      },
+      {
+        id: 'practice',
+        title: 'دورات تطبيقية',
+        subtitle: 'حسب سنتك الدراسية',
+        description: 'عروض وتقنيات موجهة، متاحة للطلاب ابتداءً من السنة المحددة في كل دورة.',
+      },
+      {
+        id: 'qcm',
+        title: 'بنك أسئلة QCM',
+        subtitle: 'النتيجة والتصحيح',
+        description:
+          'كل اختبار QCM في الدورات المنشورة متاح أيضًا بمفرده، مع نتيجتك وشرح كل إجابة.',
+      },
+      {
+        id: 'opportunities',
+        title: 'الفرص',
+        subtitle: 'يراجعها الفريق',
+        description: 'تربصات وملتقيات ووظائف ومهام ينشرها المجتمع ويتحقق منها الفريق قبل نشرها.',
+      },
+    ],
   },
   services: {
     titleLine1: 'خدمتان متكاملتان',
     titleLine2: 'في قلب MedHQ',
+    subtitle: 'منظومة مكرسة لتعليمك الطبي وتطوير مسارك السريري.',
     tabEducation: 'التعليم الطبي',
     tabCareer: 'المسار المهني والفرص',
-    ctaExploreCourses: 'استكشف الوحدات التعليمية',
-    ctaOpportunities: 'تصفح الفرص المتاحة',
+    items: [
+      {
+        slug: 'education',
+        indexLabel: '01',
+        title: 'التعليم الطبي',
+        subtitle: 'تعلّم وتدرّب بمنهجية',
+        description:
+          'تتمحور الدورات حول فئتين متكاملتين، نظرية وتطبيقية؛ والدورات التطبيقية مخصصة لطلاب السنة المطلوبة.',
+        imageUrl: EDUCATION_IMAGE,
+        imageAlt: 'أستاذة وطلاب طب حول دعامة سريرية',
+        note: 'دورات نظرية وتطبيقية وأسئلة QCM مصححة، مع متابعة تقدمك.',
+        cta: 'ابدأ التعلم الآن',
+        points: [
+          { title: 'جانب نظري منظم', description: 'فصول ودروس يعدّها أساتذة موثقون.' },
+          { title: 'جانب تطبيقي', description: 'عروض موجهة حسب سنتك الدراسية.' },
+          { title: 'أسئلة QCM مصححة', description: 'نتيجة فورية وشرح لكل إجابة.' },
+          { title: 'استأنف من حيث توقفت', description: 'يُحفظ تقدمك درسًا بدرس.' },
+        ],
+      },
+      {
+        slug: 'carriere',
+        indexLabel: '02',
+        title: 'المسار المهني',
+        subtitle: 'تربصات وملتقيات ووظائف',
+        description: 'ينشر الطلاب والأساتذة المقبولون الفرص، ويراجع مشرف كل إعلان قبل ظهوره.',
+        imageUrl: CAREER_IMAGE,
+        imageAlt: 'مركز استشفائي جامعي مخصص للتربصات والبحث السريري',
+        note: 'الفرص متاحة للأعضاء المسجلين.',
+        cta: 'إنشاء حسابي',
+        points: [
+          { title: 'تربصات', description: 'عروض تربص يشاركها المجتمع.' },
+          { title: 'ملتقيات', description: 'تكوينات وفعاليات لا تفوّتها.' },
+          { title: 'وظائف ومهام', description: 'مناصب ومهام حرة في المجال الطبي.' },
+          { title: 'إعلانات موثقة', description: 'يوافق الفريق على كل إعلان قبل نشره.' },
+        ],
+      },
+    ],
   },
   why: {
-    tag: 'الدقة الأكاديمية والأثر السريري',
     title: 'ما يميز MedHQ',
-    step1Title: 'بيداغوجيا طبية مزدوجة',
-    step1Desc:
-      'ربط منهجي دقيق بين الأسس النظرية والعروض السريرية التطبيقية الملائمة لمستوى كل دفعة جامعية.',
-    step2Title: 'تدقيق ومراجعة من أساتذة استشفائيين',
-    step2Desc:
-      'كل محتوى تدريبي وحالة سريرية وبنك أسئلة مراجعة يخضع لتدقيق أساتذة استشفائيين ممارسين ومعتمدين.',
-    step3Title: 'منظومة أكاديمية متكاملة',
-    step3Desc:
-      'من التحضير للامتحانات الجامعية وحتى التقدم للتربصات السريرية والوظائف والمشاريع البحثية المرموقة.',
-  },
-  opportunities: {
-    title: 'الفرص الأكاديمية والسريرية',
-    subtitle:
-      'تربصات، وظائف مساعدين، منح ومشاريع بحثية موثوقة لطلاب الطب والأطباء المقيمين والشباب.',
-    filterAll: 'الكل',
-    filterInternship: 'تربصات وإقامة',
-    filterJob: 'وظائف ومساعدين',
-    filterResearch: 'أبحاث ومنح',
-    viewAll: 'عرض كافة الفرص',
-    apply: 'تقديم طلب',
-    deadline: 'آخر أجل',
-    postOpportunity: 'نشر فرصة',
+    subtitle: 'مُصممة خصيصاً للمسار الأكاديمي الطبي، بدون محتوى غير موثق.',
+    showPoint: (n) => `عرض النقطة ${n}`,
+    pillars: [
+      {
+        index: '01',
+        title: 'مسارات نظرية وتطبيقية وأسئلة QCM',
+        subtitle:
+          'دورات منظمة، وعروض تطبيقية موجهة حسب السنة، وأسئلة QCM بتصحيح مفصل لترسيخ المفاهيم.',
+      },
+      {
+        index: '02',
+        title: 'حسابات ودورات موثقة',
+        subtitle: 'يُقبل كل طالب وأستاذ بعد التحقق من وثائقه، ويراجع مشرف كل دورة قبل نشرها.',
+      },
+      {
+        index: '03',
+        title: 'المراجعة والفرص في مكان واحد',
+        subtitle: 'دوراتك وأسئلتك وفرص المجتمع الطبي مجتمعة في منصة واحدة.',
+      },
+    ],
   },
   teachers: {
     tag: 'فضاء الأساتذة والممارسين',
-    title: 'شارك خبرتك الطبية الأكاديمية مع أطباء الغد',
-    desc: 'أنشئ دورات نظرية وتطبيقية تفاعلية، وصمم بنوك أسئلة تدريبية، وانشر فرص التربص الميداني للطلاب الطموحين.',
+    title: 'شارك خبرتك الطبية مع أطباء الغد',
+    desc: 'أنشئ دورات نظرية وتطبيقية، وصمم أسئلة QCM تدريبية، وقدّمها لمراجعة الفريق.',
     cta: 'الانضمام إلى هيئة التدريس',
-    showcasePrefix: 'نخبة من الأطباء والأساتذة ',
-    showcaseSuffix: 'المنضمين إلى MedHQ',
-  },
-  testimonials: {
-    titlePrefix: 'آراء مجتمع ',
-    titleSuffix: 'الطلاب والأساتذة',
-  },
-  cta: {
-    title: 'انضم إلى المنصة الرائدة في تعليم وتطوير الطب',
-    subtitle:
-      'احصل الآن على دورات سريرية منظمة، وبنوك أسئلة تدريبية متكاملة، وفرص أكاديمية واعدة.',
-    button: 'إنشاء حساب MedHQ مجاناً',
+    signIn: 'لديك حساب بالفعل؟ تسجيل الدخول',
   },
 };
-
-const ARABIC_CATEGORIES_MAP: Record<string, { title: string; subtitle: string; description: string }> = {
-  cardiologie: {
-    title: 'أمراض القلب والأوعية الدموية',
-    subtitle: 'تخصص سريري',
-    description: 'قراءة تخطيط القلب الكهربائي (ECG)، والتكفل بالمتلازمات التاجية، واعتلال الصمامات وحالات سريرية تدرجية.',
-  },
-  neurologie: {
-    title: 'طب الأعصاب السريري',
-    subtitle: 'تخصص سريري',
-    description: 'السيميولوجيا العصبية، طوارئ الأوعية الدماغية، التصوير الدماغي والاستدلال التشخيصي المتقدم.',
-  },
-  pharmacologie: {
-    title: 'علم الأدوية والعلاج',
-    subtitle: 'العلوم الصيدلانية',
-    description: 'آليات التأثير، التداخلات الدوائية، الجرعات الاستشفائية وبروتوكولات الوصفات الطبية الدقيقة.',
-  },
-  'urgences-reanimation': {
-    title: 'طب الطوارئ والإنعاش',
-    subtitle: 'العناية المركزة',
-    description: 'أشجار اتخاذ القرار في الحالات الحادة، غازات الدم، الديناميكا الدموية ومحاكاة المناوبات المستعجلة.',
-  },
-  pediatrie: {
-    title: 'طب الأطفال وحديثي الولادة',
-    subtitle: 'تخصص سريري',
-    description: 'تطور ونمو الطفل، الأمراض المعدية لدى الأطفال والإجراءات الفورية في الحالات المستعجلة.',
-  },
-  pneumologie: {
-    title: 'أمراض الصدر والجهاز التنفسي',
-    subtitle: 'تخصص سريري',
-    description: 'الفحوص الوظيفية التنفسية، القصور التنفسي الحاد، الربو ومرض الانسداد الرئوي المزمن.',
-  },
-  'imagerie-medicale': {
-    title: 'التصوير الطبي والأشعة',
-    subtitle: 'التشخيص السريري',
-    description: 'القراءة المنهجية للأشعة السينية للصدر، والأشعة المقطعية والرنين المغناطيسي المدمج في الملفات السريرية.',
-  },
-};
-
-export function localizeCategories(categories: MedicalCategory[], isAr: boolean): MedicalCategory[] {
-  if (!isAr) return categories;
-  return categories.map((cat) => {
-    const translation = ARABIC_CATEGORIES_MAP[cat.slug];
-    if (!translation) return cat;
-    return {
-      ...cat,
-      title: translation.title,
-      subtitle: translation.subtitle,
-      description: translation.description,
-    };
-  });
-}
-
-export function localizeServices(services: ServicePillar[], isAr: boolean): ServicePillar[] {
-  if (!isAr) return services;
-  return services.map((s) => {
-    if (s.slug === 'education') {
-      return {
-        ...s,
-        title: 'التعليم الطبي',
-        subtitle: 'تعلّم وتدرّب بمنهجية سريرية دقيقة',
-        description:
-          'تتمحور الدورات حول جانبين متكاملين — نظري وعملي — مع عروض توضيحية موجهة بدقة حسب سنة وتخصص الطلاب.',
-      };
-    }
-    if (s.slug === 'carriere') {
-      return {
-        ...s,
-        title: 'المسار المهني',
-        subtitle: 'انطلق في مسارك الاستشفائي الجامعي بثقة',
-        description:
-          'استفد من شبكة حصرية من الفرص الموثوقة: تربصات سريرية متميزة، مناصب إقامة ومساعدين، مشاريع بحثية ومنح أكاديمية.',
-      };
-    }
-    return s;
-  });
-}

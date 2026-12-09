@@ -94,7 +94,7 @@ export const QcmResults: React.FC<QcmResultsProps> = ({ questions, result, onRet
               </Badge>
             </div>
             {question && (
-              <p className="whitespace-pre-line text-sm font-semibold leading-relaxed text-ink-primary">
+              <p dir="auto" className="whitespace-pre-line text-sm font-semibold leading-relaxed text-ink-primary">
                 {question.text}
               </p>
             )}
@@ -112,7 +112,9 @@ export const QcmResults: React.FC<QcmResultsProps> = ({ questions, result, onRet
                     key={option.id}
                     className={`flex flex-col gap-1 rounded-[var(--radius-md)] border px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between ${tone}`}
                   >
-                    <span className="whitespace-pre-line text-ink-primary">{option.text}</span>
+                    <span dir="auto" className="whitespace-pre-line text-ink-primary">
+                      {option.text}
+                    </span>
                     <span className="flex shrink-0 flex-wrap gap-1">
                       {isExpected && <Badge variant="success">{t.expected}</Badge>}
                       {isSelected && (
@@ -126,7 +128,9 @@ export const QcmResults: React.FC<QcmResultsProps> = ({ questions, result, onRet
             {graded.explanation && (
               <div className="rounded-[var(--radius-md)] bg-surface-secondary px-3 py-2 text-sm text-ink-secondary">
                 <span className="block text-xs font-semibold text-ink-muted">{t.explanation}</span>
-                <span className="whitespace-pre-line">{graded.explanation}</span>
+                <span dir="auto" className="block whitespace-pre-line">
+                  {graded.explanation}
+                </span>
               </div>
             )}
           </Card>

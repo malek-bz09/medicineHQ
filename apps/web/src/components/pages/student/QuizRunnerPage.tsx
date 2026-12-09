@@ -1,28 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
-import type { QcmAttemptInput, QcmAttemptResult } from '@mhq/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocale } from 'next-intl';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowsClockwiseIcon,
   LockSimpleIcon,
-  TrophyIcon,
 } from '@phosphor-icons/react';
 import { StudentShell } from '@/components/layout';
-import { QcmPlayer } from '@/components/qcm/QcmPlayer';
-import { QcmResults } from '@/components/qcm/QcmResults';
+import { QcmLessonRunner } from '@/components/qcm/QcmLessonRunner';
 import { Alert, Button, Card } from '@/components/ui';
 import { Link } from '@/i18n/navigation';
 import {
   ApiClientError,
   enrollForQcm,
-  getQcmAttempts,
   getQcmCourseLink,
   getQcmLesson,
-  submitQcmAttempt,
 } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -35,12 +30,6 @@ const STRINGS = {
     myAccount: 'Voir mon compte',
     retry: 'Réessayer',
     loadError: 'Impossible de charger ce QCM.',
-    bestScore: 'Meilleur score :',
-    attempts: (count: number) => (count > 1 ? `${count} tentatives` : `${count} tentative`),
-    score: (score: number, total: number) => `${score} / ${total}`,
-    emptyQcm: 'Ce QCM ne contient encore aucune question.',
-    staleHint: 'Le QCM a peut-être été modifié entre-temps. Rechargez-le puis réessayez.',
-    reload: 'Recharger le QCM',
     locked: {
       ACCOUNT_PENDING: {
         title: 'Compte en cours de validation',
@@ -76,12 +65,6 @@ const STRINGS = {
     myAccount: 'عرض حسابي',
     retry: 'إعادة المحاولة',
     loadError: 'تعذر تحميل هذا الاختبار.',
-    bestScore: 'أفضل نتيجة:',
-    attempts: (count: number) => `${count} محاولات`,
-    score: (score: number, total: number) => `${score} / ${total}`,
-    emptyQcm: 'لا يحتوي هذا الاختبار على أي سؤال بعد.',
-    staleHint: 'ربما تم تعديل الاختبار في الأثناء. أعد تحميله ثم حاول مجدداً.',
-    reload: 'إعادة تحميل الاختبار',
     locked: {
       ACCOUNT_PENDING: {
         title: 'الحساب قيد المراجعة',
@@ -154,10 +137,6 @@ export const QuizRunnerPage: React.FC<QuizRunnerPageProps> = ({ lessonId, course
   const t = STRINGS[locale === 'ar' ? 'ar' : 'fr'];
   const queryClient = useQueryClient();
 
-  const [result, setResult] = useState<QcmAttemptResult | null>(null);
-  // Bumped on "retake" so the player remounts with empty answers.
-  const [round, setRound] = useState(0);
-
   const lessonQuery = useQuery({
     queryKey: queryKeys.lesson(lessonId),
     queryFn: async () => {
@@ -184,43 +163,8 @@ export const QuizRunnerPage: React.FC<QuizRunnerPageProps> = ({ lessonId, course
     enabled: Boolean(lesson),
   });
 
-  const attemptsQuery = useQuery({
-    queryKey: queryKeys.qcmAttempts(lessonId),
-    queryFn: () => getQcmAttempts(lessonId),
-    enabled: Boolean(lesson),
-  });
-
-  const submitMutation = useMutation({
-    mutationFn: (input: QcmAttemptInput) => submitQcmAttempt(lessonId, input),
-    onSuccess: (graded) => {
-      setResult(graded);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.qcmAttempts(lessonId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.enrollments });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.continueLearning });
-      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
-    },
-  });
-
-  const retake = () => {
-    setResult(null);
-    submitMutation.reset();
-    setRound((value) => value + 1);
-    // Refresh the best score shown above the player.
-    void queryClient.invalidateQueries({ queryKey: queryKeys.lesson(lessonId), exact: true });
-  };
-
-  const reload = () => {
-    setResult(null);
-    submitMutation.reset();
-    setRound((value) => value + 1);
-    void lessonQuery.refetch();
-  };
-
   const courseLink = courseLinkQuery.data ?? null;
-  const attempts = attemptsQuery.data ?? [];
   const lockedCode = lessonQuery.isError ? lockedCodeOf(lessonQuery.error) : null;
-  const submitErrorCode =
-    submitMutation.error instanceof ApiClientError ? submitMutation.error.code : null;
 
   const headerAction = courseLink ? (
     <Link
@@ -296,41 +240,8 @@ export const QuizRunnerPage: React.FC<QuizRunnerPageProps> = ({ lessonId, course
         </Alert>
       );
     }
-  } else if (!lesson || lesson.questions.length === 0) {
-    body = (
-      <Card variant="layered" padding="lg" className="text-center">
-        <p className="text-sm text-ink-secondary">{t.emptyQcm}</p>
-      </Card>
-    );
-  } else if (result) {
-    body = <QcmResults questions={lesson.questions} result={result} onRetry={retake} />;
   } else {
-    body = (
-      <div className="flex flex-col gap-[var(--space-4)]">
-        {submitErrorCode === 'VALIDATION' && (
-          <Alert
-            variant="warning"
-            title={t.staleHint}
-            action={
-              <Button variant="outline" size="sm" onClick={reload}>
-                {t.reload}
-              </Button>
-            }
-          />
-        )}
-        <QcmPlayer
-          key={round}
-          questions={lesson.questions}
-          onSubmit={(input) => submitMutation.mutate(input)}
-          isSubmitting={submitMutation.isPending}
-          submitError={
-            submitMutation.isError && submitErrorCode !== 'VALIDATION'
-              ? submitMutation.error.message
-              : null
-          }
-        />
-      </div>
-    );
+    body = <QcmLessonRunner lesson={lessonQuery.data} onReload={() => void lessonQuery.refetch()} />;
   }
 
   return (
@@ -342,18 +253,6 @@ export const QuizRunnerPage: React.FC<QuizRunnerPageProps> = ({ lessonId, course
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-[var(--space-4)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {backLink}
-          {lesson && (lesson.bestScore || attempts.length > 0) && (
-            <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted tabular-nums">
-              {lesson.bestScore && (
-                <span className="inline-flex items-center gap-1 font-semibold text-brand-navy">
-                  <TrophyIcon className="h-4 w-4 text-brand-azure" aria-hidden="true" />
-                  {t.bestScore}
-                  {t.score(lesson.bestScore.score, lesson.bestScore.total)}
-                </span>
-              )}
-              {attempts.length > 0 && <span>{t.attempts(attempts.length)}</span>}
-            </div>
-          )}
         </div>
         {body}
       </div>

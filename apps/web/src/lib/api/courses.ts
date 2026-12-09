@@ -2,10 +2,13 @@ import type {
   CourseCard as ApiCourseCard,
   CourseDetail as ApiCourseDetail,
   CourseList as ApiCourseList,
+  CourseListQuery,
   Enrollment as ApiEnrollment,
   EnrollmentResult,
   Field as ApiField,
+  TeacherProfile,
 } from '@mhq/contracts';
+import { api } from '@/lib/api';
 import { apiRequest, USE_MOCKS } from '@/services/apiClient';
 import { API_ENDPOINTS } from '@/services/endpoints';
 import { mapApiCourse } from './courseMappers';
@@ -535,4 +538,35 @@ export async function getStudentQuestions(): Promise<StudentQuestionItem[]> {
   });
 
   return allItems;
+}
+
+// Real-API helpers (C-40): they use the `api` wrapper, so callers get an
+// `ApiClientError` with the `ErrorCode`.
+
+/** Catalogue page size (`GET /courses`). */
+export const CATALOGUE_PAGE_SIZE = 12;
+
+/** GET /fields: the field filter (public reference list). */
+export async function getFields(): Promise<ApiField[]> {
+  return api<ApiField[]>('/fields');
+}
+
+/** GET /courses with the API's own filters and pagination (spec §6 Catalogue). */
+export async function listCatalogueCourses(query: Partial<CourseListQuery>): Promise<ApiCourseList> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+  }
+  const search = params.toString();
+  return api<ApiCourseList>(`/courses${search ? `?${search}` : ''}`);
+}
+
+/** GET /courses/:slug: detail, curriculum and the viewer's `canAccess` / `lockedReason`. */
+export async function getCourseDetail(slug: string): Promise<ApiCourseDetail> {
+  return api<ApiCourseDetail>(`/courses/${encodeURIComponent(slug)}`);
+}
+
+/** GET /teachers/:id: public profile and published courses (404 `NOT_FOUND` otherwise, D-12). */
+export async function getTeacherProfile(id: string): Promise<TeacherProfile> {
+  return api<TeacherProfile>(`/teachers/${encodeURIComponent(id)}`);
 }

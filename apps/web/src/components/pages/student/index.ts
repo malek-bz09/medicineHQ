@@ -7,4 +7,3 @@ export * from './ProfilePage';
 export * from './QuizBankPage';
 export * from './QuizRunnerPage';
 export * from './SettingsPage';
-export * from './QuestionsPage';

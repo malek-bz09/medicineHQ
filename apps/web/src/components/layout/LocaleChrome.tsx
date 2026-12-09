@@ -5,8 +5,20 @@ import { usePathname } from '@/i18n/navigation';
 
 const SHELL_PREFIXES = ['/admin', '/courses', '/learn', '/opportunities', '/questions', '/teach'];
 
+// Auth pages and the onboarding form render their own branded header
+// (`AuthLayout`, `DashboardLayout` or the page itself).
+const AUTH_PATHS = [
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/onboarding',
+  '/onboarding/suspended',
+];
+
 function hasDedicatedNavigation(path: string): boolean {
-  if (path === '/me' || path === '/account' || path === '/qcm') {
+  if (path === '/me' || path === '/account' || path === '/qcm' || AUTH_PATHS.includes(path)) {
     return true;
   }
 

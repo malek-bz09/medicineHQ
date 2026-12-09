@@ -12,7 +12,6 @@ import {
   ExamIcon,
   FirstAidKitIcon,
   PlayIcon,
-  QuestionIcon,
 } from '@phosphor-icons/react';
 import { StudentShell } from '@/components/layout';
 import {
@@ -38,7 +37,7 @@ import {
 } from '@/lib/api/myLearning';
 import { queryKeys } from '@/lib/query-keys';
 
-type ShortcutId = 'courses' | 'qcm' | 'opportunities' | 'questions';
+type ShortcutId = 'courses' | 'qcm' | 'opportunities';
 
 const STRINGS = {
   fr: {
@@ -56,10 +55,6 @@ const STRINGS = {
       opportunities: {
         label: 'Opportunités & Stages',
         desc: 'Offres hospitalières, gardes et thèses',
-      },
-      questions: {
-        label: 'Mes questions médicales',
-        desc: 'Posez vos questions et consultez les réponses',
       },
     },
     errorTitle: 'Chargement impossible',
@@ -92,7 +87,6 @@ const STRINGS = {
         label: 'الفرص والتدريب',
         desc: 'عروض المستشفيات والتدريبات والأطروحات',
       },
-      questions: { label: 'أسئلتي الطبية', desc: 'اطرح استفساراتك وتابع إجابات الأساتذة' },
     },
     errorTitle: 'تعذر التحميل',
     errorBody: 'تعذر تحميل دوراتك حالياً.',
@@ -123,7 +117,6 @@ const SHORTCUTS: {
   { id: 'courses', icon: BookOpenIcon, to: '/courses', backdrop: 'helix' },
   { id: 'qcm', icon: ExamIcon, to: '/qcm', backdrop: 'pulse' },
   { id: 'opportunities', icon: FirstAidKitIcon, to: '/opportunities', backdrop: 'rings' },
-  { id: 'questions', icon: QuestionIcon, to: '/questions', backdrop: 'molecules' },
 ];
 
 /** `/learn` (spec §9): Continue learning card and the viewer's enrolled courses with progress. */
@@ -164,7 +157,7 @@ export const MyLearningPage: React.FC = () => {
     >
       <div className="flex flex-col gap-[var(--space-6)] sm:gap-[var(--space-8)]">
         <section aria-label={t.quickAccess}>
-          <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-3">
             {SHORTCUTS.map((item, idx) => {
               const Icon = item.icon;
               const strings = t.shortcuts[item.id];

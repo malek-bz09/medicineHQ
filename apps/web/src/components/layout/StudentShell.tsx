@@ -12,7 +12,6 @@ import {
   GearSixIcon,
   HouseIcon,
   ListBulletsIcon,
-  QuestionIcon,
   SidebarSimpleIcon,
   SignOutIcon,
   StethoscopeIcon,
@@ -90,14 +89,6 @@ const STUDENT_MOBILE_NAV_ITEMS: NavItem[] = [
     to: '/opportunities',
     matchPrefixes: ['/opportunities'],
     icon: FirstAidKitIcon,
-  },
-  {
-    id: 'questions',
-    label: 'Questions',
-    mobileLabel: 'Questions',
-    to: '/questions',
-    matchPrefixes: ['/questions'],
-    icon: QuestionIcon,
   },
 ];
 

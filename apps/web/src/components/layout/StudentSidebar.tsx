@@ -8,7 +8,6 @@ import {
   ExamIcon,
   FirstAidKitIcon,
   HouseIcon,
-  QuestionIcon,
   SignOutIcon,
   UserIcon,
   type IconWeight,
@@ -63,14 +62,6 @@ export const STUDENT_SIDEBAR_ITEMS: StudentNavItem[] = [
     to: '/opportunities',
     matchPrefixes: ['/opportunities'],
     icon: FirstAidKitIcon,
-  },
-  {
-    id: 'questions',
-    labelFr: 'Mes questions',
-    labelAr: 'أسئلتي',
-    to: '/questions',
-    matchPrefixes: ['/questions'],
-    icon: QuestionIcon,
   },
   {
     id: 'profile',

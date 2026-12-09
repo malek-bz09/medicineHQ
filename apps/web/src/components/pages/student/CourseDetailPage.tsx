@@ -342,14 +342,14 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
             )}
           </div>
 
-          <h1 className="mt-2 text-xl sm:text-2xl @xl:text-3xl font-bold leading-tight text-ink-primary">
+          <h1 dir="auto" className="mt-2 text-xl sm:text-2xl @xl:text-3xl font-bold leading-tight text-ink-primary">
             {course.title}
           </h1>
           {course.subtitle && course.subtitle !== course.description && (
             <p className="mt-2 text-sm sm:text-base text-ink-secondary">{course.subtitle}</p>
           )}
           {course.description && (
-            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
+            <p dir="auto" className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
               {course.description}
             </p>
           )}
@@ -361,9 +361,20 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
               size="md"
             />
             <div className="min-w-0">
-              {course.teacherName && (
-                <p className="text-sm font-bold text-ink-primary">{course.teacherName}</p>
-              )}
+              {course.teacherName &&
+                (course.teacherId && !USE_MOCKS ? (
+                  <Link
+                    to={`/teachers/${encodeURIComponent(course.teacherId)}`}
+                    dir="auto"
+                    className="text-sm font-bold text-ink-primary hover:text-brand-azure hover:underline"
+                  >
+                    {course.teacherName}
+                  </Link>
+                ) : (
+                  <p dir="auto" className="text-sm font-bold text-ink-primary">
+                    {course.teacherName}
+                  </p>
+                ))}
               {(course.teacherTitle || course.teacherInstitution || course.specialty) && (
                 <p className="text-xs text-ink-muted">
                   {[course.teacherTitle, course.teacherInstitution, course.specialty]

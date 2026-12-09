@@ -486,60 +486,6 @@ export async function askCourseQuestion(payload: {
   return entry;
 }
 
-export interface StudentQuestionItem {
-  id: string;
-  courseId: string;
-  courseTitle: string;
-  courseSpecialty?: string;
-  lessonId?: string;
-  lessonTitle?: string;
-  question: string;
-  askedAt: string;
-  status: 'waiting' | 'answered';
-  answer?: {
-    responderName: string;
-    responderRole: string;
-    content: string;
-    answeredAt: string;
-  };
-  isDemo?: boolean;
-}
-
-export async function getStudentQuestions(): Promise<StudentQuestionItem[]> {
-  await mockDelay(150);
-  const courses = loadStoredCourses();
-  const allItems: StudentQuestionItem[] = [];
-
-  courses.forEach((course) => {
-    const questions = loadStoredCourseQuestions(course.id);
-    questions.forEach((q) => {
-      let lessonTitle: string | undefined;
-      if (q.lessonId) {
-        course.modules.forEach((mod) => {
-          const les = mod.lessons.find((l) => l.id === q.lessonId);
-          if (les) lessonTitle = les.title;
-        });
-      }
-
-      allItems.push({
-        id: q.id,
-        courseId: course.id,
-        courseTitle: course.title,
-        courseSpecialty: course.specialty,
-        lessonId: q.lessonId,
-        lessonTitle,
-        question: q.question,
-        askedAt: q.askedAt || 'Récemment',
-        status: q.answer ? 'answered' : 'waiting',
-        answer: q.answer,
-        isDemo: true,
-      });
-    });
-  });
-
-  return allItems;
-}
-
 // Real-API helpers (C-40): they use the `api` wrapper, so callers get an
 // `ApiClientError` with the `ErrorCode`.
 

@@ -27,6 +27,7 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     overview: 'Vue d’ensemble',
     creators: 'Comptes créateurs',
     students: 'Comptes étudiants',
+    account: 'Détail du compte',
     courses: 'Revue des cours',
     import: 'Import playlist',
     opportunities: 'Opportunités',
@@ -39,6 +40,7 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     overview: 'نظرة عامة',
     creators: 'حسابات المنشئين',
     students: 'حسابات الطلاب',
+    account: 'تفاصيل الحساب',
     courses: 'مراجعة الدورات',
     import: 'استيراد قائمة تشغيل',
     opportunities: 'الفرص',
@@ -121,7 +123,8 @@ export function AdminDashboardPage() {
       ),
     [permissions, superAdmin],
   );
-  const heading = t(activeSection);
+  // Student and teacher details share /admin/accounts/<id>: a neutral title fits both.
+  const heading = detailAccountId ? t('account') : t(activeSection);
 
   // Accounts are counted for students and teachers together, so no per-role badge.
   const stats = statsQuery.data;
@@ -150,7 +153,9 @@ export function AdminDashboardPage() {
       navItems={visibleNav}
       badges={navBadges}
       sectionTitle={isHeaderless ? undefined : heading}
-      sectionSubtitle={isHeaderless ? undefined : SECTION_SUBTITLES[locale][activeSection]}
+      sectionSubtitle={
+        isHeaderless || detailAccountId ? undefined : SECTION_SUBTITLES[locale][activeSection]
+      }
     >
       {!allowed ? (
         <Card variant="default" padding="lg">

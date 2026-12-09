@@ -452,9 +452,13 @@ export const authService = {
       };
     }
 
+    // Without redirectTo the emailed link has an empty callbackURL and Better
+    // Auth sends the user to its own error page instead of our reset form.
+    const locale =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/ar') ? 'ar' : 'fr';
     await apiRequest<void>(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, {
       method: 'POST',
-      body: { email: payload.email },
+      body: { email: payload.email, redirectTo: `/${locale}/reset-password` },
     });
 
     return {

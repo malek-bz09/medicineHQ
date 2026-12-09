@@ -4,16 +4,9 @@ import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import {
-  BookBookmarkIcon,
   BookOpenIcon,
-  BroadcastIcon,
-  ChatCircleTextIcon,
-  ExamIcon,
+  PlusCircleIcon,
   SignOutIcon,
-  SquaresFourIcon,
-  StethoscopeIcon,
-  WalletIcon,
-  WrenchIcon,
   type IconWeight,
 } from '@phosphor-icons/react';
 import { MedHQLogo } from '@/components/ui';
@@ -31,16 +24,12 @@ function useUi() {
   return STRINGS[useLocale() === 'ar' ? 'ar' : 'fr'];
 }
 
-export type CreatorSectionId =
-  | 'overview'
-  | 'courses'
-  | 'live-sessions'
-  | 'questions'
-  | 'books'
-  | 'practical'
-  | 'professional'
-  | 'quizzes'
-  | 'revenue';
+/**
+ * Teacher workspace sections. Only the course builder is in scope (spec §1);
+ * the old demo sections (overview, live sessions, questions, publications,
+ * quizzes, revenue) were removed and their routes redirect to `/teach`.
+ */
+export type CreatorSectionId = 'courses' | 'new-course';
 
 export interface TeacherNavItem {
   id: CreatorSectionId;
@@ -54,98 +43,33 @@ export interface TeacherNavItem {
 
 export const TEACHER_NAV_ITEMS: TeacherNavItem[] = [
   {
-    id: 'overview',
-    labelFr: 'Vue d’ensemble',
-    labelAr: 'نظرة عامة',
-    mobileLabelFr: 'Aperçu',
-    mobileLabelAr: 'نظرة عامة',
-    to: '/teach',
-    icon: SquaresFourIcon,
-  },
-  {
     id: 'courses',
-    labelFr: 'Cours & Curriculum',
-    labelAr: 'الدورات والمناهج',
+    labelFr: 'Mes cours',
+    labelAr: 'دروسي',
     mobileLabelFr: 'Cours',
-    mobileLabelAr: 'الدورات',
-    to: '/teach/courses',
+    mobileLabelAr: 'الدروس',
+    to: '/teach',
     icon: BookOpenIcon,
   },
   {
-    id: 'quizzes',
-    labelFr: 'Créateur QCM',
-    labelAr: 'منشئ QCM',
-    mobileLabelFr: 'QCM',
-    mobileLabelAr: 'QCM',
-    to: '/teach/quizzes',
-    icon: ExamIcon,
-  },
-  {
-    id: 'live-sessions',
-    labelFr: 'Sessions Live',
-    labelAr: 'جلسات مباشرة',
-    mobileLabelFr: 'Live',
-    mobileLabelAr: 'مباشر',
-    to: '/teach/live-sessions',
-    icon: BroadcastIcon,
-  },
-  {
-    id: 'questions',
-    labelFr: 'Questions étudiants',
-    labelAr: 'أسئلة الطلاب',
-    mobileLabelFr: 'Questions',
-    mobileLabelAr: 'الأسئلة',
-    to: '/teach/questions',
-    icon: ChatCircleTextIcon,
-  },
-  {
-    id: 'books',
-    labelFr: 'Livres & Manuels',
-    labelAr: 'الكتب والمراجع',
-    mobileLabelFr: 'Livres',
-    mobileLabelAr: 'الكتب',
-    to: '/teach/books',
-    icon: BookBookmarkIcon,
-  },
-  {
-    id: 'practical',
-    labelFr: 'Formations pratiques',
-    labelAr: 'التدريبات العملية',
-    mobileLabelFr: 'Pratique',
-    mobileLabelAr: 'العملي',
-    to: '/teach/practical',
-    icon: WrenchIcon,
-  },
-  {
-    id: 'professional',
-    labelFr: 'Formations pro & DPC',
-    labelAr: 'التكوين المهني',
-    mobileLabelFr: 'Pro & DPC',
-    mobileLabelAr: 'المهني',
-    to: '/teach/professional',
-    icon: StethoscopeIcon,
-  },
-  {
-    id: 'revenue',
-    labelFr: 'Revenus & Virements',
-    labelAr: 'الأرباح والتحويلات',
-    mobileLabelFr: 'Revenus',
-    mobileLabelAr: 'الأرباح',
-    to: '/teach/revenue',
-    icon: WalletIcon,
+    id: 'new-course',
+    labelFr: 'Nouveau cours',
+    labelAr: 'درس جديد',
+    mobileLabelFr: 'Nouveau',
+    mobileLabelAr: 'جديد',
+    to: '/teach/courses/new',
+    icon: PlusCircleIcon,
   },
 ];
 
 export interface TeacherSidebarProps {
   activeSection: CreatorSectionId;
-  unansweredCount?: number;
   onExpandedChange: (expanded: boolean) => void;
   onSignOut: () => Promise<void>;
 }
 
 export const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
   activeSection,
-  unansweredCount = 0,
   onExpandedChange,
   onSignOut,
 }) => {
@@ -202,7 +126,6 @@ export const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
             const Icon = item.icon;
             const active = activeSection === item.id;
             const label = isAr ? item.labelAr : item.labelFr;
-            const badgeCount = item.id === 'questions' ? unansweredCount : 0;
 
             return (
               <Link
@@ -222,11 +145,6 @@ export const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                     weight={active ? 'bold' : 'regular'}
                     aria-hidden="true"
                   />
-                  {!isHovered && badgeCount > 0 && (
-                    <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-brand-azure text-[9px] font-bold text-white font-mono tabular-nums flex items-center justify-center">
-                      {badgeCount}
-                    </span>
-                  )}
                 </div>
 
                 <span
@@ -238,12 +156,6 @@ export const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                 >
                   {label}
                 </span>
-
-                {isHovered && badgeCount > 0 && (
-                  <span className="shrink-0 inline-flex min-w-[20px] h-5 items-center justify-center rounded-full bg-brand-azure px-1.5 text-[11px] font-bold text-white font-mono tabular-nums">
-                    {badgeCount}
-                  </span>
-                )}
               </Link>
             );
           })}

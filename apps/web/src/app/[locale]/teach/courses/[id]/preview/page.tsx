@@ -1,3 +1,11 @@
-import { ScaffoldPage } from '@/components/scaffold-page';
+import { redirect } from 'next/navigation';
 
-export default ScaffoldPage;
+// The teacher preview is on the cut list (out of scope for #28): open the builder.
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ locale: string; id: string }>;
+}) {
+  const { locale, id } = await params;
+  redirect(`/${locale}/teach/courses/${encodeURIComponent(id)}`);
+}

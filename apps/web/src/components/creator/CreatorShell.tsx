@@ -5,7 +5,6 @@ import { useLocale } from 'next-intl';
 import { Link, useNavigate } from '@/i18n/navigation';
 import {
   CaretDownIcon,
-  DotsThreeIcon,
   GearSixIcon,
   GraduationCapIcon,
   SignOutIcon,
@@ -22,11 +21,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/shadcn/dropdown-menu';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/shadcn/popover';
 import { useAuth } from '@/hooks/useAuth';
 import { USE_MOCKS } from '@/services/apiClient';
 import {
@@ -56,14 +50,12 @@ export type CreatorNavItem = {
   label: string;
   to: string;
   icon: TeacherNavItem['icon'];
-  badgeCount?: number;
 };
 
 export interface CreatorShellProps {
   activeSection: CreatorSectionId;
   sectionTitle?: string;
   sectionSubtitle?: string;
-  unansweredCount?: number;
   headerAction?: React.ReactNode;
   filterBar?: React.ReactNode;
   stickyHeader?: boolean;
@@ -71,18 +63,10 @@ export interface CreatorShellProps {
   children: React.ReactNode;
 }
 
-const MOBILE_PRIMARY_SECTION_IDS: CreatorSectionId[] = [
-  'overview',
-  'courses',
-  'quizzes',
-  'questions',
-];
-
 export const CreatorShell: React.FC<CreatorShellProps> = ({
   activeSection,
   sectionTitle,
   sectionSubtitle,
-  unansweredCount = 0,
   headerAction,
   filterBar,
   stickyHeader,
@@ -93,7 +77,6 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
   const { user, signOut, switchMockStatus } = useAuth();
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const [scrollDetected, setIsScrolled] = useState(false);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const locale = useLocale();
@@ -135,16 +118,6 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
     await signOut();
     navigate('/', { replace: true });
   };
-
-  const primaryMobileItems = TEACHER_NAV_ITEMS.filter((item) =>
-    MOBILE_PRIMARY_SECTION_IDS.includes(item.id)
-  );
-  const overflowMobileItems = TEACHER_NAV_ITEMS.filter(
-    (item) => !MOBILE_PRIMARY_SECTION_IDS.includes(item.id)
-  );
-  const isOverflowSectionActive = overflowMobileItems.some(
-    (item) => item.id === activeSection
-  );
 
   const renderAvatarMenu = (compact = false) => (
     <DropdownMenu>
@@ -219,7 +192,6 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
       {/* Desktop & Tablet Fixed Hover-Expandable Sidebar — exact match to StudentSidebar */}
       <TeacherSidebar
         activeSection={activeSection}
-        unansweredCount={unansweredCount}
         onExpandedChange={setIsSidebarExpanded}
         onSignOut={handleSignOut}
       />
@@ -322,12 +294,11 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
         aria-label={isAr ? 'تنقل الهاتف للأستاذ' : 'Navigation mobile enseignant'}
         className="md:hidden fixed bottom-3 left-3 right-3 z-40 rounded-[var(--radius-lg)] bg-[var(--color-sidebar)] border border-white/15 shadow-[var(--shadow-elevated)] px-[var(--space-2)] py-[var(--space-1)]"
       >
-        <div className="grid grid-cols-5 items-center gap-1">
-          {primaryMobileItems.map((item) => {
+        <div className="grid grid-cols-2 items-center gap-1">
+          {TEACHER_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
             const label = isAr ? item.mobileLabelAr : item.mobileLabelFr;
-            const badgeCount = item.id === 'questions' ? unansweredCount : 0;
 
             return (
               <Link
@@ -347,11 +318,6 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
                     weight={active ? 'bold' : 'regular'}
                     aria-hidden="true"
                   />
-                  {badgeCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-brand-azure text-[9px] font-bold text-white font-mono tabular-nums flex items-center justify-center">
-                      {badgeCount}
-                    </span>
-                  )}
                 </div>
                 <span className="text-[10px] font-medium whitespace-nowrap">
                   {label}
@@ -360,73 +326,6 @@ export const CreatorShell: React.FC<CreatorShellProps> = ({
             );
           })}
 
-          {/* Overflow Menu for Remaining Teacher Sections */}
-          <Popover open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-expanded={moreMenuOpen}
-                aria-label={isAr ? 'أقسام أخرى للأستاذ' : 'Autres sections enseignant'}
-                className={[
-                  'flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-[var(--radius-md)] origami-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
-                  isOverflowSectionActive
-                    ? 'bg-white/20 text-white font-semibold'
-                    : 'text-white/85 hover:bg-white/15 hover:text-white',
-                ].join(' ')}
-              >
-                <DotsThreeIcon
-                  className="h-5 w-5 text-white"
-                  weight="bold"
-                  aria-hidden="true"
-                />
-                <span className="text-[10px] font-medium whitespace-nowrap">
-                  {isAr ? 'المزيد' : 'Plus'}
-                </span>
-              </button>
-            </PopoverTrigger>
-
-            <PopoverContent
-              side="top"
-              align="end"
-              sideOffset={12}
-              className="w-[min(250px,calc(100vw-1.5rem))] p-2 z-50"
-            >
-              <div className="flex flex-col gap-1">
-                {overflowMobileItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeSection === item.id;
-                  const label = isAr ? item.labelAr : item.labelFr;
-
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setMoreMenuOpen(false);
-                        navigate(item.to);
-                      }}
-                      className={[
-                        'flex items-center gap-2.5 w-full px-3 py-2.5 rounded-[var(--radius-sm)] text-xs font-semibold text-left rtl:text-right origami-transition cursor-pointer',
-                        active
-                          ? 'bg-brand-azure/12 text-brand-navy'
-                          : 'text-ink-secondary hover:bg-surface-secondary hover:text-brand-navy',
-                      ].join(' ')}
-                    >
-                      <Icon
-                        className={[
-                          'h-4 w-4 shrink-0',
-                          active ? 'text-brand-azure' : 'text-ink-muted',
-                        ].join(' ')}
-                        weight={active ? 'bold' : 'regular'}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </PopoverContent>
-          </Popover>
         </div>
       </nav>
     </div>

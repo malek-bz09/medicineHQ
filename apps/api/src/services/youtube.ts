@@ -16,7 +16,16 @@ export type PlaylistVideo = {
   privacyStatus?: string;
 };
 
-export type PlaylistInfo = { title: string; description: string };
+/** `channelId` is null when YouTube left it out (never for a real playlist). */
+export type PlaylistInfo = { title: string; description: string; channelId: string | null };
+
+/** One playlist of a channel, as listed for the admin import picker. */
+export type ChannelPlaylist = {
+  id: string;
+  title: string;
+  videoCount: number;
+  thumbnailUrl: string | null;
+};
 
 export interface YoutubeClient {
   /** The playlist's own title and description; null when it does not exist. */
@@ -25,6 +34,8 @@ export interface YoutubeClient {
   listPlaylistItems(playlistId: string): Promise<PlaylistVideo[]>;
   /** Duration in seconds per video id; private and deleted videos are absent. */
   getVideoDurations(videoIds: string[]): Promise<Map<string, number>>;
+  /** Every public playlist of a channel (all pages), in YouTube's order. */
+  listChannelPlaylists(channelId: string): Promise<ChannelPlaylist[]>;
 }
 
 /** An upstream YouTube failure. The message never contains the key or a URL. */
@@ -101,7 +112,16 @@ const MAX_PAGES = 100;
 type FetchLike = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
 
 type ApiItems<T> = { items?: T[]; nextPageToken?: string };
-type PlaylistResource = { snippet?: { title?: string; description?: string } };
+type PlaylistResource = {
+  id?: string;
+  snippet?: {
+    title?: string;
+    description?: string;
+    channelId?: string;
+    thumbnails?: Record<string, { url?: string } | undefined>;
+  };
+  contentDetails?: { itemCount?: number };
+};
 type PlaylistItemResource = {
   snippet?: { title?: string; position?: number; resourceId?: { videoId?: string } };
   status?: { privacyStatus?: string };
@@ -152,7 +172,37 @@ export function createYoutubeClient(options: { apiKey: string; fetch?: FetchLike
       });
       const snippet = body.items?.[0]?.snippet;
       if (!snippet) return null;
-      return { title: snippet.title ?? '', description: snippet.description ?? '' };
+      return {
+        title: snippet.title ?? '',
+        description: snippet.description ?? '',
+        channelId: snippet.channelId ?? null,
+      };
+    },
+
+    async listChannelPlaylists(channelId) {
+      const playlists: ChannelPlaylist[] = [];
+      let pageToken: string | undefined;
+      for (let page = 0; page < MAX_PAGES; page += 1) {
+        const body = await call<PlaylistResource>('playlists', {
+          part: 'snippet,contentDetails',
+          channelId,
+          maxResults: String(PAGE_SIZE),
+          ...(pageToken ? { pageToken } : {}),
+        });
+        for (const item of body.items ?? []) {
+          if (!item.id) continue;
+          const thumbs = item.snippet?.thumbnails ?? {};
+          playlists.push({
+            id: item.id,
+            title: item.snippet?.title ?? '',
+            videoCount: item.contentDetails?.itemCount ?? 0,
+            thumbnailUrl: thumbs.medium?.url ?? thumbs.default?.url ?? null,
+          });
+        }
+        pageToken = body.nextPageToken;
+        if (!pageToken) break;
+      }
+      return playlists;
     },
 
     async listPlaylistItems(playlistId) {

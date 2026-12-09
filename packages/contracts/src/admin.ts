@@ -50,6 +50,21 @@ export const importPlaylistResultSchema = z.object({
 });
 export type ImportPlaylistResult = z.infer<typeof importPlaylistResultSchema>;
 
+/**
+ * GET /admin/youtube/playlists: the Medecine HQ channel's playlists (the only
+ * ones the import accepts), with the course each was imported as, if any.
+ */
+export const channelPlaylistSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  videoCount: z.number().int().min(0),
+  thumbnailUrl: z.string().url().nullable(),
+  importedCourseId: z.string().uuid().nullable(),
+});
+export type ChannelPlaylist = z.infer<typeof channelPlaylistSchema>;
+export const channelPlaylistsSchema = z.object({ items: z.array(channelPlaylistSchema) });
+export type ChannelPlaylists = z.infer<typeof channelPlaylistsSchema>;
+
 // Account review queue (spec §4, §6 Admin accounts, §7 Review queues).
 
 /**

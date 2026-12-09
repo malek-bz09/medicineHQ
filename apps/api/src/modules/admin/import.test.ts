@@ -1,5 +1,6 @@
 import {
   apiErrorSchema,
+  channelPlaylistsSchema,
   courseDetailSchema,
   courseListSchema,
   importPlaylistResultSchema,
@@ -7,6 +8,7 @@ import {
 import { asc, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../db/client';
+import { env } from '../../env';
 import { courseReviews, courses, fields, lessons, modules, user } from '../../db/schema';
 import { runSeed } from '../../db/seed';
 import { SYSTEM_TEACHER_ID } from '../../db/system-teacher';
@@ -42,6 +44,7 @@ describe('import helpers', () => {
 const BIG_PLAYLIST = 'PLimportTestBig120Videos';
 const SMALL_PLAYLIST = 'PLimportTestSmall';
 const EMPTY_PLAYLIST = 'PLimportTestOnlyPrivate';
+const FOREIGN_PLAYLIST = 'PLimportTestOtherChannel';
 const PRIVATE_INDEX = 10;
 const DELETED_INDEX = 64;
 const FAKE_KEY = 'fake-youtube-key-for-tests';
@@ -52,7 +55,7 @@ const FAKE_KEY = 'fake-youtube-key-for-tests';
  */
 function fakeYoutube(): { client: YoutubeClient; requests: string[] } {
   const requests: string[] = [];
-  const playlists: Record<string, { title: string; items: object[] }> = {
+  const playlists: Record<string, { title: string; items: object[]; channelId?: string }> = {
     [BIG_PLAYLIST]: {
       title: 'Anatomie générale',
       items: Array.from({ length: 120 }, (_, i) => ({
@@ -79,6 +82,11 @@ function fakeYoutube(): { client: YoutubeClient; requests: string[] } {
         { snippet: { title: 'Gone', position: 2, resourceId: { videoId: 'smallGone' } } },
       ],
     },
+    [FOREIGN_PLAYLIST]: {
+      title: 'Another channel',
+      channelId: 'UCsomeoneElse',
+      items: [{ snippet: { title: 'Un', position: 0, resourceId: { videoId: 'small0' } } }],
+    },
     [EMPTY_PLAYLIST]: {
       title: 'Only private',
       items: [
@@ -99,9 +107,31 @@ function fakeYoutube(): { client: YoutubeClient; requests: string[] } {
       Promise.resolve(new Response(JSON.stringify(body), { status }));
 
     if (endpoint === 'playlists') {
+      const channelId = parsed.searchParams.get('channelId');
+      if (channelId) {
+        return json({
+          items: Object.entries(playlists)
+            .filter(([, playlist]) => (playlist.channelId ?? env.YOUTUBE_CHANNEL_ID) === channelId)
+            .map(([id, playlist]) => ({
+              id,
+              snippet: { title: playlist.title, thumbnails: {} },
+              contentDetails: { itemCount: playlist.items.length },
+            })),
+        });
+      }
       const playlist = playlists[parsed.searchParams.get('id')!];
       return json({
-        items: playlist ? [{ snippet: { title: playlist.title, description: 'Importée' } }] : [],
+        items: playlist
+          ? [
+              {
+                snippet: {
+                  title: playlist.title,
+                  description: 'Importée',
+                  channelId: playlist.channelId ?? env.YOUTUBE_CHANNEL_ID,
+                },
+              },
+            ]
+          : [],
       });
     }
     if (endpoint === 'playlistItems') {
@@ -355,6 +385,39 @@ describe.skipIf(!hasTestDatabase)('POST /api/admin/courses/import-playlist', () 
       expect(response.status).toBe(400);
       expect((await errorOf(response)).code).toBe('VALIDATION');
     }
+  });
+
+  it('answers 400 VALIDATION for a playlist of another channel', async () => {
+    const response = await post({ playlistUrl: FOREIGN_PLAYLIST, fieldId }, reviewer.cookie);
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe('VALIDATION');
+    const created = await db
+      .select({ id: courses.id })
+      .from(courses)
+      .where(eq(courses.youtubePlaylistId, FOREIGN_PLAYLIST));
+    expect(created).toEqual([]);
+  });
+
+  it('lists only the channel playlists, with the course each was imported as', async () => {
+    const response = await app.request('/api/admin/youtube/playlists', {
+      headers: { origin: TEST_ORIGIN, cookie: reviewer.cookie },
+    });
+    expect(response.status).toBe(200);
+    const { items } = channelPlaylistsSchema.parse(await response.json());
+    const ids = items.map((item) => item.id);
+    expect(ids).toContain(BIG_PLAYLIST);
+    expect(ids).not.toContain(FOREIGN_PLAYLIST);
+    const [big] = await db
+      .select({ id: courses.id })
+      .from(courses)
+      .where(eq(courses.youtubePlaylistId, BIG_PLAYLIST));
+    expect(items.find((item) => item.id === BIG_PLAYLIST)?.importedCourseId).toBe(big!.id);
+    expect(items.find((item) => item.id === EMPTY_PLAYLIST)?.importedCourseId).toBeNull();
+
+    const forbidden = await app.request('/api/admin/youtube/playlists', {
+      headers: { origin: TEST_ORIGIN, cookie: otherAdmin.cookie },
+    });
+    expect(forbidden.status).toBe(403);
   });
 
   it('answers 403 MISSING_PERMISSION without review_courses, 403/401 for others', async () => {

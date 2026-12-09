@@ -7,7 +7,7 @@ import type { AppEnv } from '../../types';
 import { accountReviewRoutes } from './accounts-routes';
 import { courseReviewRoutes } from './courses-routes';
 import { grantRoutes } from './grants-routes';
-import { importPlaylist } from './import';
+import { importPlaylist, listChannelPlaylists } from './import';
 import { opportunityModerationRoutes } from './opportunities-routes';
 import { getAdminStats } from './stats';
 
@@ -20,6 +20,9 @@ export const adminRoutes = new Hono<AppEnv>()
   // Any admin (no permission listed): the service keeps only the permitted queues.
   .get('/stats', requirePermission(), async (c) =>
     c.json(await getAdminStats(requireUser(c.get('user')))),
+  )
+  .get('/youtube/playlists', requirePermission('review_courses'), async (c) =>
+    c.json(await listChannelPlaylists()),
   )
   .post(
     '/courses/import-playlist',

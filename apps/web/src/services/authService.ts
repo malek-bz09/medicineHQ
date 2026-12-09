@@ -452,9 +452,13 @@ export const authService = {
       };
     }
 
+    // Without redirectTo the emailed link has an empty callbackURL and Better
+    // Auth sends the user to its own error page instead of our reset form.
+    const locale =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/ar') ? 'ar' : 'fr';
     await apiRequest<void>(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, {
       method: 'POST',
-      body: { email: payload.email },
+      body: { email: payload.email, redirectTo: `/${locale}/reset-password` },
     });
 
     return {
@@ -525,7 +529,8 @@ export const authService = {
     }
 
     try {
-      await apiRequest<void>(API_ENDPOINTS.AUTH.SIGN_OUT, { method: 'POST' });
+      // Better Auth needs a JSON body here: none is 400, no content type is 415.
+      await apiRequest<void>(API_ENDPOINTS.AUTH.SIGN_OUT, { method: 'POST', body: {} });
     } finally {
       setApiAuthToken(null);
     }

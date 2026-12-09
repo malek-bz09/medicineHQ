@@ -2,10 +2,13 @@ import type {
   CourseCard as ApiCourseCard,
   CourseDetail as ApiCourseDetail,
   CourseList as ApiCourseList,
+  CourseListQuery,
   Enrollment as ApiEnrollment,
   EnrollmentResult,
   Field as ApiField,
+  TeacherProfile,
 } from '@mhq/contracts';
+import { api } from '@/lib/api';
 import { apiRequest, USE_MOCKS } from '@/services/apiClient';
 import { API_ENDPOINTS } from '@/services/endpoints';
 import { mapApiCourse } from './courseMappers';
@@ -483,56 +486,33 @@ export async function askCourseQuestion(payload: {
   return entry;
 }
 
-export interface StudentQuestionItem {
-  id: string;
-  courseId: string;
-  courseTitle: string;
-  courseSpecialty?: string;
-  lessonId?: string;
-  lessonTitle?: string;
-  question: string;
-  askedAt: string;
-  status: 'waiting' | 'answered';
-  answer?: {
-    responderName: string;
-    responderRole: string;
-    content: string;
-    answeredAt: string;
-  };
-  isDemo?: boolean;
+// Real-API helpers (C-40): they use the `api` wrapper, so callers get an
+// `ApiClientError` with the `ErrorCode`.
+
+/** Catalogue page size (`GET /courses`). */
+export const CATALOGUE_PAGE_SIZE = 12;
+
+/** GET /fields: the field filter (public reference list). */
+export async function getFields(): Promise<ApiField[]> {
+  return api<ApiField[]>('/fields');
 }
 
-export async function getStudentQuestions(): Promise<StudentQuestionItem[]> {
-  await mockDelay(150);
-  const courses = loadStoredCourses();
-  const allItems: StudentQuestionItem[] = [];
+/** GET /courses with the API's own filters and pagination (spec §6 Catalogue). */
+export async function listCatalogueCourses(query: Partial<CourseListQuery>): Promise<ApiCourseList> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+  }
+  const search = params.toString();
+  return api<ApiCourseList>(`/courses${search ? `?${search}` : ''}`);
+}
 
-  courses.forEach((course) => {
-    const questions = loadStoredCourseQuestions(course.id);
-    questions.forEach((q) => {
-      let lessonTitle: string | undefined;
-      if (q.lessonId) {
-        course.modules.forEach((mod) => {
-          const les = mod.lessons.find((l) => l.id === q.lessonId);
-          if (les) lessonTitle = les.title;
-        });
-      }
+/** GET /courses/:slug: detail, curriculum and the viewer's `canAccess` / `lockedReason`. */
+export async function getCourseDetail(slug: string): Promise<ApiCourseDetail> {
+  return api<ApiCourseDetail>(`/courses/${encodeURIComponent(slug)}`);
+}
 
-      allItems.push({
-        id: q.id,
-        courseId: course.id,
-        courseTitle: course.title,
-        courseSpecialty: course.specialty,
-        lessonId: q.lessonId,
-        lessonTitle,
-        question: q.question,
-        askedAt: q.askedAt || 'Récemment',
-        status: q.answer ? 'answered' : 'waiting',
-        answer: q.answer,
-        isDemo: true,
-      });
-    });
-  });
-
-  return allItems;
+/** GET /teachers/:id: public profile and published courses (404 `NOT_FOUND` otherwise, D-12). */
+export async function getTeacherProfile(id: string): Promise<TeacherProfile> {
+  return api<TeacherProfile>(`/teachers/${encodeURIComponent(id)}`);
 }

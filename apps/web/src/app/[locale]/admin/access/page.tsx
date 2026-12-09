@@ -1,5 +1,7 @@
-import { AdminDashboardPage } from '@/components/admin/AdminDashboardPage';
+import { redirect } from 'next/navigation';
 
-export default function Page() {
-  return <AdminDashboardPage />;
+// Paid-course grants live on each account's page (/admin/accounts/[id], C-39); the old demo screen is gone.
+export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  redirect(`/${locale}/admin/accounts`);
 }

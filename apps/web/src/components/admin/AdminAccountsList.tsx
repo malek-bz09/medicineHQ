@@ -3,12 +3,13 @@
 import React, { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowsClockwiseIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
-import type { AccountStatus, AdminAccountList } from '@mhq/contracts';
+import type { AccountStatus, AdminAccountList, SignUpRole } from '@mhq/contracts';
 import { Alert, Badge, Button, Card, Select } from '@/components/ui';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import {
+  ACCOUNT_ROLE_LABELS,
   ACCOUNT_STATUS_LABELS,
   ADMIN_ACCOUNT_STRINGS,
   accountStatusVariant,
@@ -18,15 +19,23 @@ import {
 const PAGE_SIZE = 20;
 const STATUSES: AccountStatus[] = ['pending', 'validated', 'refused', 'suspended', 'incomplete'];
 
+type RoleFilter = SignUpRole | 'all';
+const ROLES: RoleFilter[] = ['all', 'student', 'teacher'];
+
 export interface AdminAccountsListProps {
-  role: 'student' | 'teacher';
+  /** Initial role filter: the nav section the list was opened from. */
+  role: SignUpRole;
   locale: 'fr' | 'ar';
 }
 
-/** Real account list (GET /admin/accounts), each row opening /admin/accounts/<id>. */
-export function AdminAccountsList({ role, locale }: AdminAccountsListProps) {
+/**
+ * Account queue (GET /admin/accounts): role and status filters, oldest first
+ * (the API sorts pending accounts by submission), each row opening /admin/accounts/<id>.
+ */
+export function AdminAccountsList({ role: initialRole, locale }: AdminAccountsListProps) {
   const t = ADMIN_ACCOUNT_STRINGS[locale];
   const statusLabels = ACCOUNT_STATUS_LABELS[locale];
+  const [role, setRole] = useState<RoleFilter>(initialRole);
   const [status, setStatus] = useState<AccountStatus>('pending');
   const [page, setPage] = useState(1);
 
@@ -35,11 +44,11 @@ export function AdminAccountsList({ role, locale }: AdminAccountsListProps) {
     queryKey: queryKeys.admin.accounts(filters),
     queryFn: () => {
       const params = new URLSearchParams({
-        role,
         status,
         page: String(page),
         pageSize: String(PAGE_SIZE),
       });
+      if (role !== 'all') params.set('role', role);
       return api<AdminAccountList>(`/admin/accounts?${params.toString()}`);
     },
     placeholderData: keepPreviousData,
@@ -54,11 +63,27 @@ export function AdminAccountsList({ role, locale }: AdminAccountsListProps) {
         <div className="min-w-0">
           <h2 className="text-lg font-bold text-ink-primary truncate">{t.listTitle}</h2>
           <p className="text-xs text-ink-muted">
-            {role === 'teacher' ? t.listSubtitleTeacher : t.listSubtitleStudent}
+            {role === 'all'
+              ? t.listSubtitleAll
+              : role === 'teacher'
+                ? t.listSubtitleTeacher
+                : t.listSubtitleStudent}
             {data ? ` · ${data.total} ${t.total}` : ''}
           </p>
         </div>
-        <div className="w-full sm:w-56">
+        <div className="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-2">
+          <Select
+            label={t.role}
+            value={role}
+            onChange={(event) => {
+              setRole(event.target.value as RoleFilter);
+              setPage(1);
+            }}
+            options={ROLES.map((value) => ({
+              value,
+              label: value === 'all' ? t.allRoles : ACCOUNT_ROLE_LABELS[locale][value],
+            }))}
+          />
           <Select
             label={t.status}
             value={status}
@@ -75,7 +100,10 @@ export function AdminAccountsList({ role, locale }: AdminAccountsListProps) {
         <div className="flex flex-col gap-2 p-4 sm:p-5" aria-busy="true">
           <span className="sr-only">{t.loading}</span>
           {[0, 1, 2].map((index) => (
-            <div key={index} className="h-12 rounded-[var(--radius-md)] bg-surface-secondary animate-pulse" />
+            <div
+              key={index}
+              className="h-12 rounded-[var(--radius-md)] bg-surface-secondary animate-pulse"
+            />
           ))}
         </div>
       ) : query.isError ? (
@@ -98,7 +126,9 @@ export function AdminAccountsList({ role, locale }: AdminAccountsListProps) {
           </Alert>
         </div>
       ) : !data || data.items.length === 0 ? (
-        <p className="px-4 sm:px-5 py-10 text-center text-sm text-ink-muted">{t.empty}</p>
+        <p className="px-4 sm:px-5 py-10 text-center text-sm text-ink-muted">
+          {status === 'pending' ? t.emptyPending : t.empty}
+        </p>
       ) : (
         <ul className="divide-y divide-line-subtle">
           {data.items.map((account) => (
@@ -119,6 +149,9 @@ export function AdminAccountsList({ role, locale }: AdminAccountsListProps) {
                       ? `${t.submittedAt} ${formatAdminDate(account.submittedAt, locale)}`
                       : `${t.createdAt} ${formatAdminDate(account.createdAt, locale)}`}
                   </span>
+                  {role === 'all' && (
+                    <Badge variant="neutral">{ACCOUNT_ROLE_LABELS[locale][account.role]}</Badge>
+                  )}
                   <Badge variant={accountStatusVariant(account.status)}>
                     {statusLabels[account.status]}
                   </Badge>

@@ -1,4 +1,4 @@
-import type { AccountDecision, AccountStatus } from '@mhq/contracts';
+import type { AccountDecision, AccountStatus, CredentialType } from '@mhq/contracts';
 
 /** FR/AR strings of the real account list, account detail and paid course grants (spec §6 Admin, §7). */
 export const ADMIN_ACCOUNT_STRINGS = {
@@ -6,6 +6,7 @@ export const ADMIN_ACCOUNT_STRINGS = {
     listTitle: 'Comptes',
     listSubtitleTeacher: 'Enseignants inscrits sur la plateforme',
     listSubtitleStudent: 'Étudiants inscrits sur la plateforme',
+    listSubtitleAll: 'Étudiants et enseignants inscrits sur la plateforme',
     status: 'Statut',
     name: 'Nom',
     email: 'E-mail',
@@ -17,6 +18,8 @@ export const ADMIN_ACCOUNT_STRINGS = {
     retry: 'Réessayer',
     loadError: 'Impossible de charger les comptes.',
     empty: 'Aucun compte pour ce filtre.',
+    emptyPending: 'Aucun compte en attente de validation.',
+    allRoles: 'Tous les rôles',
     previous: 'Précédent',
     next: 'Suivant',
     page: 'Page',
@@ -27,11 +30,14 @@ export const ADMIN_ACCOUNT_STRINGS = {
     notFound: 'Ce compte est introuvable.',
     info: 'Informations du compte',
     locale: 'Langue',
-    document: 'Justificatif',
-    openDocument: 'Ouvrir le document',
-    noDocument: 'Aucun document',
     professionalNumber: 'Numéro professionnel',
     university: 'Université',
+    major: 'Filière',
+    specialty: 'Spécialité',
+    credentialType: 'Justificatif fourni',
+    bio: 'Présentation',
+    profile: 'Profil',
+    noProfile: 'Profil non complété',
     academicYear: 'Année d’études',
     yearLabel: 'année',
     lastReview: 'Dernière décision',
@@ -72,6 +78,7 @@ export const ADMIN_ACCOUNT_STRINGS = {
     listTitle: 'الحسابات',
     listSubtitleTeacher: 'الأساتذة المسجلون في المنصة',
     listSubtitleStudent: 'الطلبة المسجلون في المنصة',
+    listSubtitleAll: 'الطلبة والأساتذة المسجلون في المنصة',
     status: 'الحالة',
     name: 'الاسم',
     email: 'البريد الإلكتروني',
@@ -83,6 +90,8 @@ export const ADMIN_ACCOUNT_STRINGS = {
     retry: 'إعادة المحاولة',
     loadError: 'تعذر تحميل الحسابات.',
     empty: 'لا توجد حسابات لهذا التصفية.',
+    emptyPending: 'لا توجد حسابات بانتظار المراجعة.',
+    allRoles: 'كل الأدوار',
     previous: 'السابق',
     next: 'التالي',
     page: 'الصفحة',
@@ -93,11 +102,14 @@ export const ADMIN_ACCOUNT_STRINGS = {
     notFound: 'هذا الحساب غير موجود.',
     info: 'معلومات الحساب',
     locale: 'اللغة',
-    document: 'الوثيقة',
-    openDocument: 'فتح الوثيقة',
-    noDocument: 'لا توجد وثيقة',
     professionalNumber: 'الرقم المهني',
     university: 'الجامعة',
+    major: 'التخصص الدراسي',
+    specialty: 'التخصص',
+    credentialType: 'الوثيقة المقدمة',
+    bio: 'نبذة',
+    profile: 'الملف الشخصي',
+    noProfile: 'لم يكتمل الملف الشخصي',
     academicYear: 'السنة الدراسية',
     yearLabel: 'السنة',
     lastReview: 'آخر قرار',
@@ -133,7 +145,8 @@ export const ADMIN_ACCOUNT_STRINGS = {
   },
 } as const;
 
-export type AdminAccountStrings = (typeof ADMIN_ACCOUNT_STRINGS)[keyof typeof ADMIN_ACCOUNT_STRINGS];
+export type AdminAccountStrings =
+  (typeof ADMIN_ACCOUNT_STRINGS)[keyof typeof ADMIN_ACCOUNT_STRINGS];
 
 export const ACCOUNT_STATUS_LABELS: Record<'fr' | 'ar', Record<AccountStatus, string>> = {
   fr: {
@@ -160,6 +173,11 @@ export const ACCOUNT_DECISION_LABELS: Record<'fr' | 'ar', Record<AccountDecision
 export const ACCOUNT_ROLE_LABELS: Record<'fr' | 'ar', Record<'student' | 'teacher', string>> = {
   fr: { student: 'Étudiant', teacher: 'Enseignant' },
   ar: { student: 'طالب', teacher: 'أستاذ' },
+};
+
+export const CREDENTIAL_TYPE_LABELS: Record<'fr' | 'ar', Record<CredentialType, string>> = {
+  fr: { diploma: 'Diplôme', professional_number: 'Numéro professionnel' },
+  ar: { diploma: 'شهادة', professional_number: 'رقم مهني' },
 };
 
 export function accountStatusVariant(

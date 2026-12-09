@@ -10,46 +10,38 @@ import {
   ArrowRightIcon,
   ArrowsClockwiseIcon,
   BookOpenIcon,
-  ChatCircleTextIcon,
   CheckCircleIcon,
   ClockIcon,
-  DownloadSimpleIcon,
-  FileArrowDownIcon,
   LockIcon,
-  PaperPlaneTiltIcon,
   PencilSimpleIcon,
   PlayIcon,
   ShieldCheckIcon,
-  StarIcon,
   StethoscopeIcon,
 } from '@phosphor-icons/react';
 import { resolveAssetUrl } from '@/assets/media';
 import { StudentShell } from '@/components/layout';
 import { LESSON_TYPE_LABELS, LessonTypeIcon } from '@/components/student/LessonTypeIcon';
-import { Alert, Avatar, Badge, Button, Card, Textarea } from '@/components/ui';
+import { Alert, Avatar, Badge, Button, Card } from '@/components/ui';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/shadcn/accordion';
-import { Separator } from '@/components/ui/shadcn/separator';
 import { useAuth } from '@/hooks/useAuth';
 import {
   approveCourseAccessMock,
-  askCourseQuestion,
   enrollInFreeCourse,
   getCourseById,
   getEnrollments,
   isCourseUnlockedForYear,
-  replyToStudentQuestion,
   requestCourseAccess,
   type Course,
   type CourseDetailResponse,
-  type CourseSupport,
   type Enrollment,
 } from '@/lib/api';
 import { formatCoursePriceBadge } from '@/lib/api/courseMappers';
+import { queryKeys } from '@/lib/query-keys';
 import { ApiError, USE_MOCKS } from '@/services/apiClient';
 
 export interface CourseDetailPageProps {
@@ -166,8 +158,6 @@ const STRINGS = {
     totalDuration: 'المدة الإجمالية',
   },
 } as const;
-
-const withColon = (value: string) => `${value}:`;
 
 const EMBEDDED_COURSE_LABELS = {
   openPdf: 'Ouvrir le PDF',
@@ -341,14 +331,14 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
             )}
           </div>
 
-          <h1 className="mt-2 text-xl sm:text-2xl @xl:text-3xl font-bold leading-tight text-ink-primary">
+          <h1 dir="auto" className="mt-2 text-xl sm:text-2xl @xl:text-3xl font-bold leading-tight text-ink-primary">
             {course.title}
           </h1>
           {course.subtitle && course.subtitle !== course.description && (
             <p className="mt-2 text-sm sm:text-base text-ink-secondary">{course.subtitle}</p>
           )}
           {course.description && (
-            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
+            <p dir="auto" className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
               {course.description}
             </p>
           )}
@@ -360,9 +350,20 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
               size="md"
             />
             <div className="min-w-0">
-              {course.teacherName && (
-                <p className="text-sm font-bold text-ink-primary">{course.teacherName}</p>
-              )}
+              {course.teacherName &&
+                (course.teacherId && !USE_MOCKS ? (
+                  <Link
+                    to={`/teachers/${encodeURIComponent(course.teacherId)}`}
+                    dir="auto"
+                    className="text-sm font-bold text-ink-primary hover:text-brand-azure hover:underline"
+                  >
+                    {course.teacherName}
+                  </Link>
+                ) : (
+                  <p dir="auto" className="text-sm font-bold text-ink-primary">
+                    {course.teacherName}
+                  </p>
+                ))}
               {(course.teacherTitle || course.teacherInstitution || course.specialty) && (
                 <p className="text-xs text-ink-muted">
                   {[course.teacherTitle, course.teacherInstitution, course.specialty]
@@ -434,11 +435,6 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
   const studentAcademicYear = isTeacher
     ? 'Enseignant'
     : user?.academicLevel || 'DFASM2 (5e année)';
-  const studentFullName = user
-    ? `${user.firstName} ${user.lastName}`
-    : isTeacher
-      ? 'Enseignant MedHQ'
-      : 'Étudiant MedHQ';
 
   const queryClient = useQueryClient();
   const courseDetailQueryKey = ['course-detail', user?.id, courseId];
@@ -464,15 +460,6 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [coverError, setCoverError] = useState(false);
 
-  // Supports download notice
-  const [supportDownloaded, setSupportDownloaded] = useState<string | null>(null);
-
-  // Q&A form + teacher inline reply
-  const [questionDraft, setQuestionDraft] = useState('');
-  const [qnaSubmitting, setQnaSubmitting] = useState(false);
-  const [qnaError, setQnaError] = useState<string | null>(null);
-  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
-  const [replySubmittingId, setReplySubmittingId] = useState<string | null>(null);
   const courseMediaUrl = resolveAssetUrl(course?.coverUrl);
 
   const loadCourse = () => {
@@ -495,14 +482,6 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
     );
   };
 
-  const updateCourse = (update: (current: Course) => Course) => {
-    if (!courseId) return;
-    queryClient.setQueryData<CourseDetailResponse>(
-      courseDetailQueryKey,
-      (current) => current && { ...current, course: update(current.course) }
-    );
-  };
-
   const handleEnrollFree = async () => {
     if (!course) return;
     setActionLoading(true);
@@ -516,6 +495,12 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
       );
       updateEnrollment(updated);
       setActionFeedback(accessStrings.enrolled);
+      // My learning and Continue learning change with every enrolment (#16).
+      void queryClient.invalidateQueries({ queryKey: queryKeys.enrollments });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.continueLearning });
+      // Enrolling opens the first lesson (spec §9 learner flow).
+      const firstLessonId = course.modules[0]?.lessons[0]?.id;
+      if (firstLessonId) navigate(playerPath(firstLessonId));
     } catch (err) {
       if (!USE_MOCKS && err instanceof ApiError && err.status === 403) {
         // 403 PAYMENT_REQUIRED / YEAR_REQUIRED / ACCOUNT_*: reload the detail so
@@ -571,52 +556,6 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
     }
   };
 
-  const handleDownloadSupport = (support: CourseSupport) => {
-    if (!course) return;
-    const text = [
-      `MedHQ — Support pédagogique`,
-      `Cours : ${course.title}`,
-      `Document : ${support.title}`,
-      `Publié par : ${support.uploadedBy}`,
-      '',
-      support.description,
-    ].join('\n');
-
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${support.title.toLowerCase().replace(/[^a-z0-9]+/gi, '_')}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    setSupportDownloaded(`« ${support.title} » téléchargé.`);
-  };
-
-  const handleSubmitQuestion = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!course) return;
-    setQnaError(null);
-    setQnaSubmitting(true);
-    try {
-      const created = await askCourseQuestion({
-        courseId: course.id,
-        authorName: studentFullName,
-        authorYear: studentAcademicYear,
-        question: questionDraft,
-      });
-      updateCourse((current) => ({ ...current, qna: [created, ...current.qna] }));
-      setQuestionDraft('');
-    } catch (err) {
-      setQnaError(
-        err instanceof Error ? err.message : 'Impossible d’envoyer votre question.'
-      );
-    } finally {
-      setQnaSubmitting(false);
-    }
-  };
-
   // Real API: the course detail says whether this viewer may follow the course
   // (`canAccess` / `lockedReason`, D-27, D-33); the local year heuristic is mock-only.
   const apiLockedReason: CourseLockedReason | null =
@@ -666,36 +605,6 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
         .filter(Boolean)
         .join(' · ')
     : '';
-
-  const handleTeacherReply = async (questionId: string) => {
-    const content = replyDrafts[questionId]?.trim() || '';
-    if (content.length < 4) {
-      setQnaError('Votre réponse doit contenir au moins 4 caractères.');
-      return;
-    }
-    setQnaError(null);
-    setReplySubmittingId(questionId);
-    try {
-      const answer = await replyToStudentQuestion(questionId, content, {
-        id: user?.id || 'tch_01',
-        name: studentFullName,
-        specialty: user?.specialty,
-      });
-      updateCourse((current) => ({
-        ...current,
-        qna: current.qna.map((item) =>
-          item.id === questionId ? { ...item, answer } : item
-        ),
-      }));
-      setReplyDrafts((prev) => ({ ...prev, [questionId]: '' }));
-    } catch (err) {
-      setQnaError(
-        err instanceof Error ? err.message : 'Impossible d’enregistrer la réponse.'
-      );
-    } finally {
-      setReplySubmittingId(null);
-    }
-  };
 
   if (embedded) {
     return (
@@ -832,101 +741,6 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                 ))}
               </div>
             </Card>
-
-            <Card variant="default" padding="md">
-              <h2 className="text-base font-bold text-ink-primary mb-3">
-                {EMBEDDED_COURSE_LABELS.supports}
-              </h2>
-              {course.supports.length === 0 ? (
-                <p className="text-sm text-ink-muted">
-                  {EMBEDDED_COURSE_LABELS.noSupports}
-                </p>
-              ) : (
-                <ul className="divide-y divide-line-subtle">
-                  {course.supports.map((support) => (
-                    <li key={support.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <FileArrowDownIcon className="h-4 w-4 shrink-0 text-brand-azure" />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-ink-primary">{support.title}</p>
-                          <p className="text-xs text-ink-muted">
-                            {support.format} · {support.sizeLabel}
-                          </p>
-                        </div>
-                      </div>
-                      {hasAccess ? (
-                        <Button variant="outline" size="sm" onClick={() => handleDownloadSupport(support)}>
-                          {EMBEDDED_COURSE_LABELS.download}
-                        </Button>
-                      ) : (
-                        <LockIcon className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-label="Réservé aux inscrits" />
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            <Card variant="default" padding="md">
-              <div className="mb-3 flex items-center gap-2">
-                <ChatCircleTextIcon className="h-4 w-4 text-brand-azure" />
-                <h2 className="text-base font-bold text-ink-primary">
-                  {EMBEDDED_COURSE_LABELS.questions}
-                </h2>
-              </div>
-              {course.qna.length === 0 ? (
-                <p className="text-sm text-ink-muted">
-                  {EMBEDDED_COURSE_LABELS.noQuestions}
-                </p>
-              ) : (
-                <div className="flex flex-col gap-4">
-                  {course.qna.map((item) => (
-                    <div key={item.id} className="border-b border-line-subtle pb-3 last:border-0 last:pb-0">
-                      <p className="text-xs font-semibold text-ink-primary">
-                        {item.authorName} · {item.authorYear}
-                      </p>
-                      <p className="mt-1 text-sm text-ink-secondary">{item.question}</p>
-                      {item.answer && (
-                        <p className="mt-2 border-s-2 border-brand-azure ps-3 text-sm text-ink-secondary">
-                          <span className="font-semibold text-brand-navy">
-                            {withColon(item.answer.responderName)}{' '}
-                          </span>
-                          {item.answer.content}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-
-            {course.reviewsEnabled && (
-              <Card variant="default" padding="md">
-                <h2 className="text-base font-bold text-ink-primary mb-3">
-                  {EMBEDDED_COURSE_LABELS.reviews}
-                </h2>
-                {course.reviews.length === 0 ? (
-                  <p className="text-sm text-ink-muted">{EMBEDDED_COURSE_LABELS.noReviews}</p>
-                ) : (
-                  <div className="flex flex-col gap-4">
-                    {course.reviews.map((review) => (
-                      <div key={review.id} className="border-b border-line-subtle pb-3 last:border-0 last:pb-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-ink-primary">
-                            {review.studentName}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-azure">
-                            <StarIcon weight="fill" className="h-3.5 w-3.5" />
-                            {review.rating}{EMBEDDED_COURSE_LABELS.ratingSuffix}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm text-ink-secondary">{review.comment}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </Card>
-            )}
           </div>
         )}
       </div>
@@ -1120,217 +934,6 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                 ))}
               </Accordion>
             </section>
-
-            {/* 6. Course supports */}
-            <Card variant="default" padding="md">
-              <div className="flex items-center justify-between gap-2 mb-[var(--space-3)]">
-                <h2 className="text-lg font-bold text-ink-primary">{t.supports}</h2>
-                <span className="text-xs font-mono tabular-nums text-ink-muted">
-                  {t.filesCount(course.supports.length)}
-                </span>
-              </div>
-
-              {supportDownloaded && (
-                <Alert variant="success" className="mb-[var(--space-3)] !p-[var(--space-3)] text-xs">
-                  {supportDownloaded}
-                </Alert>
-              )}
-
-              {course.supports.length === 0 ? (
-                <p className="text-sm text-ink-muted">
-                  {t.noSupports}
-                </p>
-              ) : (
-                <ul className="divide-y divide-line-subtle">
-                  {course.supports.map((support) => (
-                    <li
-                      key={support.id}
-                      className="py-[var(--space-3)] first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-3 min-w-0">
-                        <FileArrowDownIcon className="h-5 w-5 text-brand-azure shrink-0 mt-0.5" />
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-ink-primary truncate">
-                            {support.title}
-                          </p>
-                          <p className="text-xs text-ink-muted">
-                            {support.format} · {support.sizeLabel} · {support.uploadedBy}
-                          </p>
-                        </div>
-                      </div>
-
-                      {hasAccess ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          leftIcon={<DownloadSimpleIcon className="h-3.5 w-3.5" />}
-                          onClick={() => handleDownloadSupport(support)}
-                        >
-                          {t.download}
-                        </Button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted shrink-0">
-                          <LockIcon className="h-3.5 w-3.5" />
-                          <span>{t.enrolledOnly}</span>
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            {/* 7. Student questions and answers */}
-            <Card variant="default" padding="md">
-              <div className="flex items-center gap-2 mb-[var(--space-4)]">
-                <ChatCircleTextIcon className="h-5 w-5 text-brand-azure" />
-                <h2 className="text-lg font-bold text-ink-primary">
-                  {t.studentQna}
-                </h2>
-              </div>
-
-              {hasAccess && (
-                <form
-                  onSubmit={(e) => void handleSubmitQuestion(e)}
-                  className="mb-[var(--space-5)] flex flex-col gap-[var(--space-3)]"
-                >
-                  <Textarea
-                    label="Poser une question à l’enseignant"
-                    placeholder="Ex. Quelle conduite adopter devant un sus-ST isolé en aVR ?"
-                    value={questionDraft}
-                    onChange={(e) => setQuestionDraft(e.target.value)}
-                    error={qnaError || undefined}
-                  />
-                  <div className="flex justify-end">
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="sm"
-                      isLoading={qnaSubmitting}
-                      leftIcon={<PaperPlaneTiltIcon className="h-3.5 w-3.5" />}
-                    >
-                      {t.sendQuestion}
-                    </Button>
-                  </div>
-                </form>
-              )}
-
-              {course.qna.length === 0 ? (
-                <p className="text-sm text-ink-muted">
-                  {t.noQuestions}
-                </p>
-              ) : (
-                <div className="flex flex-col gap-[var(--space-4)]">
-                  {course.qna.map((item) => (
-                    <div
-                      key={item.id}
-                      className="p-[var(--space-4)] rounded-[var(--radius-sm)] bg-surface-secondary/50 border border-line-subtle flex flex-col gap-[var(--space-3)]"
-                    >
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted mb-1">
-                          <span className="font-semibold text-ink-primary">
-                            {item.authorName} · {item.authorYear}
-                          </span>
-                          <span>{item.askedAt}</span>
-                        </div>
-                        <p className="text-sm text-ink-primary leading-relaxed">
-                          {item.question}
-                        </p>
-                      </div>
-
-                      {item.answer ? (
-                        <div className="ps-[var(--space-4)] border-s-2 border-brand-azure">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted mb-1">
-                            <span className="font-bold text-brand-navy">
-                              {item.answer.responderName} · {item.answer.responderRole}
-                            </span>
-                            <span>{item.answer.answeredAt}</span>
-                          </div>
-                          <p className="text-sm text-ink-secondary leading-relaxed">
-                            {item.answer.content}
-                          </p>
-                        </div>
-                      ) : isTeacher ? (
-                        <div className="pt-[var(--space-2)] border-t border-line-subtle flex flex-col gap-2">
-                          <Textarea
-                            placeholder="Rédiger la réponse pédagogique..."
-                            value={replyDrafts[item.id] || ''}
-                            onChange={(e) =>
-                              setReplyDrafts((prev) => ({
-                                ...prev,
-                                [item.id]: e.target.value,
-                              }))
-                            }
-                          />
-                          <div className="flex justify-end">
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              isLoading={replySubmittingId === item.id}
-                              leftIcon={<PaperPlaneTiltIcon className="h-3.5 w-3.5" />}
-                              onClick={() => void handleTeacherReply(item.id)}
-                            >
-                              {t.postAnswer}
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="text-xs text-ink-muted">
-                          {t.awaitingAnswer}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-
-            {/* 8. Reviews, if enabled */}
-            {course.reviewsEnabled && course.reviews.length > 0 && (
-              <Card variant="default" padding="md">
-                <div className="flex items-center justify-between gap-2 mb-[var(--space-4)]">
-                  <h2 className="text-lg font-bold text-ink-primary">
-                    {t.reviews}
-                  </h2>
-                  <span className="text-xs font-mono tabular-nums text-ink-muted">
-                    {course.reviews.length} {t.reviewsUnit}
-                  </span>
-                </div>
-
-                <div className="flex flex-col gap-[var(--space-4)]">
-                  {course.reviews.map((rev, idx) => (
-                    <React.Fragment key={rev.id}>
-                      {idx > 0 && <Separator />}
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-ink-primary">
-                              {rev.studentName}
-                            </span>
-                            <span className="text-xs text-ink-muted">
-                              {rev.studentYear}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-0.5 text-brand-azure">
-                            {Array.from({ length: rev.rating }).map((_, starIdx) => (
-                              <StarIcon
-                                key={starIdx}
-                                weight="fill"
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            ))}
-                          </div>
-                        </div>
-                        <p className="text-sm text-ink-secondary leading-relaxed">
-                          {rev.comment}
-                        </p>
-                      </div>
-                    </React.Fragment>
-                  ))}
-                </div>
-              </Card>
-            )}
           </div>
 
           {/* 9. Registration or purchase Side Card (NO progress bar on Course Details) */}

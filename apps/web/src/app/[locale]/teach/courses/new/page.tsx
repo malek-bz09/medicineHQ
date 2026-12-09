@@ -1,3 +1,5 @@
-import { ScaffoldPage } from '@/components/scaffold-page';
+import { CreatorNewCoursePage } from '@/components/pages/creator/CreatorCoursePages';
 
-export default ScaffoldPage;
+export default function Page() {
+  return <CreatorNewCoursePage />;
+}

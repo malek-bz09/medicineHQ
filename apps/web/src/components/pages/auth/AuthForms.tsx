@@ -27,12 +27,10 @@ import {
   Button,
   Card,
   Checkbox,
-  FileUpload,
   Input,
   Select,
   Tabs,
 } from '@/components/ui';
-import type { UploadedFileItem } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiError, USE_MOCKS } from '@/services/apiClient';
 import { authService, getDestinationForAccountStatus } from '@/services/authService';
@@ -41,7 +39,7 @@ import {
   MEDICAL_MAJORS,
   MEDICAL_UNIVERSITIES,
 } from '@/services/mocks/mockData';
-import type { UploadedDocumentMeta, User } from '@/types';
+import type { User } from '@/types';
 
 /* ============================================================================
  * PENDING REGISTRATION CONFIRMATION CARD
@@ -67,6 +65,8 @@ const STRINGS = {
     openResetLink: 'Ouvrir le lien de réinitialisation (Mock)',
     sendResetLink: 'Envoyer le lien de réinitialisation',
     backToLogin: 'Retour à la connexion',
+    documentLater:
+      'Après la vérification de votre e-mail, vous enverrez votre justificatif (carte d’étudiant, diplôme ou numéro professionnel) depuis votre espace, à l’étape « Compléter mon profil ».',
   },
   ar: {
     pendingTitle: 'التسجيل في انتظار المصادقة',
@@ -84,6 +84,8 @@ const STRINGS = {
     openResetLink: 'فتح رابط إعادة التعيين (تجريبي)',
     sendResetLink: 'إرسال رابط إعادة التعيين',
     backToLogin: 'العودة إلى تسجيل الدخول',
+    documentLater:
+      'بعد تأكيد بريدك الإلكتروني، سترسل وثيقتك (بطاقة الطالب أو الشهادة أو الرقم المهني) من فضائك، في خطوة «إكمال ملفي».',
   },
 } as const;
 
@@ -372,20 +374,6 @@ export interface SignUpFormProps {
   onSwitchToSignIn?: () => void;
 }
 
-function buildDocumentMeta(
-  file: File,
-  category: UploadedDocumentMeta['category'],
-): UploadedDocumentMeta {
-  return {
-    id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    name: file.name,
-    size: file.size,
-    mimeType: file.type || 'application/octet-stream',
-    category,
-    uploadedAt: new Date().toISOString(),
-  };
-}
-
 export const SignUpForm: React.FC<SignUpFormProps> = ({
   initialRole = 'student',
   onRegistered,
@@ -397,9 +385,6 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitFeedbackError, setSubmitFeedbackError] = useState<string | null>(null);
-  const [studentCardDoc, setStudentCardDoc] = useState<UploadedDocumentMeta | null>(null);
-  const [diplomaDoc, setDiplomaDoc] = useState<UploadedDocumentMeta | null>(null);
-  const [docError, setDocError] = useState<string | null>(null);
   const [submittedUser, setSubmittedUser] = useState<User | null>(null);
 
   const {
@@ -441,26 +426,8 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
   const handleRoleSwitch = (nextRole: 'student' | 'teacher') => {
     setValue('role', nextRole, { shouldValidate: false });
     clearErrors();
-    setDocError(null);
     setServerError(null);
     setSubmitFeedbackError(null);
-  };
-
-  const handleStudentCardSelected = (files: File[]) => {
-    const file = files[0];
-    if (!file) return;
-    setStudentCardDoc(buildDocumentMeta(file, 'student_card'));
-    setDocError(null);
-    setSubmitFeedbackError(null);
-  };
-
-  const handleDiplomaSelected = (files: File[]) => {
-    const file = files[0];
-    if (!file) return;
-    setDiplomaDoc(buildDocumentMeta(file, 'teaching_credential'));
-    setDocError(null);
-    setSubmitFeedbackError(null);
-    clearErrors('professionalSerialNumber');
   };
 
   const onInvalid = (formErrors: FieldErrors<SignUpFormValues>) => {
@@ -474,29 +441,6 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
   const onSubmit = async (values: SignUpFormValues) => {
     setServerError(null);
     setSubmitFeedbackError(null);
-    setDocError(null);
-
-    if (values.role === 'student' && !studentCardDoc) {
-      const msg = 'Veuillez téléverser votre carte d’étudiant pour finaliser votre inscription.';
-      setDocError(msg);
-      setSubmitFeedbackError(msg);
-      scrollToFirstError();
-      return;
-    }
-
-    if (values.role === 'teacher') {
-      const hasSerial = Boolean(
-        values.professionalSerialNumber && values.professionalSerialNumber.trim().length >= 3,
-      );
-      if (!hasSerial && !diplomaDoc) {
-        const msg = 'Renseignez votre numéro de série professionnel OU téléversez votre diplôme.';
-        setError('professionalSerialNumber', { type: 'manual', message: msg });
-        setDocError(msg);
-        setSubmitFeedbackError(msg);
-        scrollToFirstError();
-        return;
-      }
-    }
 
     try {
       const res = await authService.signUp({
@@ -509,11 +453,7 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
         university: values.role === 'student' ? values.university : undefined,
         major: values.role === 'student' ? values.major : undefined,
         academicYear: values.role === 'student' ? values.academicYear : undefined,
-        studentCard: values.role === 'student' ? (studentCardDoc ?? undefined) : undefined,
         specialty: values.role === 'teacher' ? values.specialty : undefined,
-        professionalSerialNumber:
-          values.role === 'teacher' ? values.professionalSerialNumber : undefined,
-        diploma: values.role === 'teacher' ? (diplomaDoc ?? undefined) : undefined,
       });
 
       if (onRegistered) {
@@ -550,14 +490,6 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
       />
     );
   }
-
-  const studentFiles: UploadedFileItem[] = studentCardDoc
-    ? [{ id: studentCardDoc.id, name: studentCardDoc.name, size: studentCardDoc.size }]
-    : [];
-
-  const diplomaFiles: UploadedFileItem[] = diplomaDoc
-    ? [{ id: diplomaDoc.id, name: diplomaDoc.name, size: diplomaDoc.size }]
-    : [];
 
   return (
     <form
@@ -699,16 +631,7 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
             />
           </div>
 
-          <FileUpload
-            label="Carte d’étudiant"
-            required
-            multiple={false}
-            files={studentFiles}
-            onFilesSelected={handleStudentCardSelected}
-            onRemoveFile={() => setStudentCardDoc(null)}
-            error={docError ?? undefined}
-            helperText="Photo ou scan lisible de votre carte d’étudiant pour l’année en cours."
-          />
+          <p className="text-xs text-ink-muted">{s.documentLater}</p>
         </Card>
       ) : (
         <Card variant="layered" padding="md" className="flex flex-col gap-[var(--space-4)]">
@@ -729,25 +652,9 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
               error={errors.specialty?.message}
               {...register('specialty')}
             />
-
-            <Input
-              label="Numéro de série professionnel"
-              placeholder="Ex. N° RPPS, N° d’ordre ou matricule"
-              helperText="Obligatoire si vous ne téléversez pas de diplôme."
-              error={errors.professionalSerialNumber?.message}
-              {...register('professionalSerialNumber')}
-            />
           </div>
 
-          <FileUpload
-            label="Diplôme ou attestation d’enseignement"
-            multiple={false}
-            files={diplomaFiles}
-            onFilesSelected={handleDiplomaSelected}
-            onRemoveFile={() => setDiplomaDoc(null)}
-            error={docError ?? undefined}
-            helperText="Téléversez votre diplôme / attestation si vous n’avez pas renseigné votre numéro de série professionnel."
-          />
+          <p className="text-xs text-ink-muted">{s.documentLater}</p>
         </Card>
       )}
 

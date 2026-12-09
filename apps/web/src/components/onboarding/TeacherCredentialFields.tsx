@@ -39,6 +39,8 @@ export interface TeacherCredentialFieldsProps {
   onChange: (value: TeacherCredentialValue) => void;
   error?: string;
   disabled?: boolean;
+  /** True while the diploma is being sent. */
+  onBusyChange?: (busy: boolean) => void;
 }
 
 /** Diploma file or professional number toggle (spec §4 teacher onboarding). */
@@ -47,6 +49,7 @@ export function TeacherCredentialFields({
   onChange,
   error,
   disabled,
+  onBusyChange,
 }: TeacherCredentialFieldsProps) {
   const t = useLocale() === 'ar' ? STRINGS.ar : STRINGS.fr;
   const options: { type: CredentialType; label: string }[] = [
@@ -86,6 +89,7 @@ export function TeacherCredentialFields({
           onChange={(diploma) => onChange({ ...value, diploma })}
           error={error}
           disabled={disabled}
+          onBusyChange={onBusyChange}
         />
       ) : (
         <Input

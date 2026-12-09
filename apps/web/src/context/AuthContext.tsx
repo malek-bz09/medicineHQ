@@ -61,12 +61,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signOut = useCallback(async () => {
-    await authService.signOut();
-    setUser(null);
-    setToken(null);
-    setApiAuthToken(null);
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    try {
+      await authService.signOut();
+    } catch {
+      // Still sign out locally: the user asked to leave, and a stale server
+      // session expires on its own.
+    } finally {
+      setUser(null);
+      setToken(null);
+      setApiAuthToken(null);
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+      }
     }
   }, []);
 

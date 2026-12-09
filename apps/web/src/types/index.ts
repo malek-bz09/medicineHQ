@@ -107,36 +107,6 @@ export type {
   RevenueTransaction,
 } from '@/lib/api/types';
 
-export interface MedicalCategory {
-  id: string;
-  slug: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  courseCount: number;
-  qcmCount: number;
-  featured?: boolean;
-  imageUrl?: string;
-}
-
-export interface ServicePoint {
-  title: string;
-  description: string;
-}
-
-export interface ServicePillar {
-  id: string;
-  slug: 'education' | 'carriere';
-  indexLabel: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  highlights: string[];
-  points?: ServicePoint[];
-  imageUrl?: string;
-  imageAlt?: string;
-}
-
 export type OpportunityType = 'stage' | 'recherche' | 'mentorat' | 'congres';
 
 export interface Opportunity {
@@ -167,26 +137,6 @@ export interface CreateOpportunityPayload {
   summary: string;
   deadline?: string;
   contactEmail?: string;
-}
-
-export interface Testimonial {
-  id: string;
-  authorName: string;
-  roleLabel: string;
-  userType: 'student' | 'teacher';
-  institution: string;
-  specialty: string;
-  quote: string;
-  outcomeMetric: string;
-}
-
-export interface JoinedTeacher {
-  id: string;
-  fullName: string;
-  academicTitle: string;
-  specialty: string;
-  institution: string;
-  avatarUrl: string;
 }
 
 export interface SignUpPayload {

@@ -13,7 +13,6 @@ const STRINGS = {
     tagline:
       'Plateforme universitaire dédiée à l’apprentissage médical pratique, à l’entraînement par QCM et au partage d’opportunités académiques entre étudiants et enseignants.',
     platform: 'Plateforme',
-    specialties: 'Spécialités médicales',
     services: 'Éducation & Carrière',
     opportunities: 'Opportunités académiques',
     teachers: 'Espace Enseignants',
@@ -29,7 +28,6 @@ const STRINGS = {
     tagline:
       'منصة جامعية مخصصة للتعلم الطبي التطبيقي، والتدريب على أسئلة الاختيار من متعدد، ومشاركة الفرص الأكاديمية بين الطلاب والأساتذة.',
     platform: 'المنصة',
-    specialties: 'التخصصات الطبية',
     services: 'التعليم والمسار المهني',
     opportunities: 'الفرص الأكاديمية',
     teachers: 'فضاء الأساتذة',
@@ -64,12 +62,6 @@ export const Footer: React.FC = () => {
             <p className="text-sm font-bold font-[var(--font-display)] text-ink-primary mb-1">
               {s.platform}
             </p>
-            <Link
-              to="/#categories"
-              className="text-sm text-ink-muted hover:text-brand-azure origami-transition"
-            >
-              {s.specialties}
-            </Link>
             <Link
               to="/#services"
               className="text-sm text-ink-muted hover:text-brand-azure origami-transition"

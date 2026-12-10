@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link, useLocation, useNavigate } from '@/i18n/navigation';
 import {
-  BookOpenIcon,
   FirstAidKitIcon,
   GraduationCapIcon,
   HouseIcon,
@@ -19,14 +18,12 @@ import { LanguageSwitch } from './LanguageSwitch';
 import { PageContainer } from './PageContainer';
 
 const NAV_LINKS_FR = [
-  { label: 'Catégories', hash: '#categories' },
   { label: 'Services', hash: '#services' },
   { label: 'Opportunités', hash: '#opportunites' },
   { label: 'Enseignants', hash: '#enseignants' },
 ];
 
 const NAV_LINKS_AR = [
-  { label: 'التخصصات', hash: '#categories' },
   { label: 'الخدمات', hash: '#services' },
   { label: 'الفرص', hash: '#opportunites' },
   { label: 'الأساتذة', hash: '#enseignants' },
@@ -400,7 +397,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         aria-label="Navigation mobile"
         className="md:hidden fixed bottom-3 left-3 right-3 z-40 rounded-[var(--radius-lg)] bg-surface-primary/88 backdrop-blur-md border border-line-subtle shadow-[var(--shadow-elevated)] px-[var(--space-2)] py-[var(--space-1)]"
       >
-        <div className={`grid items-center ${user ? 'grid-cols-5' : 'grid-cols-4'}`}>
+        <div className={`grid items-center ${user ? 'grid-cols-4' : 'grid-cols-3'}`}>
           <button
             type="button"
             onClick={handleHomeClick}
@@ -408,15 +405,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <HouseIcon className="h-5 w-5" aria-hidden="true" />
             <span className="text-[11px] font-medium whitespace-nowrap">{isAr ? 'الرئيسية' : 'Accueil'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleAnchorClick('#categories')}
-            className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-ink-secondary hover:text-brand-azure origami-transition cursor-pointer"
-          >
-            <BookOpenIcon className="h-5 w-5" aria-hidden="true" />
-            <span className="text-[11px] font-medium whitespace-nowrap">{isAr ? 'الدورات' : 'Cours'}</span>
           </button>
 
           <button

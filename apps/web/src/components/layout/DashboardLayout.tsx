@@ -37,9 +37,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const fullName = user ? `${user.firstName} ${user.lastName}` : 'Membre MedHQ';
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-surface-canvas overflow-x-hidden">
+    <div className="relative min-h-screen flex flex-col student-content-panel overflow-x-hidden">
 
-      <header className="relative z-20 bg-surface-primary/95 backdrop-blur-md border-b border-line-subtle">
+      <header className="relative z-20 bg-white/70 backdrop-blur-md border-b border-white/60">
         <PageContainer>
           <div className="flex h-[68px] items-center justify-between gap-6">
             <Link to="/" aria-label="MedHQ Accueil">

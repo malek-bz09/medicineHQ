@@ -3,52 +3,48 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useNavigate } from '@/i18n/navigation';
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRightIcon,
   ArrowsClockwiseIcon,
   BuildingsIcon,
   CaretLeftIcon,
   CaretRightIcon,
-  CheckIcon,
-  FirstAidKitIcon,
-  GraduationCapIcon,
   MapPinIcon,
   PlusIcon,
-  QuotesIcon,
   ShieldCheckIcon,
+  StarIcon,
   StethoscopeIcon,
 } from '@phosphor-icons/react';
 import { resolveAssetUrl } from '@/assets/media';
 import { Footer, Navbar, PageContainer } from '@/components/layout';
 import {
+  RotatingText,
+  RotatingTextContainer,
+} from '@/components/animate-ui/primitives/texts/rotating';
+import {
   Alert,
-  Avatar,
   Badge,
   Button,
   Card,
   GravityStarsBackground,
-  MedicalCategoryIcon,
+  MedHQLogo,
   Modal,
   Spinner,
-  Tabs,
 } from '@/components/ui';
 import { useAuthModal } from '@/context/AuthModalContext';
 import { useAuth } from '@/hooks/useAuth';
 import { landingService } from '@/services/landingService';
 import type {
   JoinedTeacher,
-  MedicalCategory,
   Opportunity,
-  ServicePillar,
   Testimonial,
 } from '@/types';
 import { OpportunityModal } from './OpportunityModal';
+import { ServicesBentoGrid } from './ServicesBentoGrid';
 import {
   LANDING_STRINGS_AR,
   LANDING_STRINGS_FR,
-  localizeCategories,
-  localizeServices,
 } from './landingTranslations';
 
 const OPPORTUNITY_TYPE_LABELS_FR: Record<Opportunity['type'], string> = {
@@ -73,24 +69,24 @@ const SPECIAL_PILLARS_FR: Array<{
 }> = [
   {
     index: '01',
-    title: 'Parcours théorique, pratique & QCM progressifs',
+    title: 'Une validation académique rigoureuse',
     subtitle:
-      'Cours magistraux validés, démonstrations pratiques ciblées par filière et séries de QCM chronométrées avec corrections argumentées pour ancrer chaque notion clinique.',
-    icon: StethoscopeIcon,
-  },
-  {
-    index: '02',
-    title: 'Validation académique & enseignants vérifiés',
-    subtitle:
-      'Chaque profil étudiant et praticien hospitalo-universitaire est vérifié sur justificatif avant publication, garantissant des cours fiables et un encadrement sérieux.',
+      'Chaque profil est examiné et authentifié sur pièces justificatives avant toute publication, pour garantir l’excellence et la fiabilité de chaque cours.',
     icon: ShieldCheckIcon,
   },
   {
-    index: '03',
-    title: 'Tout-en-un : révisions & opportunités hospitalières',
+    index: '02',
+    title: 'Votre parcours médical, au même endroit',
     subtitle:
-      'Retrouvez vos modules universitaires, la préparation aux ECOS, le tutorat entre promotions, les projets de recherche et les stages cliniques sur une seule plateforme.',
+      'Cours universitaires, préparation aux ECOS, tutorat entre promotions, projets de recherche et stages cliniques : tout ce qui construit votre carrière, réuni sur MedHQ.',
     icon: BuildingsIcon,
+  },
+  {
+    index: '03',
+    title: 'Un parcours complet : théorie, pratique et QCM',
+    subtitle:
+      'Des cours magistraux, des démonstrations pratiques adaptées à chaque filière et des QCM progressifs pour tester vos connaissances et consolider vos acquis.',
+    icon: StethoscopeIcon,
   },
 ];
 
@@ -102,24 +98,24 @@ const SPECIAL_PILLARS_AR: Array<{
 }> = [
   {
     index: '01',
-    title: 'مسارات نظرية، عملية وبنوك أسئلة تصاعدية',
+    title: 'اعتماد أكاديمي صارم',
     subtitle:
-      'دورات أكاديمية معتمدة، عروض توضيحية سريرية موجهة وبنوك أسئلة موقوتة بتصحيح تحليلي دقيق لترسيخ المفاهيم.',
-    icon: StethoscopeIcon,
-  },
-  {
-    index: '02',
-    title: 'اعتماد أكاديمي وأساتذة جامعيون موثقون',
-    subtitle:
-      'يتم التحقق من كل حساب طالب أو أستاذ استشفائي بالوثائق الرسمية، مما يضمن مصداقية المحتوى والتأطير.',
+      'لا يُنشر أي ملف قبل مراجعته والتحقق منه بالوثائق الثبوتية، لضمان تميّز كل درس وموثوقيته.',
     icon: ShieldCheckIcon,
   },
   {
-    index: '03',
-    title: 'منصة شاملة: مراجعات وفرص استشفائية',
+    index: '02',
+    title: 'مسارك الطبي في مكان واحد',
     subtitle:
-      'اجمع بين مقرراتك الجامعية، التحضير للامتحانات السريرية، مشاريع البحث، وتربصات المستشفيات في مكان واحد.',
+      'الدروس الجامعية، والتحضير لـ ECOS، والتوجيه بين الدفعات، والمشاريع البحثية، والتربصات السريرية: كل ما يبني مسيرتك المهنية، في MedHQ.',
     icon: BuildingsIcon,
+  },
+  {
+    index: '03',
+    title: 'مسار تعليمي متكامل: دروس نظرية، تطبيقات وأسئلة QCM',
+    subtitle:
+      'محاضرات نظرية، وشروحات تطبيقية حسب التخصص، وأسئلة اختيار من متعدد بمستويات متدرجة لاختبار معارفكم وترسيخ مكتسباتكم',
+    icon: StethoscopeIcon,
   },
 ];
 
@@ -134,18 +130,13 @@ export const LandingPage: React.FC = () => {
   const specialPillars = isAr ? SPECIAL_PILLARS_AR : SPECIAL_PILLARS_FR;
   const opportunityTypeLabels = isAr ? OPPORTUNITY_TYPE_LABELS_AR : OPPORTUNITY_TYPE_LABELS_FR;
 
-  const [categories, setCategories] = useState<MedicalCategory[]>([]);
-  const [services, setServices] = useState<ServicePillar[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [joinedTeachers, setJoinedTeachers] = useState<JoinedTeacher[]>([]);
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-
-  const [activeServiceTab, setActiveServiceTab] = useState<'education' | 'carriere'>('education');
   const [virtualWhyStep, setVirtualWhyStep] = useState<number>(0);
   const [isWhyPaused, setIsWhyPaused] = useState<boolean>(false);
-  const [selectedCategory, setSelectedCategory] = useState<MedicalCategory | null>(null);
   const [selectedOpportunity, setSelectedOpportunity] = useState<Opportunity | null>(null);
   const [isAddOpportunityOpen, setIsAddOpportunityOpen] = useState(false);
 
@@ -169,70 +160,32 @@ export const LandingPage: React.FC = () => {
     setVirtualWhyStep((prev) => prev + (diff === 2 ? -1 : diff));
   };
 
-  const carouselRef = useRef<HTMLDivElement>(null);
   const teachersCarouselRef = useRef<HTMLDivElement>(null);
-  const testimonialsMobileRef = useRef<HTMLDivElement>(null);
-  const isTestimonialsPausedRef = useRef(false);
-  const resumeTestimonialsTimerRef = useRef<number | null>(null);
 
-  const pauseTestimonialsAutoScroll = () => {
-    isTestimonialsPausedRef.current = true;
-    if (resumeTestimonialsTimerRef.current) {
-      window.clearTimeout(resumeTestimonialsTimerRef.current);
-      resumeTestimonialsTimerRef.current = null;
-    }
-  };
-
-  const resumeTestimonialsAutoScroll = () => {
-    if (resumeTestimonialsTimerRef.current) {
-      window.clearTimeout(resumeTestimonialsTimerRef.current);
-    }
-    resumeTestimonialsTimerRef.current = window.setTimeout(() => {
-      isTestimonialsPausedRef.current = false;
-    }, 2400);
-  };
+  const [virtualTestStep, setVirtualTestStep] = useState<number>(0);
+  const [isTestPaused, setIsTestPaused] = useState<boolean>(false);
+  const testDragStartXRef = useRef<number | null>(null);
+  const totalTestimonials = testimonials.length;
+  const activeTestimonialIndex =
+    totalTestimonials > 0
+      ? ((virtualTestStep % totalTestimonials) + totalTestimonials) % totalTestimonials
+      : 0;
 
   useEffect(() => {
-    if (prefersReducedMotion || testimonials.length <= 1) return;
-    const container = testimonialsMobileRef.current;
-    if (!container) return;
+    if (prefersReducedMotion || isTestPaused || totalTestimonials <= 1) return;
+    const timer = window.setInterval(() => {
+      setVirtualTestStep((prev) => prev + 1);
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [prefersReducedMotion, isTestPaused, totalTestimonials]);
 
-    let activeIndex = 0;
-    const intervalId = window.setInterval(() => {
-      if (isTestimonialsPausedRef.current) return;
-      const cards = container.querySelectorAll<HTMLElement>('[data-testimonial-card="true"]');
-      if (cards.length <= 1) return;
-      activeIndex = (activeIndex + 1) % cards.length;
-      const targetCard = cards[activeIndex];
-      if (!targetCard) return;
-
-      const centeredLeft =
-        activeIndex === 0
-          ? 0
-          : targetCard.offsetLeft - (container.clientWidth - targetCard.clientWidth) / 2;
-
-      container.scrollTo({
-        left: Math.max(0, centeredLeft),
-        behavior: 'smooth',
-      });
-    }, 3000);
-
-    return () => {
-      window.clearInterval(intervalId);
-      if (resumeTestimonialsTimerRef.current) {
-        window.clearTimeout(resumeTestimonialsTimerRef.current);
-      }
-    };
-  }, [prefersReducedMotion, testimonials.length]);
-
-  const scrollCategories = (direction: 'left' | 'right') => {
-    const container = carouselRef.current;
-    if (!container) return;
-    const distance = Math.max(260, Math.round(container.clientWidth * 0.55));
-    container.scrollBy({
-      left: direction === 'left' ? -distance : distance,
-      behavior: 'smooth',
-    });
+  const prevTestSlide = () => setVirtualTestStep((prev) => prev - 1);
+  const nextTestSlide = () => setVirtualTestStep((prev) => prev + 1);
+  const goToTestIndex = (targetIdx: number) => {
+    if (totalTestimonials <= 1) return;
+    const diff = (targetIdx - activeTestimonialIndex + totalTestimonials) % totalTestimonials;
+    if (diff === 0) return;
+    setVirtualTestStep((prev) => prev + (diff > totalTestimonials / 2 ? diff - totalTestimonials : diff));
   };
 
   const scrollTeachers = (direction: 'left' | 'right') => {
@@ -249,15 +202,11 @@ export const LandingPage: React.FC = () => {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const [cats, srvs, opps, teachers, tests] = await Promise.all([
-        landingService.getCategories(),
-        landingService.getServicePillars(),
+      const [opps, teachers, tests] = await Promise.all([
         landingService.getOpportunities(),
         landingService.getJoinedTeachers(),
         landingService.getTestimonials(),
       ]);
-      setCategories(cats);
-      setServices(srvs);
       setOpportunities(opps);
       setJoinedTeachers(teachers);
       setTestimonials(tests);
@@ -273,12 +222,46 @@ export const LandingPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    void fetchLandingData();
-  }, [fetchLandingData]);
+    let isCancelled = false;
+    const run = async () => {
+      try {
+        const [opps, teachers, tests] = await Promise.all([
+          landingService.getOpportunities(),
+          landingService.getJoinedTeachers(),
+          landingService.getTestimonials(),
+        ]);
+        if (isCancelled) return;
+        setOpportunities(opps);
+        setJoinedTeachers(teachers);
+        setTestimonials(tests);
+      } catch (err) {
+        if (isCancelled) return;
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Impossible de charger les données de la plateforme.'
+        );
+      } finally {
+        if (!isCancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+    void run();
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
 
   const handleStartLearning = () => {
     if (user && status === 'approved') {
-      navigate('/learn');
+      if (user.role === 'admin' || user.role === 'super_admin') {
+        navigate('/admin');
+      } else if (user.role === 'teacher') {
+        navigate('/teach');
+      } else {
+        navigate('/learn');
+      }
     } else if (user) {
       navigate('/onboarding');
     } else {
@@ -291,459 +274,123 @@ export const LandingPage: React.FC = () => {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const displayedCategories = localizeCategories(categories, isAr);
-  const displayedServices = localizeServices(services, isAr);
-
-  const activeService =
-    displayedServices.find((s) => s.slug === activeServiceTab) || displayedServices[0];
-
   return (
     <div className="min-h-screen flex flex-col bg-surface-canvas">
       <Navbar />
 
       <main className="flex-1">
         {/* 1. HERO SECTION */}
-        <section className="relative pt-0 px-[var(--space-3)] sm:px-[var(--space-4)] lg:px-[var(--space-5)] pb-[var(--space-6)] sm:pb-[var(--space-8)]">
-          <div className="relative w-full rounded-[var(--radius-xl)] overflow-hidden border border-line-subtle shadow-[var(--shadow-soft)] min-h-[360px] sm:min-h-[395px] lg:min-h-[435px] flex items-end bg-surface-deep">
-            <img
-              src={resolveAssetUrl('/src/assets/images/hero_medical_learning_1794661804008.jpg')}
-              alt="Étudiants en médecine analysant des clichés d'imagerie médicale"
-              loading="eager"
-              decoding="async"
-              fetchPriority="high"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-            />
-            {/* Contrast Filter in Brand Navy (#1D4077) */}
+        <section id="hero" className="relative overflow-hidden -mt-[58px] md:-mt-[64px] lg:-mt-[72px] min-h-[420px] sm:min-h-[470px] lg:min-h-[520px] flex items-start pt-[120px] sm:pt-[128px] lg:pt-[138px] pb-8 sm:pb-10 lg:pb-12">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-br from-brand-sky to-brand-white"
+          />
+
+          <PageContainer className="relative z-10 w-full">
             <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-brand-navy/92 via-brand-navy/75 to-brand-navy/40"
-            />
-
-            <div className="relative z-10 mx-auto w-full max-w-[var(--container-max)] px-[var(--space-4)] sm:px-[var(--space-6)] lg:px-[var(--space-8)] pt-[var(--space-8)] pb-[var(--space-6)] sm:pb-[var(--space-8)] lg:pb-[var(--space-10)]">
-              <div className="max-w-3xl">
-                <div className="inline-flex items-center max-w-full rounded-[var(--radius-full)] bg-surface-primary/14 backdrop-blur-md border border-brand-sky/35 px-[var(--space-3)] sm:px-[var(--space-4)] py-1.5 shadow-[var(--shadow-layer)] mb-[var(--space-3)] sm:mb-[var(--space-4)]">
-                  <p className="text-xs sm:text-sm font-semibold text-ink-inverse tracking-wide leading-snug">
-                    {t.hero.badge}
-                  </p>
-                </div>
-
-                <h1 className="text-hero font-extrabold text-ink-inverse leading-[1.12] tracking-tight">
-                  {t.hero.title}
+              dir="ltr"
+              className="grid w-full grid-cols-1 items-center gap-8 lg:items-stretch lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] lg:gap-10"
+            >
+              <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col items-start text-start">
+                <h1
+                  aria-label={t.hero.title}
+                  className="w-full min-h-[2.32em] text-3xl sm:text-4xl lg:text-[40px] font-semibold text-brand-navy leading-[1.16] tracking-tight"
+                >
+                  <span className="sr-only">{t.hero.title}</span>
+                  <span aria-hidden="true" className="grid place-items-start">
+                    <RotatingTextContainer
+                      key={locale}
+                      className="w-full whitespace-pre-line"
+                      text={t.hero.titleParts}
+                      delay={0}
+                      y={-50}
+                      duration={1400}
+                      align="start"
+                      loop={false}
+                    >
+                      <RotatingText />
+                    </RotatingTextContainer>
+                  </span>
                 </h1>
 
-                <p className="mt-[var(--space-3)] sm:mt-[var(--space-4)] text-sm sm:text-lg text-ink-inverse leading-relaxed max-w-2xl">
+                <p className="mt-3 sm:mt-3.5 text-sm sm:text-base lg:text-[17px] text-brand-navy/85 leading-relaxed max-w-2xl font-normal">
                   {t.hero.subtitle}
                 </p>
 
-                <div className="mt-[var(--space-5)] sm:mt-[var(--space-6)] flex flex-wrap items-center gap-[var(--space-3)]">
+                <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-start gap-3">
                   <Button
-                    variant="inverse"
-                    size="md"
+                    variant="primary"
+                    size="sm"
                     rightIcon={<ArrowRightIcon className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
                     onClick={handleStartLearning}
-                    className="origami-grad-light !text-brand-navy hover:opacity-95 !border-transparent shadow-[var(--shadow-layer)] sm:!min-h-[48px] sm:!px-[var(--space-6)] sm:text-base"
+                    className="shadow-[var(--shadow-soft)] !min-h-[42px] sm:!min-h-[46px] !px-5 sm:!px-6 text-sm"
                   >
                     {t.hero.ctaLearn}
                   </Button>
                   <Button
                     variant="outline"
-                    size="md"
-                    className="!bg-surface-primary/10 !text-ink-inverse !border-brand-sky/50 hover:!bg-surface-primary/20 sm:!min-h-[48px] sm:!px-[var(--space-6)] sm:text-base"
+                    size="sm"
+                    className="!bg-white/80 backdrop-blur-sm !text-brand-navy !border-brand-navy/25 hover:!bg-white hover:!border-brand-azure !min-h-[42px] sm:!min-h-[46px] !px-5 sm:!px-6 text-sm"
                     onClick={handleDiscover}
                   >
                     {t.hero.ctaDiscover}
                   </Button>
                 </div>
+
               </div>
-            </div>
-          </div>
-        </section>
 
-        {/* 2. MEDICAL CATEGORIES & SPECIALTIES SECTION */}
-        <section
-          id="categories"
-          className="relative scroll-mt-[80px] pt-[var(--space-6)] sm:pt-[var(--space-8)] pb-[var(--space-12)] sm:pb-[var(--space-16)] overflow-hidden"
-        >
-          <PageContainer className="relative z-10">
-            <div className="max-w-2xl mb-[var(--space-8)]">
-              <h2 className="text-2xl sm:text-3xl font-bold leading-snug">
-                <span className="text-ink-primary">{t.categories.titlePrefix}</span>
-                <span className="text-ink-muted font-medium">{t.categories.titleHighlight}</span>
-              </h2>
-              <p className="mt-[var(--space-2)] text-base text-ink-secondary">
-                {t.categories.subtitle}
-              </p>
-            </div>
-
-            {isLoading ? (
-              <div className="py-[var(--space-12)] flex flex-col items-center justify-center gap-[var(--space-3)]">
-                <Spinner size="lg" />
-                <p className="text-sm text-ink-muted">
-                  {t.categories.loading}
-                </p>
-              </div>
-            ) : loadError ? (
-              <Alert
-                variant="danger"
-                title={isAr ? 'تعذر التحميل' : 'Chargement interrompu'}
-                action={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    leftIcon={<ArrowsClockwiseIcon className="h-4 w-4" />}
-                    onClick={() => void fetchLandingData()}
-                  >
-                    {t.categories.retry}
-                  </Button>
-                }
-              >
-                {loadError}
-              </Alert>
-            ) : displayedCategories.length === 0 ? (
-              <Card variant="layered" padding="lg" className="text-center">
-                <p className="text-base font-semibold text-ink-primary">
-                  {t.categories.empty}
-                </p>
-              </Card>
-            ) : (
-              <div className="flex flex-col gap-[var(--space-4)]">
-                {/* Edge-blur Carousel Viewport */}
-                <div className="relative -mx-[var(--space-4)] sm:-mx-[var(--space-6)] lg:-mx-[var(--space-8)] overflow-hidden">
-                  {/* Left & Right Blurry Edge Overlays */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 left-0 z-20 w-12 sm:w-24 backdrop-blur-md bg-surface-canvas/20 carousel-blur-left"
+              <div className="relative mx-auto w-full max-w-[460px] lg:mx-0 lg:min-h-0">
+                <div className="flex flex-col items-center lg:absolute lg:inset-0 lg:flex lg:h-full lg:min-h-0">
+                  <img
+                    src="/assets/images/hero-medical-dashboard.png"
+                    alt={
+                      isAr
+                        ? 'واجهة MedHQ التعليمية على حاسوب محمول وهاتف ذكي'
+                        : 'Interface pédagogique MedHQ sur un ordinateur portable et un smartphone'
+                    }
+                    width={1344}
+                    height={756}
+                    loading="eager"
+                    decoding="async"
+                    className="h-auto w-full object-contain lg:h-0 lg:min-h-0 lg:flex-1 lg:scale-[1.16]"
                   />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 right-0 z-20 w-12 sm:w-24 backdrop-blur-md bg-surface-canvas/20 carousel-blur-right"
-                  />
-
-                  <div
-                    ref={carouselRef}
-                    className="no-scrollbar flex items-stretch gap-[var(--space-4)] overflow-x-auto scroll-smooth snap-x snap-mandatory py-[var(--space-2)] px-[var(--space-10)] sm:px-[var(--space-16)]"
-                    role="region"
-                    aria-label={t.categories.titlePrefix}
-                  >
-                    {displayedCategories.map((cat) => (
-                      <Card
-                        key={cat.id}
-                        variant="interactive"
-                        padding="none"
-                        onClick={() => setSelectedCategory(cat)}
-                        className="group relative overflow-hidden flex flex-col justify-between w-[215px] sm:w-[235px] min-h-[296px] shrink-0 snap-start cursor-pointer !bg-brand-sky/20 border-brand-sky/45 hover:border-brand-azure"
-                      >
-                        {cat.imageUrl && (
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-300 ease-out"
-                          >
-                            <img
-                              src={resolveAssetUrl(cat.imageUrl)}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                              className="h-full w-full object-cover scale-105 group-hover:scale-100 group-focus-within:scale-100 transition-transform duration-500 ease-out"
-                            />
-                            <div className="absolute inset-0 bg-brand-navy/65" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-surface-deepest/90 via-brand-navy/60 to-brand-azure/45" />
-                          </div>
-                        )}
-
-                        <div className="relative z-10 p-[var(--space-5)] flex flex-col h-full justify-between gap-[var(--space-4)]">
-                          <div>
-                            <p className="text-xs font-medium mb-[var(--space-1)] text-brand-navy/80 group-hover:text-brand-sky group-focus-within:text-brand-sky origami-transition">
-                              {cat.subtitle}
-                            </p>
-                            <h3 className="text-lg font-bold leading-snug text-brand-navy group-hover:text-ink-inverse group-focus-within:text-ink-inverse origami-transition">
-                              {cat.title}
-                            </h3>
-
-                            {/* Unhovered Medical Icon <-> Hovered Description */}
-                            <div className="relative mt-[var(--space-4)] min-h-[84px]">
-                              <div className="flex items-start text-brand-navy/85 opacity-100 group-hover:opacity-0 group-focus-within:opacity-0 transition-opacity duration-200 ease-out pointer-events-none">
-                                <MedicalCategoryIcon
-                                  slug={cat.slug}
-                                  title={cat.title}
-                                  size={48}
-                                />
-                              </div>
-                              <p className="absolute inset-0 text-xs leading-relaxed text-ink-inverse-muted opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-300 ease-out">
-                                {cat.description}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-[var(--space-2)] pt-[var(--space-3)] border-t border-brand-navy/15 group-hover:border-brand-sky/25 group-focus-within:border-brand-sky/25 origami-transition">
-                            <div className="flex items-center gap-[var(--space-1)] text-xs font-medium tabular-nums text-brand-navy/85 group-hover:text-ink-inverse-muted group-focus-within:text-ink-inverse-muted origami-transition">
-                              <span>{cat.courseCount} {isAr ? 'دورات' : 'cours'}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>{cat.qcmCount} {isAr ? 'أسئلة QCM' : 'QCM'}</span>
-                            </div>
-
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={isAr ? `استكشاف ${cat.title}` : `Découvrir ${cat.title}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedCategory(cat);
-                              }}
-                              className="!px-1 !min-h-[36px] !bg-transparent !border-0 hover:!bg-transparent shadow-none !text-brand-navy group-hover:!text-ink-inverse group-focus-within:!text-ink-inverse origami-transition"
-                            >
-                              <ArrowRightIcon className={`h-5 w-5 ${isAr ? 'rotate-180' : ''}`} />
-                            </Button>
-                          </div>
-                        </div>
-                      </Card>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Carousel Controls */}
-                <div className="flex items-center justify-center gap-[var(--space-3)]">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Catégories précédentes"
-                    onClick={() => scrollCategories('left')}
-                    className="!px-2 !bg-transparent hover:!bg-transparent !text-brand-navy hover:!text-brand-azure"
-                  >
-                    <CaretLeftIcon className="h-5 w-5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Catégories suivantes"
-                    onClick={() => scrollCategories('right')}
-                    className="!px-2 !bg-transparent hover:!bg-transparent !text-brand-navy hover:!text-brand-azure"
-                  >
-                    <CaretRightIcon className="h-5 w-5" />
-                  </Button>
                 </div>
               </div>
-            )}
+            </div>
           </PageContainer>
         </section>
 
         {/* 3. SERVICES SECTION: ÉDUCATION & CARRIÈRE */}
         <section
           id="services"
-          className="relative scroll-mt-[80px] py-[var(--space-12)] sm:py-[var(--space-16)] bg-surface-primary border-y border-line-subtle overflow-hidden"
+          className="relative scroll-mt-[80px] py-[var(--space-16)] sm:py-[var(--space-20)] bg-surface-primary overflow-hidden"
         >
           <PageContainer className="relative z-10">
-            <div className="text-center max-w-2xl mx-auto mb-[var(--space-6)] md:mb-[var(--space-10)]">
+            <div className="text-center max-w-2xl mx-auto mb-[var(--space-8)] md:mb-[var(--space-10)]">
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-ink-primary leading-tight">
                 {t.services.titleLine1}
                 <br className="hidden sm:inline" />{' '}
                 <span className="text-ink-muted font-medium">{t.services.titleLine2}</span>
               </h2>
               <p className="mt-[var(--space-2)] text-sm sm:text-base text-ink-secondary">
-                {isAr
-                  ? 'منظومة متكاملة مكرسة لتعليمك الطبي وتطوير مسارك السريري.'
-                  : 'Une architecture dédiée à votre formation médicale et à l’évolution de votre carrière clinique.'}
+                {t.services.subtitle}
               </p>
-
-              <div className="mt-[var(--space-4)] md:mt-[var(--space-6)] flex justify-center">
-                <Tabs
-                  activeId={activeServiceTab}
-                  onChange={(id) => setActiveServiceTab(id as 'education' | 'carriere')}
-                  items={[
-                    {
-                      id: 'education',
-                      label: t.services.tabEducation,
-                      icon: <GraduationCapIcon className="h-4 w-4" />,
-                    },
-                    {
-                      id: 'carriere',
-                      label: t.services.tabCareer,
-                      icon: <FirstAidKitIcon className="h-4 w-4" />,
-                    },
-                  ]}
-                />
-              </div>
             </div>
 
-            {activeService ? (
-              (() => {
-                const isCarriere = activeService.slug === 'carriere';
-                const serviceImage = resolveAssetUrl(
-                  activeService.imageUrl ||
-                    '/src/assets/images/showcase_med_collaboration_1794661804729.jpg'
-                );
-                const serviceAlt =
-                  activeService.imageAlt ||
-                  'Collaboration entre enseignants et étudiants en médecine sur MedHQ';
-                const servicePoints =
-                  activeService.points && activeService.points.length > 0
-                    ? activeService.points
-                    : activeService.highlights.map((text, index) => ({
-                        title: `Point clé 0${index + 1}`,
-                        description: text,
-                      }));
-                return (
-                  <LayoutGroup id="services-harmonized-showcase">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-[var(--space-5)] lg:gap-[var(--space-8)] items-stretch">
-                      {/* EXPLANATION + CTA COLUMN (Left on Éducation, swipes Right on Carrière) */}
-                      <motion.div
-                        key="services-explanation-col"
-                        layout={!prefersReducedMotion}
-                        transition={
-                          prefersReducedMotion
-                            ? { duration: 0 }
-                            : {
-                                layout: {
-                                  duration: 0.55,
-                                  ease: [0.22, 1, 0.36, 1],
-                                },
-                              }
-                        }
-                        className={[
-                          'order-2 lg:col-span-4 flex flex-col justify-between gap-[var(--space-4)] lg:py-[var(--space-2)] min-w-0',
-                          isCarriere ? 'lg:order-3' : 'lg:order-1',
-                        ].join(' ')}
-                      >
-                        <AnimatePresence mode="wait" initial={false}>
-                          <motion.div
-                            key={activeService.slug}
-                            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
-                            transition={{ duration: prefersReducedMotion ? 0 : 0.25 }}
-                            className="flex flex-col justify-between h-full gap-[var(--space-4)] lg:gap-[var(--space-6)]"
-                          >
-                            <div>
-                              <span className="text-xs font-bold font-[var(--font-mono)] tracking-wide text-brand-azure uppercase">
-                                {activeService.indexLabel} · {activeService.title}
-                              </span>
-                              <h3 className="mt-1 text-lg sm:text-xl lg:text-2xl font-bold text-ink-primary leading-snug">
-                                {activeService.subtitle}
-                              </h3>
-                              <p className="mt-[var(--space-2)] lg:mt-[var(--space-3)] text-xs sm:text-sm lg:text-base text-ink-secondary leading-relaxed">
-                                {activeService.description}
-                              </p>
-                            </div>
-
-                            <div className="pt-[var(--space-3)] lg:pt-[var(--space-4)] border-t border-line-subtle flex flex-col items-start gap-[var(--space-3)]">
-                              <p className="hidden lg:block text-xs text-ink-muted leading-relaxed">
-                                {isCarriere
-                                  ? (isAr
-                                      ? 'استفد من الفرص الموثوقة المنشورة من قبل كليات الطب والأطباء الشركاء.'
-                                      : 'Accédez aux offres vérifiées publiées par nos facultés et praticiens partenaires.')
-                                  : (isAr
-                                      ? 'احصل على دورات نظرية وتطبيقية وبنوك أسئلة QCM مصححة بالتفصيل.'
-                                      : 'Accédez aux cours théoriques, démonstrations pratiques et banques de QCM corrigés.')}
-                              </p>
-                              <Button
-                                variant="primary"
-                                size="md"
-                                rightIcon={<ArrowRightIcon className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
-                                onClick={() => {
-                                  if (isCarriere) {
-                                    const el = document.getElementById('opportunites');
-                                    if (el) el.scrollIntoView({ behavior: 'smooth' });
-                                  } else {
-                                    handleStartLearning();
-                                  }
-                                }}
-                                className="w-full sm:w-auto lg:w-full"
-                              >
-                                {isCarriere
-                                  ? (isAr ? 'استكشف الفرص المتاحة' : 'Explorer les opportunités de carrière')
-                                  : (isAr ? 'ابدأ التعلم الآن' : 'Commencer ma formation')}
-                              </Button>
-                            </div>
-                          </motion.div>
-                        </AnimatePresence>
-                      </motion.div>
-
-                      {/* MIDDLE COLUMN ON PC (FIRST ON MOBILE): Centered Rounded Picture Frame */}
-                      <div className="order-1 lg:order-2 lg:col-span-4 flex">
-                        <div className="relative w-full rounded-[var(--radius-xl)] overflow-hidden border border-line-subtle bg-surface-secondary shadow-[var(--shadow-soft)] h-[144px] sm:h-[200px] lg:h-full lg:min-h-[380px]">
-                          <AnimatePresence mode="wait" initial={false}>
-                            <motion.img
-                              key={activeService.slug}
-                              src={serviceImage}
-                              alt={serviceAlt}
-                              loading="lazy"
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 1.03 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.99 }}
-                              transition={{
-                                duration: prefersReducedMotion ? 0 : 0.32,
-                                ease: [0.22, 1, 0.36, 1],
-                              }}
-                              className="h-full w-full object-cover object-[center_30%]"
-                            />
-                          </AnimatePresence>
-                        </div>
-                      </div>
-
-                      {/* CHECK-MARKED POINTS COLUMN (Right on Éducation, swipes Left on Carrière) */}
-                      <motion.div
-                        key="services-points-col"
-                        layout={!prefersReducedMotion}
-                        transition={
-                          prefersReducedMotion
-                            ? { duration: 0 }
-                            : {
-                                layout: {
-                                  duration: 0.55,
-                                  ease: [0.22, 1, 0.36, 1],
-                                },
-                              }
-                        }
-                        className={[
-                          'order-3 lg:col-span-4 flex flex-col justify-center lg:py-[var(--space-2)] min-w-0',
-                          isCarriere ? 'lg:order-1' : 'lg:order-3',
-                        ].join(' ')}
-                      >
-                        <AnimatePresence mode="wait" initial={false}>
-                          <motion.ul
-                            key={activeService.slug}
-                            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
-                            transition={{ duration: prefersReducedMotion ? 0 : 0.25 }}
-                            className="grid grid-cols-2 lg:grid-cols-1 gap-x-[var(--space-3)] gap-y-[var(--space-3)] lg:gap-[var(--space-4)]"
-                          >
-                            {servicePoints.map((point) => (
-                              <li key={point.title} className="flex items-start gap-[var(--space-2)] min-w-0">
-                                <CheckIcon
-                                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-azure"
-                                  aria-hidden="true"
-                                />
-                                <div className="min-w-0">
-                                  <h4 className="text-xs sm:text-sm font-bold text-ink-primary leading-snug">
-                                    {point.title}
-                                  </h4>
-                                  <p className="mt-0.5 text-[11px] sm:text-xs text-ink-muted leading-relaxed">
-                                    {point.description}
-                                  </p>
-                                </div>
-                              </li>
-                            ))}
-                          </motion.ul>
-                        </AnimatePresence>
-                      </motion.div>
-                    </div>
-                  </LayoutGroup>
-                );
-              })()
-            ) : (
-              <Card variant="layered" padding="lg" className="flex items-center justify-center py-[var(--space-12)]">
-                <Spinner />
-              </Card>
-            )}
+            <ServicesBentoGrid
+              education={t.services.education}
+              carriere={t.services.carriere}
+              isAr={isAr}
+              educationCta={t.services.educationCta}
+              careerCta={t.services.careerCta}
+              onStartEducation={handleStartLearning}
+              onExploreOpportunities={handleDiscover}
+            />
           </PageContainer>
         </section>
 
         {/* 4. PROMOTIONAL SECTION: WHAT MAKES MEDHQ DIFFERENT (3-Card Auto-Swiping Carousel) */}
-        <section className="relative py-[var(--space-12)] sm:py-[var(--space-16)] origami-grad-light overflow-hidden">
+        <section className="relative py-[var(--space-16)] sm:py-[var(--space-20)] origami-grad-light overflow-hidden">
           <PageContainer className="relative z-10">
             <div className="text-center max-w-2xl mx-auto mb-[var(--space-8)] lg:mb-[var(--space-10)]">
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-brand-navy">
@@ -751,8 +398,8 @@ export const LandingPage: React.FC = () => {
               </h2>
               <p className="mt-[var(--space-2)] text-sm sm:text-base text-brand-navy/85">
                 {isAr
-                  ? 'مُصممة خصيصاً للمسار الأكاديمي الطبي، بدون محتوى غير موثق.'
-                  : 'Conçu spécifiquement pour le cursus médical, sans contenu non vérifié.'}
+                  ? 'راجع دروسك بمحتوى موثوق، أعدّه واعتمده مهنيّو الصحة'
+                  : 'Révisez avec des contenus fiables, créés et validés par des professionnels de santé'}
               </p>
             </div>
 
@@ -858,7 +505,7 @@ export const LandingPage: React.FC = () => {
         {/* 5. OPPORTUNITIES TEASER SECTION (Dynamic list from teachers & students) */}
         <section
           id="opportunites"
-          className="relative scroll-mt-[80px] py-[var(--space-12)] sm:py-[var(--space-16)] bg-surface-primary border-y border-line-subtle overflow-hidden"
+          className="relative scroll-mt-[80px] py-[var(--space-16)] sm:py-[var(--space-20)] bg-surface-primary border-y border-line-subtle overflow-hidden"
         >
           <PageContainer className="relative z-10">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-[var(--space-4)] mb-[var(--space-8)]">
@@ -985,7 +632,7 @@ export const LandingPage: React.FC = () => {
         {/* 6. FOR TEACHERS CTA BANNER */}
         <section
           id="enseignants"
-          className="scroll-mt-[80px] py-[var(--space-12)] sm:py-[var(--space-16)]"
+          className="scroll-mt-[80px] py-[var(--space-16)] sm:py-[var(--space-20)]"
         >
           <PageContainer>
             <div className="relative rounded-[var(--radius-xl)] overflow-hidden origami-grad-deep p-[var(--space-8)] sm:p-[var(--space-12)] lg:p-[var(--space-16)] text-center shadow-[var(--shadow-soft)]">
@@ -1037,7 +684,7 @@ export const LandingPage: React.FC = () => {
         {/* 7. JOINED TEACHERS CIRCLE CAROUSEL SECTION */}
         <section
           id="equipe-enseignante"
-          className="scroll-mt-[80px] py-[var(--space-12)] sm:py-[var(--space-16)] bg-surface-primary border-y border-line-subtle"
+          className="scroll-mt-[80px] py-[var(--space-16)] sm:py-[var(--space-20)] bg-surface-primary border-y border-line-subtle"
         >
           <PageContainer>
             <div className="text-center max-w-2xl mx-auto mb-[var(--space-8)]">
@@ -1138,11 +785,37 @@ export const LandingPage: React.FC = () => {
           </PageContainer>
         </section>
 
-        {/* 8. TESTIMONIALS SECTION (Auto-moving compact cards on mobile, staggered blur-in on desktop) */}
+        {/* 8. TESTIMONIALS SECTION (Rotated MedHQ Logo Watermarks & Auto-Swiping Frosted Spotlight Carousel) */}
         <section
           id="temoignages"
-          className="relative scroll-mt-[80px] py-[var(--space-12)] sm:py-[var(--space-16)] overflow-hidden"
+          className="relative scroll-mt-[80px] py-[var(--space-16)] sm:py-[var(--space-20)] overflow-hidden bg-surface-canvas"
         >
+          {/* Ambient Sky/Azure Washes + Low-Opacity Rotated MedHQ Logo Illustrations */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-0 overflow-hidden"
+          >
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_24%_38%,rgba(0,140,203,0.13),transparent_56%),radial-gradient(ellipse_at_76%_64%,rgba(129,193,217,0.22),transparent_56%)]" />
+            <div className="absolute -left-12 sm:left-4 top-6 sm:top-8 -rotate-[18deg] opacity-[0.11] sm:opacity-[0.13]">
+              <MedHQLogo
+                markOnly
+                className="[&>svg]:!w-[210px] [&>svg]:!h-[210px] sm:[&>svg]:!w-[290px] sm:[&>svg]:!h-[290px]"
+              />
+            </div>
+            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/3 rotate-[12deg] opacity-[0.06] sm:opacity-[0.07]">
+              <MedHQLogo
+                markOnly
+                className="[&>svg]:!w-[250px] [&>svg]:!h-[250px] sm:[&>svg]:!w-[340px] sm:[&>svg]:!h-[340px]"
+              />
+            </div>
+            <div className="absolute -right-12 sm:right-6 -bottom-10 sm:-bottom-6 rotate-[22deg] opacity-[0.11] sm:opacity-[0.13]">
+              <MedHQLogo
+                markOnly
+                className="[&>svg]:!w-[230px] [&>svg]:!h-[230px] sm:[&>svg]:!w-[320px] sm:[&>svg]:!h-[320px]"
+              />
+            </div>
+          </div>
+
           <PageContainer className="relative z-10">
             <div className="text-center max-w-2xl mx-auto mb-[var(--space-8)]">
               <h2 className="text-2xl sm:text-3xl font-bold leading-snug">
@@ -1178,190 +851,165 @@ export const LandingPage: React.FC = () => {
                 {loadError}
               </Alert>
             ) : testimonials.length === 0 ? (
-              <Card variant="layered" padding="lg" className="text-center">
+              <Card variant="default" padding="lg" className="text-center !bg-white/75 backdrop-blur-[2px] border-brand-navy/10 shadow-[var(--shadow-soft)]">
                 <p className="text-base font-semibold text-ink-primary">
                   {isAr ? 'لا توجد شهادات متوفرة حالياً.' : 'Aucun témoignage disponible pour le moment.'}
                 </p>
               </Card>
             ) : (
-              <>
-                {/* Mobile Auto-Moving Compact Carousel */}
-                <div className="md:hidden relative -mx-[var(--space-4)] overflow-hidden">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 left-0 z-20 w-6 backdrop-blur-sm bg-surface-canvas/25 carousel-blur-left"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 right-0 z-20 w-6 backdrop-blur-sm bg-surface-canvas/25 carousel-blur-right"
-                  />
+              <div
+                className="relative mx-auto w-full max-w-[1040px]"
+                onMouseEnter={() => setIsTestPaused(true)}
+                onMouseLeave={() => setIsTestPaused(false)}
+                onPointerDown={(e) => {
+                  testDragStartXRef.current = e.clientX;
+                }}
+                onPointerUp={(e) => {
+                  if (testDragStartXRef.current === null) return;
+                  const delta = e.clientX - testDragStartXRef.current;
+                  testDragStartXRef.current = null;
+                  if (delta > 36) prevTestSlide();
+                  else if (delta < -36) nextTestSlide();
+                }}
+                role="region"
+                aria-roledescription="carousel"
+                aria-label={isAr ? 'شهادات مجتمع MedHQ' : 'Témoignages de la communauté'}
+              >
+                {/* Auto-Swiping Frosted Spotlight Stage */}
+                <div className="relative h-[360px] sm:h-[325px] md:h-[310px] w-full overflow-x-clip select-none [mask-image:linear-gradient(to_right,transparent_0%,black_7%,black_93%,transparent_100%)]">
+                  {[-2, -1, 0, 1, 2].map((slot) => {
+                    const vStep = virtualTestStep + slot;
+                    const itemIdx =
+                      ((vStep % totalTestimonials) + totalTestimonials) % totalTestimonials;
+                    const item = testimonials[itemIdx];
+                    const isCenter = slot === 0;
+                    const isEdge = Math.abs(slot) === 2;
+                    const xOffset = `${slot * 96 - 50}%`;
+                    const initials = item.authorName
+                      .replace(/^(Pr\.|Dr\.)\s+/i, '')
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((part) => part[0]?.toUpperCase() ?? '')
+                      .join('');
 
-                  <div
-                    ref={testimonialsMobileRef}
-                    onTouchStart={pauseTestimonialsAutoScroll}
-                    onTouchEnd={resumeTestimonialsAutoScroll}
-                    onMouseEnter={pauseTestimonialsAutoScroll}
-                    onMouseLeave={resumeTestimonialsAutoScroll}
-                    className="no-scrollbar flex items-stretch gap-[var(--space-3)] overflow-x-auto scroll-smooth snap-x snap-mandatory px-[var(--space-5)] py-[var(--space-1)]"
-                    role="region"
-                    aria-label="Témoignages de la communauté"
-                  >
-                    {testimonials.map((item) => (
-                      <div
-                        key={item.id}
-                        data-testimonial-card="true"
-                        className="w-[260px] shrink-0 snap-center"
+                    return (
+                      <motion.div
+                        key={vStep}
+                        initial={false}
+                        animate={{
+                          x: xOffset,
+                          y: isCenter ? 0 : isEdge ? 20 : 12,
+                          scale: isCenter ? 1 : isEdge ? 0.68 : 0.82,
+                          opacity: isEdge ? 0 : isCenter ? 1 : 0.62,
+                        }}
+                        transition={
+                          prefersReducedMotion
+                            ? { duration: 0 }
+                            : { duration: 0.55, ease: [0.22, 1, 0.36, 1] }
+                        }
+                        style={{
+                          zIndex: isCenter ? 20 : isEdge ? 1 : 10,
+                          pointerEvents: isEdge ? 'none' : 'auto',
+                          willChange: 'transform, opacity',
+                        }}
+                        onClick={() => {
+                          if (slot === -1) prevTestSlide();
+                          else if (slot === 1) nextTestSlide();
+                        }}
+                        className={[
+                          'absolute left-1/2 top-2 sm:top-3 w-[280px] sm:w-[355px] md:w-[410px]',
+                          !isCenter && !isEdge ? 'cursor-pointer' : '',
+                        ].join(' ')}
                       >
                         <Card
-                          variant="folded"
+                          variant="default"
                           padding="md"
-                          className="h-full flex flex-col justify-between gap-[var(--space-4)]"
+                          className={[
+                            'rounded-[var(--radius-xl)] min-h-[268px] sm:min-h-[252px] flex flex-col justify-between gap-[var(--space-4)] backdrop-blur-[2px] border origami-transition',
+                            isCenter
+                              ? '!bg-white/75 border-brand-navy/15 shadow-[var(--shadow-elevated)]'
+                              : '!bg-white/65 border-brand-navy/10 shadow-[var(--shadow-soft)] hover:!bg-white/75',
+                          ].join(' ')}
                         >
                           <div>
-                            <div className="flex items-center justify-between gap-[var(--space-2)] mb-[var(--space-3)]">
-                              <QuotesIcon
-                                className="h-4 w-4 text-brand-azure shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span className="text-[11px] font-semibold text-brand-azure text-right">
+                            {/* 5 Golden Stars + Metric */}
+                            <div className="flex items-center justify-between gap-2 mb-3">
+                              <div className="inline-flex items-center gap-0.5 text-amber-400" aria-label="5 étoiles sur 5">
+                                {[0, 1, 2, 3, 4].map((starIdx) => (
+                                  <StarIcon
+                                    key={starIdx}
+                                    className="h-4 w-4 drop-shadow-[0_1px_1px_rgba(20,43,77,0.12)]"
+                                    weight="fill"
+                                    aria-hidden="true"
+                                  />
+                                ))}
+                              </div>
+                              <span className="text-[11px] font-semibold text-brand-azure truncate text-end">
                                 {item.outcomeMetric}
                               </span>
                             </div>
 
-                            <blockquote className="text-xs text-ink-secondary leading-relaxed">
+                            <blockquote className="text-[13px] sm:text-sm md:text-[15px] font-medium text-brand-navy leading-relaxed">
                               « {item.quote} »
                             </blockquote>
                           </div>
 
-                          <div className="pt-[var(--space-3)] border-t border-line-subtle flex items-center gap-[var(--space-2)]">
-                            <Avatar name={item.authorName} size="sm" />
+                          {/* Author Row matching reference glass card */}
+                          <div className="pt-2 flex items-center gap-3">
+                            <span
+                              aria-hidden="true"
+                              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,#008CCB_0%,#84C1DA_55%,#2563EB_100%)] text-xs font-bold text-white shadow-[var(--shadow-layer)] ring-1 ring-white/60"
+                            >
+                              {initials}
+                            </span>
                             <div className="min-w-0">
-                              <p className="text-xs font-bold text-ink-primary truncate">
+                              <p className="text-sm font-bold text-brand-navy leading-tight truncate">
                                 {item.authorName}
                               </p>
-                              <p className="text-[11px] text-ink-muted truncate">
+                              <p className="mt-0.5 text-xs text-ink-secondary truncate">
                                 {item.roleLabel} · {item.institution}
                               </p>
                             </div>
                           </div>
                         </Card>
-                      </div>
-                    ))}
+                      </motion.div>
+                    );
+                  })}
+                </div>
+
+                {/* Indicator Dots */}
+                {totalTestimonials > 1 && (
+                  <div className="mt-1 relative z-30 flex items-center justify-center gap-2">
+                    {testimonials.map((item, idx) => {
+                      const active = idx === activeTestimonialIndex;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          aria-label={
+                            isAr ? `عرض الشهادة ${idx + 1}` : `Afficher le témoignage ${idx + 1}`
+                          }
+                          aria-current={active ? 'true' : undefined}
+                          onClick={() => goToTestIndex(idx)}
+                          className={[
+                            'h-2 rounded-full transition-all duration-300 cursor-pointer',
+                            active
+                              ? 'w-6 bg-brand-navy'
+                              : 'w-2 bg-brand-navy/30 hover:bg-brand-navy/55',
+                          ].join(' ')}
+                        />
+                      );
+                    })}
                   </div>
-                </div>
-
-                {/* Desktop Compact Staggered Blur-In Grid */}
-                <div className="hidden md:grid md:grid-cols-3 gap-[var(--space-4)]">
-                  {testimonials.map((item, idx) => (
-                    <motion.div
-                      key={item.id}
-                      initial={
-                        prefersReducedMotion
-                          ? { opacity: 1 }
-                          : { opacity: 0, filter: 'blur(14px)', y: 18 }
-                      }
-                      whileInView={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-                      viewport={{ once: true, amount: 0.2 }}
-                      transition={{
-                        duration: 0.65,
-                        delay: prefersReducedMotion ? 0 : idx * 0.22,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
-                      className="h-full"
-                    >
-                      <Card
-                        variant="folded"
-                        padding="md"
-                        className="h-full flex flex-col justify-between gap-[var(--space-4)]"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-[var(--space-2)] mb-[var(--space-3)]">
-                            <QuotesIcon
-                              className="h-4 w-4 text-brand-azure shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span className="text-xs font-semibold text-brand-azure text-right">
-                              {item.outcomeMetric}
-                            </span>
-                          </div>
-
-                          <blockquote className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
-                            « {item.quote} »
-                          </blockquote>
-                        </div>
-
-                        <div className="pt-[var(--space-3)] border-t border-line-subtle flex items-center gap-[var(--space-3)]">
-                          <Avatar name={item.authorName} size="sm" />
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-ink-primary truncate">
-                              {item.authorName}
-                            </p>
-                            <p className="text-xs text-ink-muted truncate">
-                              {item.roleLabel} · {item.institution}
-                            </p>
-                          </div>
-                        </div>
-                      </Card>
-                    </motion.div>
-                  ))}
-                </div>
-              </>
+                )}
+              </div>
             )}
           </PageContainer>
         </section>
       </main>
 
       <Footer />
-
-      {/* Category Detail Modal */}
-      <Modal
-        isOpen={Boolean(selectedCategory)}
-        onClose={() => setSelectedCategory(null)}
-        title={selectedCategory?.title || ''}
-        description={selectedCategory?.subtitle}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setSelectedCategory(null)}>
-              {isAr ? 'إغلاق' : 'Fermer'}
-            </Button>
-            <Button
-              variant="primary"
-              rightIcon={<ArrowRightIcon className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />}
-              onClick={() => {
-                setSelectedCategory(null);
-                handleStartLearning();
-              }}
-            >
-              {isAr ? 'ابدأ هذه المادة' : 'Commencer cette spécialité'}
-            </Button>
-          </>
-        }
-      >
-        {selectedCategory && (
-          <div className="flex flex-col gap-[var(--space-4)]">
-            <p className="text-sm text-ink-secondary leading-relaxed">
-              {selectedCategory.description}
-            </p>
-            <div className="grid grid-cols-2 gap-[var(--space-4)]">
-              <Card variant="layered" padding="sm">
-                <p className="text-xs text-ink-muted">{t.categories.modulesLabel}</p>
-                <p className="mt-1 text-2xl font-bold text-ink-primary tabular-nums">
-                  {selectedCategory.courseCount}
-                </p>
-              </Card>
-              <Card variant="layered" padding="sm">
-                <p className="text-xs text-ink-muted">{t.categories.qcmLabel}</p>
-                <p className="mt-1 text-2xl font-bold text-ink-primary tabular-nums">
-                  {selectedCategory.qcmCount}
-                </p>
-              </Card>
-            </div>
-            <Alert variant="info">
-              {t.categories.modalNote}
-            </Alert>
-          </div>
-        )}
-      </Modal>
 
       {/* Opportunity Detail Modal */}
       <Modal

@@ -228,11 +228,13 @@ export const CreatorDashboardPage: React.FC = () => {
     void refreshOverview();
   };
 
+  const isHeaderless = activeSection === 'overview' || activeSection === 'revenue';
+
   return (
     <CreatorShell
       activeSection={activeSection}
-      sectionTitle={meta.title}
-      sectionSubtitle={meta.subtitle}
+      sectionTitle={isHeaderless ? undefined : meta.title}
+      sectionSubtitle={isHeaderless ? undefined : meta.subtitle}
       unansweredCount={unansweredCount}
     >
       {error ? (
@@ -263,6 +265,8 @@ export const CreatorDashboardPage: React.FC = () => {
             <CreatorOverviewSection
               data={overview}
               teacherFirstName={user?.firstName || 'Claire'}
+              courses={courses}
+              quizzes={quizzes}
             />
           )}
 

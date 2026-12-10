@@ -19,6 +19,8 @@ import {
   Button,
   Card,
   Checkbox,
+  FilterBar,
+  FilterTabButton,
   Input,
   Select,
   Textarea,
@@ -322,40 +324,19 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
     <div className="flex flex-col gap-[var(--space-5)]">
       {feedback && <Alert variant="success">{feedback}</Alert>}
 
-      <Card variant="default" padding="sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="w-full md:w-[300px]">
+      <Card variant="frosted" padding="sm">
+        <FilterBar
+          navLabel="Filtres des publications"
+          search={
             <Input
               placeholder="Rechercher par titre, spécialité..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
+              aria-label="Rechercher une publication"
             />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: 'all', label: 'Tous' },
-                { id: 'published', label: 'Publiés' },
-                { id: 'draft', label: 'Brouillons' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={[
-                  'px-3 min-h-[36px] rounded-[var(--radius-sm)] text-xs font-semibold origami-transition cursor-pointer',
-                  statusFilter === tab.id
-                    ? 'bg-surface-secondary text-brand-navy border border-[var(--color-semantic-info-border)]'
-                    : 'text-ink-secondary hover:bg-surface-canvas',
-                ].join(' ')}
-              >
-                {tab.label}
-              </button>
-            ))}
-
+          }
+          rightSlot={
             <Button
               variant="primary"
               size="sm"
@@ -364,8 +345,24 @@ export const CreatorPublicationsSection: React.FC<CreatorPublicationsSectionProp
             >
               {ctaLabel}
             </Button>
-          </div>
-        </div>
+          }
+        >
+          {(
+            [
+              { id: 'all', label: 'Tous' },
+              { id: 'published', label: 'Publiés' },
+              { id: 'draft', label: 'Brouillons' },
+            ] as const
+          ).map((tab) => (
+            <FilterTabButton
+              key={tab.id}
+              isActive={statusFilter === tab.id}
+              onClick={() => setStatusFilter(tab.id)}
+            >
+              {tab.label}
+            </FilterTabButton>
+          ))}
+        </FilterBar>
       </Card>
 
       {currentCount === 0 ? (

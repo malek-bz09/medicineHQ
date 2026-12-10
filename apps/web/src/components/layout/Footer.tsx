@@ -30,12 +30,6 @@ export const Footer: React.FC = () => {
               {isAr ? 'المنصة' : 'Plateforme'}
             </p>
             <a
-              href="/#categories"
-              className="text-sm text-ink-muted hover:text-brand-azure origami-transition"
-            >
-              {isAr ? 'التخصصات الطبية' : 'Spécialités médicales'}
-            </a>
-            <a
               href="/#services"
               className="text-sm text-ink-muted hover:text-brand-azure origami-transition"
             >

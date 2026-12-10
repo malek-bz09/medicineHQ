@@ -2,11 +2,9 @@ packages:
   - apps/*
   - packages/*
   - e2e
-
-onlyBuiltDependencies:
-  - '@parcel/watcher'
-  - '@swc/core'
-  - '@tailwindcss/oxide'
-  - esbuild
-  - sharp
-  - unrs-resolver
+allowBuilds:
+  '@parcel/watcher': true
+  '@prisma/client': true
+  '@swc/core': true
+  better-sqlite3: true
+  esbuild: true

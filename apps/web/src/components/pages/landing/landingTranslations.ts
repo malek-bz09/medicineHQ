@@ -1,9 +1,23 @@
-import type { MedicalCategory, Opportunity, ServicePillar, Testimonial } from '@/types';
+import type { MedicalCategory } from '@/types';
+
+export interface ServicePointCopy {
+  label: string;
+  description: string;
+}
+
+export interface ServiceSpotlightCopy {
+  indexLabel: string;
+  title: string;
+  subtitle: string;
+  hoverDescription: string;
+  pointsHeading: string;
+  points: ServicePointCopy[];
+}
 
 export interface LandingTranslations {
   hero: {
-    badge: string;
     title: string;
+    titleParts: [string, string, string];
     subtitle: string;
     ctaLearn: string;
     ctaDiscover: string;
@@ -23,10 +37,11 @@ export interface LandingTranslations {
   services: {
     titleLine1: string;
     titleLine2: string;
-    tabEducation: string;
-    tabCareer: string;
-    ctaExploreCourses: string;
-    ctaOpportunities: string;
+    subtitle: string;
+    educationCta: string;
+    careerCta: string;
+    education: ServiceSpotlightCopy;
+    carriere: ServiceSpotlightCopy;
   };
   why: {
     tag: string;
@@ -71,10 +86,14 @@ export interface LandingTranslations {
 
 export const LANDING_STRINGS_FR: LandingTranslations = {
   hero: {
-    badge: 'Plateforme universitaire · Étudiants & Enseignants en médecine',
-    title: 'Apprenez. Pratiquez. Partagez votre savoir.',
+    title: "La médecine s'apprend. La pratique fait la différence.",
+    titleParts: [
+      "La médecine s'apprend.",
+      'La pratique fait la différence.',
+      "La médecine s'apprend.\nLa pratique fait la différence.",
+    ],
     subtitle:
-      'MedHQ réunit étudiants et enseignants en médecine : apprenez par la pratique, entraînez-vous avec les QCM, et partagez votre expertise.',
+      "MedHQ connecte étudiants et enseignants en médecine au sein d'un espace d'apprentissage collaboratif. Révisez, entraînez-vous avec des QCM et partagez vos connaissances pour progresser ensemble.",
     ctaLearn: 'Commencer à apprendre',
     ctaDiscover: 'Découvrir',
   },
@@ -95,23 +114,78 @@ export const LANDING_STRINGS_FR: LandingTranslations = {
   services: {
     titleLine1: 'Deux services complémentaires',
     titleLine2: 'au cœur de MedHQ',
-    tabEducation: 'Formation Médicale',
-    tabCareer: 'Carrière & Opportunités',
-    ctaExploreCourses: 'Explorer les modules',
-    ctaOpportunities: 'Consulter les opportunités',
+    subtitle:
+      'Une approche intégrée pour votre formation médicale et votre évolution professionnelle',
+    educationCta: 'Commencez ma formation',
+    careerCta: 'Explorer les opportunités',
+    education: {
+      indexLabel: '01',
+      title: 'Éducation',
+      subtitle: 'Apprendre et progresser efficacement',
+      hoverDescription:
+        'Des formations adaptées à votre année d’études et à votre spécialité, alliant théorie et pratique pour renforcer vos connaissances et compétences cliniques.',
+      pointsHeading: 'Nos formations comprennent :',
+      points: [
+        {
+          label: 'Cours théoriques',
+          description: 'cours et synthèses conformes aux référentiels pédagogiques.',
+        },
+        {
+          label: 'Pratique clinique',
+          description: 'démonstrations et apprentissage des gestes techniques.',
+        },
+        {
+          label: 'QCM et annales',
+          description: 'entraînements chronométrés avec corrections détaillées.',
+        },
+        {
+          label: 'Cas cliniques et ECOS',
+          description: 'simulations pour développer vos compétences théoriques et pratiques.',
+        },
+      ],
+    },
+    carriere: {
+      indexLabel: '02',
+      title: 'Carrière',
+      subtitle: 'Stages, recherche et mentorat clinique',
+      hoverDescription:
+        'Développez votre parcours hospitalier et académique grâce à des opportunités adaptées à vos ambitions et à un accompagnement par des professionnels expérimentés.',
+      pointsHeading: 'Nos services comprennent :',
+      points: [
+        {
+          label: 'Stages hospitaliers',
+          description:
+            'offres de stages cliniques auprès de nos établissements et praticiens partenaires.',
+        },
+        {
+          label: 'Recherche scientifique',
+          description:
+            'participation à des études cliniques, mémoires et projets universitaires.',
+        },
+        {
+          label: 'Mentorat clinique',
+          description:
+            'conseils de médecins et d’enseignants pour orienter votre parcours et votre choix de spécialité.',
+        },
+        {
+          label: 'Réseau académique',
+          description: 'accès à des annonces vérifiées et à des opportunités fiables.',
+        },
+      ],
+    },
   },
   why: {
     tag: 'Rigueur académique & clinique',
     title: 'Ce qui rend MedHQ différent',
-    step1Title: 'Pédagogie médicale duale',
+    step1Title: 'Une validation académique rigoureuse',
     step1Desc:
-      'Une articulation rigoureuse entre fondements théoriques et démonstrations pratiques adaptées au niveau de chaque promotion.',
-    step2Title: 'Validation par des pairs hospitalo-universitaires',
+      'Chaque profil est examiné et authentifié sur pièces justificatives avant toute publication, pour garantir l’excellence et la fiabilité de chaque cours.',
+    step2Title: 'Votre parcours médical, au même endroit',
     step2Desc:
-      'Chaque ressource, cas clinique et série de QCM est revue et certifiée par des enseignants hospitalo-universitaires en exercice.',
-    step3Title: 'Écosystème académique complet',
+      'Cours universitaires, préparation aux ECOS, tutorat entre promotions, projets de recherche et stages cliniques : tout ce qui construit votre carrière, réuni sur MedHQ.',
+    step3Title: 'Un parcours complet : théorie, pratique et QCM',
     step3Desc:
-      'De la préparation des examens facultaires jusqu’à la candidature à des stages cliniques et opportunités de recherche.',
+      'Des cours magistraux, des démonstrations pratiques adaptées à chaque filière et des QCM progressifs pour tester vos connaissances et consolider vos acquis.',
   },
   opportunities: {
     title: 'Opportunités académiques & cliniques',
@@ -128,8 +202,8 @@ export const LANDING_STRINGS_FR: LandingTranslations = {
   },
   teachers: {
     tag: 'Espace Enseignants & Praticiens',
-    title: 'Partagez votre expertise médicale auprès de la prochaine génération',
-    desc: 'Créez des cours théoriques et pratiques, concevez des séries de QCM d’entraînement et diffusez vos opportunités de stage auprès d’étudiants motivés.',
+    title: 'Transmettez votre savoir, formez les médecins de demain.',
+    desc: 'Partagez votre expérience en proposant des cours théoriques et pratiques, créez des séries de QCM et faites découvrir aux étudiants des opportunités de stage.',
     cta: 'Rejoindre l’équipe pédagogique',
     showcasePrefix: 'Des praticiens d’excellence ',
     showcaseSuffix: 'déjà engagés sur MedHQ',
@@ -148,10 +222,14 @@ export const LANDING_STRINGS_FR: LandingTranslations = {
 
 export const LANDING_STRINGS_AR: LandingTranslations = {
   hero: {
-    badge: 'منصة جامعية · لطلاب وأساتذة الطب',
-    title: 'تعلّم. تدرّب. وشارك معارفك الطبية.',
+    title: 'الطب يُكتسب بالعلم، وتُصقل مهاراته بالممارسة.',
+    titleParts: [
+      'الطب يُكتسب بالعلم،',
+      'وتُصقل مهاراته بالممارسة.',
+      'الطب يُكتسب بالعلم، وتُصقل مهاراته بالممارسة.',
+    ],
     subtitle:
-      'تجمع MedHQ بين طلاب الطب وأساتذته: تعلّم بالممارسة السريرية، وتدرّب مع بنك أسئلة QCM التفاعلي، وشارك خبراتك الأكاديمية.',
+      'تجمع MedHQ طلبة الطب والأساتذة في فضاء تعليمي تفاعلي يتيح لهم تطوير معارفهم، والتدرّب من خلال الأسئلة متعددة الخيارات، وتبادل الخبرات من أجل التقدّم معًا',
     ctaLearn: 'ابدأ التعلم الآن',
     ctaDiscover: 'اكتشف المنصة',
   },
@@ -172,23 +250,74 @@ export const LANDING_STRINGS_AR: LandingTranslations = {
   services: {
     titleLine1: 'خدمتان متكاملتان',
     titleLine2: 'في قلب MedHQ',
-    tabEducation: 'التعليم الطبي',
-    tabCareer: 'المسار المهني والفرص',
-    ctaExploreCourses: 'استكشف الوحدات التعليمية',
-    ctaOpportunities: 'تصفح الفرص المتاحة',
+    subtitle: 'منظومة متكاملة لدعم تكوينكم الطبي وتطوير مسيرتكم المهنية.',
+    educationCta: 'ابدأ تكويني',
+    careerCta: 'استكشف الفرص',
+    education: {
+      indexLabel: '01',
+      title: 'التعليم',
+      subtitle: 'تعلّم وتطوّر بفعالية',
+      hoverDescription:
+        'برامج تكوينية تجمع بين التعليم النظري والتطبيق العملي، وتتكيف مع المستوى الدراسي وتخصص كل طالب لتعزيز معارفه ومهاراته السريرية.',
+      pointsHeading: 'تشمل برامجنا:',
+      points: [
+        {
+          label: 'دروس النظرية',
+          description: ' محاضرات وملخصات وفق المعايير التعليمية المعتمدة.',
+        },
+        {
+          label:  'تطبيقات سريرية:  .',
+          description: 'عروض توضيحية وتدريب على المهارات الطبية .',
+        },
+        {
+          label: '  أسئلة QCM ومواضيع سابقة',
+          description: ' تدريبات موقّتة مع تصحيحات مفصّلة.',
+        },
+        {
+          label: 'حالات السريرية وECOS',
+          description: ' محاكاة عملية لتطوير المعارف والمهارات السريرية.',
+        },
+      ],
+    },
+    carriere: {
+      indexLabel: '02',
+      title: 'المسار المهني',
+      subtitle: 'التربصات، البحث العلمي والتوجيه السريري',
+      hoverDescription:
+        'طوّروا مساركم الاستشفائي والأكاديمي من خلال فرص تتناسب مع طموحاتكم، وبمرافقة مهنيين وأساتذة ذوي خبرة.',
+      pointsHeading: 'تشمل خدماتنا:',
+      points: [
+        {
+          label: 'التربصات الاستشفائية',
+          description: 'فرص للتدريب السريري لدى المؤسسات والأطباء الشركاء.',
+        },
+        {
+          label: 'البحث العلمي',
+          description: 'المشاركة في الدراسات السريرية ومذكرات التخرج والمشاريع الجامعية.',
+        },
+        {
+          label: 'التوجيه السريري',
+          description: 'الاستفادة من نصائح الأطباء والأساتذة لتحديد مساركم واختيار تخصصكم.',
+        },
+        {
+          label: 'الشبكة الأكاديمية',
+          description: 'الوصول إلى إعلانات موثوقة وفرص منتقاة',
+        },
+      ],
+    },
   },
   why: {
     tag: 'الدقة الأكاديمية والأثر السريري',
     title: 'ما يميز MedHQ',
-    step1Title: 'بيداغوجيا طبية مزدوجة',
+    step1Title: 'اعتماد أكاديمي صارم',
     step1Desc:
-      'ربط منهجي دقيق بين الأسس النظرية والعروض السريرية التطبيقية الملائمة لمستوى كل دفعة جامعية.',
-    step2Title: 'تدقيق ومراجعة من أساتذة استشفائيين',
+      'لا يُنشر أي ملف قبل مراجعته والتحقق منه بالوثائق الثبوتية، لضمان تميّز كل درس وموثوقيته.',
+    step2Title: 'مسارك الطبي في مكان واحد',
     step2Desc:
-      'كل محتوى تدريبي وحالة سريرية وبنك أسئلة مراجعة يخضع لتدقيق أساتذة استشفائيين ممارسين ومعتمدين.',
-    step3Title: 'منظومة أكاديمية متكاملة',
+      'الدروس الجامعية، والتحضير لـ ECOS، والتوجيه بين الدفعات، والمشاريع البحثية، والتربصات السريرية: كل ما يبني مسيرتك المهنية، في MedHQ.',
+    step3Title: 'مسار تعليمي متكامل: دروس نظرية، تطبيقات وأسئلة QCM',
     step3Desc:
-      'من التحضير للامتحانات الجامعية وحتى التقدم للتربصات السريرية والوظائف والمشاريع البحثية المرموقة.',
+      'محاضرات نظرية، وشروحات تطبيقية حسب التخصص، وأسئلة اختيار من متعدد بمستويات متدرجة لاختبار معارفكم وترسيخ مكتسباتكم',
   },
   opportunities: {
     title: 'الفرص الأكاديمية والسريرية',
@@ -205,8 +334,8 @@ export const LANDING_STRINGS_AR: LandingTranslations = {
   },
   teachers: {
     tag: 'فضاء الأساتذة والممارسين',
-    title: 'شارك خبرتك الطبية الأكاديمية مع أطباء الغد',
-    desc: 'أنشئ دورات نظرية وتطبيقية تفاعلية، وصمم بنوك أسئلة تدريبية، وانشر فرص التربص الميداني للطلاب الطموحين.',
+    title: 'شاركوا خبرتكم وساهموا في تكوين أطباء المستقبل.',
+    desc: 'ساهموا في تعليم طلبة الطب من خلال تقديم الدروس النظرية والتطبيقية، وإعداد مجموعات من أسئلة الاختيار المتعدد، وإتاحة فرص التدريب والتربص',
     cta: 'الانضمام إلى هيئة التدريس',
     showcasePrefix: 'نخبة من الأطباء والأساتذة ',
     showcaseSuffix: 'المنضمين إلى MedHQ',
@@ -272,30 +401,5 @@ export function localizeCategories(categories: MedicalCategory[], isAr: boolean)
       subtitle: translation.subtitle,
       description: translation.description,
     };
-  });
-}
-
-export function localizeServices(services: ServicePillar[], isAr: boolean): ServicePillar[] {
-  if (!isAr) return services;
-  return services.map((s) => {
-    if (s.slug === 'education') {
-      return {
-        ...s,
-        title: 'التعليم الطبي',
-        subtitle: 'تعلّم وتدرّب بمنهجية سريرية دقيقة',
-        description:
-          'تتمحور الدورات حول جانبين متكاملين — نظري وعملي — مع عروض توضيحية موجهة بدقة حسب سنة وتخصص الطلاب.',
-      };
-    }
-    if (s.slug === 'carriere') {
-      return {
-        ...s,
-        title: 'المسار المهني',
-        subtitle: 'انطلق في مسارك الاستشفائي الجامعي بثقة',
-        description:
-          'استفد من شبكة حصرية من الفرص الموثوقة: تربصات سريرية متميزة، مناصب إقامة ومساعدين، مشاريع بحثية ومنح أكاديمية.',
-      };
-    }
-    return s;
   });
 }

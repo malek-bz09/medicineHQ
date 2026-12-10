@@ -2,125 +2,70 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRightIcon,
-  BookOpenIcon,
   CaretDownIcon,
   CheckCircleIcon,
   CheckIcon,
-  ClipboardTextIcon,
-  ClockIcon,
   CreditCardIcon,
   EyeIcon,
   EyeSlashIcon,
   FileTextIcon,
   GearSixIcon,
-  GraduationCapIcon,
-  ListIcon,
   LockKeyIcon,
   MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  ProhibitIcon,
   ShieldIcon,
-  SignOutIcon,
-  SquaresFourIcon,
+  TrashIcon,
+  TrendUpIcon,
   UploadSimpleIcon,
-  UsersIcon,
   WalletIcon,
   WarningCircleIcon,
   XIcon,
 } from '@phosphor-icons/react';
 import { useLocale } from 'next-intl';
-import { Link, useNavigate, usePathname } from '@/i18n/navigation';
+import { useNavigate, usePathname } from '@/i18n/navigation';
 import { useAuth } from '@/hooks/useAuth';
-import { Avatar, Badge, Button, Card, Input, MedHQLogo, Textarea } from '@/components/ui';
-import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/shadcn/dropdown-menu';
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FilterBar,
+  FilterDropdown,
+  FilterResetButton,
+  Input,
+  Textarea,
+} from '@/components/ui';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/shadcn/dialog';
+import {
+  AnimatedSplineAreaChart,
+  AnimatedSteppedDonutChart,
+} from '@/components/creator/OverviewAnalyticsCharts';
 import {
   getDemoAdminAccounts,
   getDemoDashboardValue,
   saveDemoAdminAccounts,
   saveDemoDashboardValue,
 } from '@/services/demoAdminStore';
-
-type AdminSection =
-  | 'overview'
-  | 'creators'
-  | 'students'
-  | 'courses'
-  | 'import'
-  | 'access'
-  | 'opportunities'
-  | 'payments'
-  | 'payouts'
-  | 'commissions'
-  | 'reports'
-  | 'team'
-  | 'settings';
-type ReviewStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
-type Permission =
-  | 'view_overview'
-  | 'review_accounts'
-  | 'review_courses'
-  | 'review_opportunities'
-  | 'manage_access'
-  | 'view_payments'
-  | 'view_payouts'
-  | 'view_commissions'
-  | 'view_reports';
-
-interface QueueAccount {
-  id: string;
-  type: 'creator' | 'student';
-  name: string;
-  email: string;
-  university: string;
-  specialty?: string;
-  year?: string;
-  status: ReviewStatus;
-  statusReason?: string;
-  submitted: string;
-  documents: string[];
-  credential?: string;
-  phone?: string;
-  city?: string;
-  faculty?: string;
-  registrationNumber?: string;
-  motivation?: string;
-}
-
-interface DemoCourse {
-  id: string;
-  title: string;
-  creator: string;
-  status: 'draft' | 'submitted' | 'published' | 'rejected';
-  statusReason?: string;
-  modules: { title: string; lessons: string[] }[];
-  quizCount: number;
-  checks: string[];
-}
-
-interface DemoOpportunity {
-  id: string;
-  title: string;
-  author: string;
-  organization: string;
-  status: 'pending' | 'published' | 'rejected';
-  statusReason?: string;
-}
-
-interface DemoAdmin {
-  id: string;
-  name: string;
-  email: string;
-  status: 'active' | 'suspended';
-  permissions: AdminSection[];
-  password?: string;
-}
+import { AdminShell } from './AdminShell';
+import { AdminOverviewSection } from './AdminOverviewSection';
+import {
+  ADMIN_NAV_ITEMS,
+  permissionGranted,
+  type AdminSection,
+  type DemoAdmin,
+  type DemoCourse,
+  type DemoOpportunity,
+  type QueueAccount,
+  type ReviewStatus,
+} from './adminTypes';
 
 const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
   fr: {
@@ -138,9 +83,8 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     team: 'Admins & permissions',
     settings: 'Paramètres',
     admin: 'Administration',
-    subtitle: 'Modération et pilotage de la plateforme MedHQ.',
-    demo: 'Démo',
-    search: 'Rechercher par nom ou e-mail',
+    subtitle: 'Modération, conformité et pilotage de la plateforme MedHQ.',
+    search: 'Rechercher par nom, e-mail ou faculté',
     all: 'Tous les statuts',
     pending: 'En attente',
     approved: 'Approuvé',
@@ -156,7 +100,6 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     cancel: 'Annuler',
     confirm: 'Confirmer',
     success: 'Action effectuée avec succès.',
-    noResults: 'Aucun résultat',
     noItems: 'Rien à traiter pour le moment.',
     loading: 'Chargement de votre espace…',
     forbidden: 'Accès non autorisé',
@@ -164,19 +107,15 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     approvePublish: 'Approuver et publier',
     unpublish: 'Dépublier',
     accountQueue: 'Comptes à vérifier',
-    allAccounts: 'Tous les comptes',
     courseQueue: 'Cours soumis pour examen',
     allCourses: 'Tous les cours',
     opportunityQueue: 'Annonces à modérer',
-    publishedList: 'Annonces publiées',
     university: 'Université',
     specialty: 'Spécialité',
     academicYear: 'Année universitaire',
     documents: 'Documents déposés',
-    submittedAt: 'Inscription',
     actions: 'Actions',
     preview: 'Aperçu complet',
-    lessons: 'leçons',
     quizzes: 'QCM',
     contentChecks: 'Contrôles du contenu',
     playlistLink: 'Lien de playlist YouTube',
@@ -188,6 +127,14 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     accessList: 'Accès accordés',
     createAdmin: 'Créer un administrateur',
     name: 'Nom complet',
+    accountName: 'Nom du compte',
+    credential: 'Titre / Fonction',
+    submittedAt: 'Soumis le',
+    author: 'Auteur',
+    organization: 'Organisation',
+    title: 'Titre',
+    modules: 'Modules',
+    scrollHint: 'Glissez horizontalement pour voir toutes les colonnes',
     email: 'E-mail',
     password: 'Mot de passe',
     save: 'Enregistrer',
@@ -200,7 +147,6 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     view: 'Afficher',
     hide: 'Masquer',
     demoData: 'Données de démonstration',
-    accountsWaiting: 'comptes à vérifier',
     phone: 'Téléphone',
     city: 'Ville',
     faculty: 'Faculté',
@@ -217,13 +163,8 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     rejectTitle: 'Refuser avec un motif',
     requiredReason: 'Saisissez un motif qui sera communiqué à la personne concernée.',
     feedback: 'Motif / retour obligatoire',
-    close: 'Fermer',
-    noPermission: 'Non autorisé',
-    totals: 'Indicateurs',
-    received: 'Reçus',
     paid: 'Payés',
     pendingPayout: 'En attente',
-    month: 'Ce mois',
     amount: 'Montant',
     status: 'Statut',
     reference: 'Référence',
@@ -231,11 +172,12 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     recipient: 'Bénéficiaire',
     actionRequired: 'À vérifier',
     quickLinks: 'Accès rapides',
-    accounts: 'comptes',
-    coursesWaiting: 'cours en attente',
-    opportunitiesWaiting: 'opportunités en attente',
-    settingsDemo: 'Cette page de paramètres est une interface de démonstration.',
+    settingsDemo: 'Paramètres de démonstration enregistrés localement.',
     noAccounts: 'Aucun compte ne correspond à la recherche.',
+    reset: 'Réinitialiser',
+    allUniversities: 'Toutes les universités',
+    searchCourses: 'Rechercher un cours ou un créateur…',
+    searchOpportunities: 'Rechercher une annonce, organisation ou auteur…',
   },
   ar: {
     overview: 'نظرة عامة',
@@ -253,7 +195,6 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     settings: 'الإعدادات',
     admin: 'الإدارة',
     subtitle: 'إدارة ومراجعة منصة MedHQ.',
-    demo: 'تجريبي',
     search: 'البحث بالاسم أو البريد الإلكتروني',
     all: 'كل الحالات',
     pending: 'قيد الانتظار',
@@ -270,7 +211,6 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     cancel: 'إلغاء',
     confirm: 'تأكيد',
     success: 'تم تنفيذ الإجراء بنجاح.',
-    noResults: 'لا توجد نتائج',
     noItems: 'لا توجد عناصر للمراجعة حالياً.',
     loading: 'جارٍ تحميل لوحة الإدارة…',
     forbidden: 'غير مصرح بالوصول',
@@ -278,19 +218,15 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     approvePublish: 'الموافقة والنشر',
     unpublish: 'إلغاء النشر',
     accountQueue: 'الحسابات المطلوب التحقق منها',
-    allAccounts: 'كل الحسابات',
     courseQueue: 'الدورات المرسلة للمراجعة',
     allCourses: 'كل الدورات',
     opportunityQueue: 'الفرص المطلوب مراجعتها',
-    publishedList: 'الفرص المنشورة',
     university: 'الجامعة',
     specialty: 'التخصص',
     academicYear: 'السنة الدراسية',
     documents: 'الوثائق المرفوعة',
-    submittedAt: 'تاريخ التسجيل',
     actions: 'الإجراءات',
     preview: 'معاينة كاملة',
-    lessons: 'دروس',
     quizzes: 'اختبارات',
     contentChecks: 'فحوصات المحتوى',
     playlistLink: 'رابط قائمة تشغيل YouTube',
@@ -302,6 +238,14 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     accessList: 'صلاحيات الوصول الممنوحة',
     createAdmin: 'إنشاء مشرف',
     name: 'الاسم الكامل',
+    accountName: 'اسم الحساب',
+    credential: 'الصفة / اللقب',
+    submittedAt: 'تاريخ التقديم',
+    author: 'الناشر',
+    organization: 'المؤسسة',
+    title: 'العنوان',
+    modules: 'الوحدات',
+    scrollHint: 'مرر أفقياً لعرض جميع الأعمدة',
     email: 'البريد الإلكتروني',
     password: 'كلمة المرور',
     save: 'حفظ',
@@ -314,7 +258,6 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     view: 'إظهار',
     hide: 'إخفاء',
     demoData: 'بيانات تجريبية',
-    accountsWaiting: 'حسابات بانتظار المراجعة',
     phone: 'الهاتف',
     city: 'المدينة',
     faculty: 'الكلية',
@@ -330,13 +273,8 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     rejectTitle: 'الرفض مع ذكر السبب',
     requiredReason: 'أدخل سبباً سيظهر للشخص المعني.',
     feedback: 'السبب / الملاحظات مطلوبة',
-    close: 'إغلاق',
-    noPermission: 'غير مصرح',
-    totals: 'المؤشرات',
-    received: 'المستلمة',
     paid: 'مدفوع',
     pendingPayout: 'قيد الانتظار',
-    month: 'هذا الشهر',
     amount: 'المبلغ',
     status: 'الحالة',
     reference: 'المرجع',
@@ -344,34 +282,47 @@ const STRINGS: Record<'fr' | 'ar', Record<string, string>> = {
     recipient: 'المستفيد',
     actionRequired: 'يتطلب المراجعة',
     quickLinks: 'روابط سريعة',
-    accounts: 'حسابات',
-    coursesWaiting: 'دورات قيد الانتظار',
-    opportunitiesWaiting: 'فرص قيد الانتظار',
-    settingsDemo: 'صفحة الإعدادات هذه واجهة تجريبية.',
+    settingsDemo: 'تم حفظ إعدادات العرض التجريبي محلياً.',
     noAccounts: 'لا توجد حسابات مطابقة للبحث.',
+    reset: 'إعادة ضبط',
+    allUniversities: 'كل الجامعات',
+    searchCourses: 'ابحث عن دورة أو منشئ…',
+    searchOpportunities: 'ابحث عن فرصة أو مؤسسة أو ناشر…',
   },
 };
 
-const NAV: {
-  id: AdminSection;
-  permission?: Permission;
-  superOnly?: boolean;
-  icon: React.ElementType;
-}[] = [
-  { id: 'overview', permission: 'view_overview', icon: SquaresFourIcon },
-  { id: 'creators', permission: 'review_accounts', icon: GraduationCapIcon },
-  { id: 'students', permission: 'review_accounts', icon: UsersIcon },
-  { id: 'courses', permission: 'review_courses', icon: BookOpenIcon },
-  { id: 'import', permission: 'review_courses', icon: UploadSimpleIcon },
-  { id: 'access', permission: 'manage_access', icon: LockKeyIcon },
-  { id: 'opportunities', permission: 'review_opportunities', icon: ClipboardTextIcon },
-  { id: 'payments', permission: 'view_payments', icon: CreditCardIcon },
-  { id: 'payouts', permission: 'view_payouts', icon: WalletIcon },
-  { id: 'commissions', permission: 'view_commissions', icon: WalletIcon },
-  { id: 'reports', permission: 'view_reports', icon: FileTextIcon },
-  { id: 'team', superOnly: true, icon: ShieldIcon },
-  { id: 'settings', superOnly: true, icon: GearSixIcon },
-];
+const SECTION_SUBTITLES: Record<'fr' | 'ar', Record<AdminSection, string>> = {
+  fr: {
+    overview: 'Modération, conformité et pilotage de la plateforme MedHQ.',
+    creators: 'Vérifiez les diplômes, pièces professionnelles et demandes d’accès enseignant.',
+    students: 'Validez les justificatifs universitaires et gérez les comptes apprenants.',
+    courses: 'Inspectez la structure, les leçons, les QCM et les contrôles qualité avant publication.',
+    import: 'Importez une playlist YouTube pour générer un cours gratuit de démonstration.',
+    access: 'Accordez ou révoquez manuellement un accès à un cours payant.',
+    opportunities: 'Modérez les offres de stage, bourses et appels à candidatures soumis.',
+    payments: 'Suivez les transactions encaissées et les paiements étudiants en attente.',
+    payouts: 'Contrôlez et validez les demandes de virement des enseignants créateurs.',
+    commissions: 'Consultez la répartition des commissions plateforme et parts créateurs.',
+    reports: 'Indicateurs clés d’activité, rétention et revenus de la plateforme.',
+    team: 'Créez des comptes administrateurs et ajustez leurs permissions par section.',
+    settings: 'Configuration générale de modération et paramètres de la plateforme.',
+  },
+  ar: {
+    overview: 'إدارة ومراجعة منصة MedHQ.',
+    creators: 'تحقق من الشهادات والوثائق المهنية لطلبات الأساتذة والمنشئين.',
+    students: 'راجع البطاقات الجامعية وأدر حسابات الطلاب.',
+    courses: 'افحص الوحدات والدروس والاختبارات وفحوصات الجودة قبل النشر.',
+    import: 'استورد قائمة تشغيل YouTube لإنشاء دورة مجانية تجريبية.',
+    access: 'امنح أو أزل صلاحية الوصول اليدوي للدورات المدفوعة.',
+    opportunities: 'راجع إعلانات التربصات والمنح والفرص المقدمة.',
+    payments: 'تابع المدفوعات المستلمة والعمليات قيد الانتظار.',
+    payouts: 'راجع طلبات التحويل البنكي للأساتذة المنشئين.',
+    commissions: 'اطلع على تفاصيل عمولات المنصة وحصص المنشئين.',
+    reports: 'مؤشرات النشاط والنمو وإيرادات المنصة.',
+    team: 'أنشئ حسابات المشرفين وحدد صلاحيات الأقسام لكل مشرف.',
+    settings: 'الإعدادات العامة للمراجعة وتشغيل المنصة.',
+  },
+};
 
 const ACCOUNT_SEED: QueueAccount[] = [
   {
@@ -552,45 +503,18 @@ const DEMO_ADMINS: DemoAdmin[] = [
   },
 ];
 
-const SECTION_PERMISSIONS: { permission: Permission; section: AdminSection }[] = [
-  { permission: 'view_overview', section: 'overview' },
-  { permission: 'review_accounts', section: 'creators' },
-  { permission: 'review_accounts', section: 'students' },
-  { permission: 'review_courses', section: 'courses' },
-  { permission: 'review_courses', section: 'import' },
-  { permission: 'manage_access', section: 'access' },
-  { permission: 'review_opportunities', section: 'opportunities' },
-  { permission: 'view_payments', section: 'payments' },
-  { permission: 'view_payouts', section: 'payouts' },
-  { permission: 'view_commissions', section: 'commissions' },
-  { permission: 'view_reports', section: 'reports' },
-];
-
 function routeSection(pathname: string): AdminSection {
   const clean = pathname.replace(/^\/(fr|ar)/, '');
   const slug = clean.split('/')[2];
   if (slug === 'accounts') return 'creators';
   if (slug === 'team') return 'team';
-  if (slug && NAV.some(({ id }) => id === slug)) return slug as AdminSection;
+  if (slug && ADMIN_NAV_ITEMS.some(({ id }) => id === slug)) return slug as AdminSection;
   return 'overview';
-}
-
-function permissionGranted(
-  section: AdminSection,
-  permissions: string[],
-  superAdmin: boolean,
-): boolean {
-  if (superAdmin) return true;
-  if (section === 'team' || section === 'settings') return false;
-  if (permissions.includes(section)) return true;
-  return SECTION_PERMISSIONS.some(
-    (entry) => entry.section === section && permissions.includes(entry.permission),
-  );
 }
 
 function statusBadge(status: string, t: (key: string) => string) {
   const variant =
-    status === 'approved' || status === 'published' || status === 'active'
+    status === 'approved' || status === 'published' || status === 'active' || status === 'paid'
       ? 'success'
       : status === 'pending' || status === 'submitted'
         ? 'warning'
@@ -606,10 +530,11 @@ export function AdminDashboardPage() {
   const pathname = usePathname();
   const activeSection = routeSection(pathname);
   const navigate = useNavigate();
-  const { user, isInitializing, signOut } = useAuth();
+  const { user, isInitializing } = useAuth();
   const superAdmin = user?.role === 'super_admin';
-  const permissions = user?.permissions ?? [];
+  const permissions = useMemo(() => user?.permissions ?? [], [user?.permissions]);
   const allowed = permissionGranted(activeSection, permissions, superAdmin);
+
   const [accounts, setAccounts] = useState(() => getDemoDashboardValue('accounts', ACCOUNT_SEED));
   const [courses, setCourses] = useState(() => getDemoDashboardValue('courses', COURSE_SEED));
   const [opportunities, setOpportunities] = useState(() =>
@@ -622,25 +547,31 @@ export function AdminDashboardPage() {
           ...admin,
           status: admin.status === 'suspended' ? 'suspended' : 'active',
           permissions: admin.permissions.filter((permission): permission is AdminSection =>
-            NAV.some(({ id }) => id === permission),
+            ADMIN_NAV_ITEMS.some(({ id }) => id === permission),
           ),
         }))
       : DEMO_ADMINS;
   });
+
   const [filters, setFilters] = useState<Partial<Record<AdminSection, string>>>({});
   const filter = filters[activeSection] ?? 'all';
   const setFilter = (value: string) =>
     setFilters((current) => ({ ...current, [activeSection]: value }));
-  const [query, setQuery] = useState('');
+  const [universityFilters, setUniversityFilters] = useState<Partial<Record<AdminSection, string>>>({});
+  const universityFilter = universityFilters[activeSection] ?? 'all';
+  const setUniversityFilter = (value: string) =>
+    setUniversityFilters((current) => ({ ...current, [activeSection]: value }));
+  const [queries, setQueries] = useState<Partial<Record<AdminSection, string>>>({});
+  const query = queries[activeSection] ?? '';
+  const setQuery = (value: string) =>
+    setQueries((current) => ({ ...current, [activeSection]: value }));
   const [toast, setToast] = useState('');
-  const [sidebarVisible, setSidebarVisible] = useState(true);
   const [reasonTarget, setReasonTarget] = useState<{
     kind: 'account' | 'course' | 'opportunity';
     id: string;
     action: string;
   } | null>(null);
   const [reason, setReason] = useState('');
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [playlist, setPlaylist] = useState('');
   const [selectedStudent, setSelectedStudent] = useState('');
   const [selectedCourse, setSelectedCourse] = useState('');
@@ -665,9 +596,22 @@ export function AdminDashboardPage() {
   useEffect(() => saveDemoDashboardValue('opportunities', opportunities), [opportunities]);
   useEffect(() => saveDemoDashboardValue('accesses', accesses), [accesses]);
 
-  const visibleNav = NAV.filter(({ id }) => permissionGranted(id, permissions, superAdmin));
+  const visibleNav = useMemo(
+    () => ADMIN_NAV_ITEMS.filter(({ id }) => permissionGranted(id, permissions, superAdmin)),
+    [permissions, superAdmin],
+  );
   const heading = t(activeSection);
   const firstAllowedSection = visibleNav[0]?.id;
+
+  const navBadges = useMemo<Partial<Record<AdminSection, number>>>(
+    () => ({
+      creators: accounts.filter((a) => a.type === 'creator' && a.status === 'pending').length,
+      students: accounts.filter((a) => a.type === 'student' && a.status === 'pending').length,
+      courses: courses.filter((c) => c.status === 'submitted').length,
+      opportunities: opportunities.filter((o) => o.status === 'pending').length,
+    }),
+    [accounts, courses, opportunities],
+  );
 
   useEffect(() => {
     if (
@@ -685,23 +629,51 @@ export function AdminDashboardPage() {
     }
   }, [activeSection, allowed, firstAllowedSection, isInitializing, navigate, user?.role]);
 
+  const availableUniversities = useMemo(() => {
+    const type = activeSection === 'creators' ? 'creator' : 'student';
+    return Array.from(
+      new Set(accounts.filter((a) => a.type === type).map((a) => a.university)),
+    );
+  }, [accounts, activeSection]);
+
   const filteredAccounts = useMemo(
     () =>
       accounts.filter((account) => {
         const typeMatches =
           activeSection === 'creators' ? account.type === 'creator' : account.type === 'student';
         const statusMatches = filter === 'all' || account.status === filter;
-        const queryMatches = `${account.name} ${account.email} ${account.university}`
+        const universityMatches =
+          universityFilter === 'all' || account.university === universityFilter;
+        const queryMatches = `${account.name} ${account.email} ${account.university} ${account.specialty ?? ''} ${account.year ?? ''}`
           .toLowerCase()
-          .includes(query.toLowerCase());
-        return typeMatches && statusMatches && queryMatches;
+          .includes(query.trim().toLowerCase());
+        return typeMatches && statusMatches && universityMatches && queryMatches;
       }),
-    [accounts, activeSection, filter, query],
+    [accounts, activeSection, filter, universityFilter, query],
   );
 
-  const filteredCourses = courses.filter((course) => filter === 'all' || course.status === filter);
-  const filteredOpportunities = opportunities.filter(
-    (opportunity) => filter === 'all' || opportunity.status === filter,
+  const filteredCourses = useMemo(
+    () =>
+      courses.filter((course) => {
+        const statusMatches = filter === 'all' || course.status === filter;
+        const queryMatches = `${course.title} ${course.creator}`
+          .toLowerCase()
+          .includes(query.trim().toLowerCase());
+        return statusMatches && queryMatches;
+      }),
+    [courses, filter, query],
+  );
+
+  const filteredOpportunities = useMemo(
+    () =>
+      opportunities.filter((opportunity) => {
+        const statusMatches = filter === 'all' || opportunity.status === filter;
+        const queryMatches = `${opportunity.title} ${opportunity.organization} ${opportunity.author}`
+          .toLowerCase()
+          .includes(query.trim().toLowerCase());
+        return statusMatches && queryMatches;
+      }),
+    [opportunities, filter, query],
   );
 
   const updateAccount = (id: string, status: ReviewStatus, statusReason?: string) => {
@@ -712,12 +684,14 @@ export function AdminDashboardPage() {
     );
     setToast(t('success'));
   };
+
   const updateCourse = (id: string, status: DemoCourse['status'], statusReason?: string) => {
     setCourses((current) =>
       current.map((course) => (course.id === id ? { ...course, status, statusReason } : course)),
     );
     setToast(t('success'));
   };
+
   const updateOpportunity = (
     id: string,
     status: DemoOpportunity['status'],
@@ -730,852 +704,584 @@ export function AdminDashboardPage() {
     );
     setToast(t('success'));
   };
+
   const askReason = (kind: 'account' | 'course' | 'opportunity', id: string, action: string) => {
     setReason('');
     setReasonTarget({ kind, id, action });
   };
+
   const submitReason = () => {
     if (!reason.trim()) return;
-    if (reasonTarget?.kind === 'account')
+    if (reasonTarget?.kind === 'account') {
       updateAccount(
         reasonTarget.id,
         reasonTarget.action === 'suspend' ? 'suspended' : 'rejected',
         reason.trim(),
       );
+    }
     if (reasonTarget?.kind === 'course') updateCourse(reasonTarget.id, 'rejected', reason.trim());
-    if (reasonTarget?.kind === 'opportunity')
+    if (reasonTarget?.kind === 'opportunity') {
       updateOpportunity(reasonTarget.id, 'rejected', reason.trim());
+    }
     setReasonTarget(null);
   };
-  const handleSignOut = async () => {
-    navigate('/', { replace: true });
-    await signOut();
-  };
 
-  if (isInitializing)
+  if (isInitializing) {
     return (
-      <div className="min-h-screen grid place-items-center text-ink-muted">{t('loading')}</div>
+      <div className="min-h-screen grid place-items-center text-ink-muted student-content-panel">
+        {t('loading')}
+      </div>
     );
+  }
+
   if (!user || (user.role !== 'admin' && !superAdmin)) {
     return <AccessMessage title={t('forbidden')} text={t('forbiddenText')} />;
   }
 
-  return (
-    <div
-      className="min-h-screen flex bg-surface-canvas overflow-x-clip"
-      dir={locale === 'ar' ? 'rtl' : 'ltr'}
-    >
-      <div
-        aria-hidden={!sidebarVisible}
-        className={[
-          'hidden md:block md:shrink-0 overflow-x-clip transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-          sidebarVisible ? 'md:w-[244px] lg:w-[256px]' : 'md:w-0 pointer-events-none',
-        ].join(' ')}
-      >
-        <aside
-          className={[
-            'w-[244px] lg:w-[256px] sticky top-0 h-screen bg-brand-navy transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-            sidebarVisible ? 'translate-x-0' : '-translate-x-full',
-          ].join(' ')}
-        >
-          <Sidebar
-            user={user}
-            active={activeSection}
-            nav={visibleNav}
-            t={t}
-            onClose={() => setSidebarVisible(false)}
-          />
-        </aside>
-      </div>
-      <div
-        aria-hidden={!mobileOpen}
-        className={[
-          'fixed inset-0 z-50 md:hidden flex transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-          mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
-        ].join(' ')}
-      >
-        <button
-          type="button"
-          className="fixed inset-0 bg-brand-navy/45 backdrop-blur-[2px]"
-          onClick={() => setMobileOpen(false)}
-          aria-label={t('close')}
+  const isHeaderless = activeSection === 'overview';
+  const hasFilterBar =
+    allowed &&
+    (activeSection === 'creators' ||
+      activeSection === 'students' ||
+      activeSection === 'courses' ||
+      activeSection === 'opportunities');
+
+  const statusOptions =
+    activeSection === 'courses'
+      ? (['all', 'draft', 'submitted', 'published', 'rejected'] as const)
+      : activeSection === 'opportunities'
+        ? (['all', 'pending', 'published', 'rejected'] as const)
+        : (['all', 'pending', 'approved', 'rejected', 'suspended'] as const);
+
+  const hasActiveFilters =
+    filter !== 'all' || universityFilter !== 'all' || Boolean(query.trim());
+
+  const resetSectionFilters = () => {
+    setFilter('all');
+    setUniversityFilter('all');
+    setQuery('');
+  };
+
+  const sectionFilterBar = hasFilterBar ? (
+    <FilterBar
+      navLabel={t('status')}
+      search={
+        <Input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={
+            activeSection === 'courses'
+              ? t('searchCourses')
+              : activeSection === 'opportunities'
+                ? t('searchOpportunities')
+                : t('search')
+          }
+          leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
+          aria-label={t('search')}
         />
-        <aside className="relative z-10 h-full w-[272px] max-w-[85vw] bg-brand-navy shadow-[var(--shadow-elevated)]">
-          <Sidebar
-            user={user}
-            active={activeSection}
-            nav={visibleNav}
-            t={t}
-            onClose={() => setMobileOpen(false)}
-            onItemClick={() => setMobileOpen(false)}
-            isMobileDrawer
+      }
+    >
+      <FilterDropdown
+        label={t('status')}
+        align="start"
+        activeValue={filter}
+        isActive={filter !== 'all'}
+        options={statusOptions.map((s) => ({
+          value: s,
+          label: t(s),
+        }))}
+        onSelect={setFilter}
+      />
+
+      {(activeSection === 'creators' || activeSection === 'students') &&
+        availableUniversities.length > 0 && (
+          <FilterDropdown
+            label={t('university')}
+            align="start"
+            activeValue={universityFilter}
+            isActive={universityFilter !== 'all'}
+            options={[
+              { value: 'all', label: t('allUniversities') },
+              ...availableUniversities.map((u) => ({ value: u, label: u })),
+            ]}
+            onSelect={setUniversityFilter}
           />
-        </aside>
-      </div>
-      <div className="flex-1 min-w-0 flex flex-col bg-surface-canvas">
-        <header className="sticky top-0 z-30 h-[64px] bg-surface-canvas/95 backdrop-blur-md border-b border-line-subtle px-[var(--space-4)] sm:px-[var(--space-6)] lg:px-[var(--space-8)] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              aria-label={locale === 'ar' ? 'فتح القائمة' : 'Ouvrir le menu administration'}
-              onClick={() => setMobileOpen(true)}
-              className="md:hidden inline-flex h-10 w-10 -ml-2 items-center justify-center text-brand-navy hover:text-brand-azure transition-colors cursor-pointer shrink-0"
-            >
-              <ListIcon className="h-5 w-5" />
-            </button>
-            {!sidebarVisible && (
-              <button
-                type="button"
-                aria-label={locale === 'ar' ? 'إظهار القائمة' : 'Afficher le menu administration'}
-                onClick={() => setSidebarVisible(true)}
-                className="hidden md:inline-flex h-10 w-10 -ml-2 items-center justify-center text-brand-navy hover:text-brand-azure transition-colors cursor-pointer shrink-0"
-              >
-                <ListIcon className="h-5 w-5" />
-              </button>
+        )}
+
+      <FilterResetButton
+        onClick={resetSectionFilters}
+        label={t('reset')}
+        hasActiveFilters={hasActiveFilters}
+      />
+    </FilterBar>
+  ) : undefined;
+
+  return (
+    <>
+      <AdminShell
+        activeSection={activeSection}
+        navItems={visibleNav}
+        badges={navBadges}
+        sectionTitle={isHeaderless ? undefined : heading}
+        sectionSubtitle={isHeaderless ? undefined : SECTION_SUBTITLES[locale][activeSection]}
+        filterBar={sectionFilterBar}
+      >
+        {!allowed ? (
+          <Card variant="default" padding="lg">
+            <div className="flex flex-col items-center text-center py-8 gap-3">
+              <ShieldIcon className="h-8 w-8 text-brand-azure" />
+              <h2 className="text-xl font-bold text-ink-primary">{t('forbidden')}</h2>
+              <p className="text-sm text-ink-secondary max-w-md">{t('forbiddenText')}</p>
+            </div>
+          </Card>
+        ) : (
+          <div className="flex flex-col gap-[var(--space-4)] pb-[var(--space-6)] min-w-0">
+            {toast && (
+              <Alert variant="success" className="!bg-white/65 backdrop-blur-md">
+                {toast}
+              </Alert>
             )}
-            <div className="min-w-0 flex items-center gap-2 text-xs sm:text-sm">
-              <Link
-                to="/admin"
-                className="font-medium text-ink-muted hover:text-brand-azure hidden lg:inline"
-              >
-                {t('admin')}
-              </Link>
-              <span className="text-ink-muted hidden lg:inline" aria-hidden="true">
-                /
-              </span>
-              <span className="font-semibold text-ink-primary truncate">{heading}</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5 shrink-0">
-            <LanguageSwitch />
-            <Button
-              variant="outline"
-              size="sm"
-              className="hidden sm:inline-flex !min-h-[38px]"
-              leftIcon={<GraduationCapIcon className="h-4 w-4 text-brand-azure" />}
-              onClick={() => navigate('/learn')}
-            >
-              {locale === 'ar' ? 'واجهة الطالب' : 'Vue étudiant'}
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={locale === 'ar' ? 'قائمة الحساب' : 'Menu du compte administrateur'}
-                  className="inline-flex items-center gap-1.5 py-1 hover:opacity-85 transition-opacity cursor-pointer focus-visible:outline-none"
-                >
-                  <Avatar name={`${user.firstName} ${user.lastName}`} size="sm" />
-                  <CaretDownIcon className="h-4 w-4 text-ink-muted hidden sm:block" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuLabel className="font-normal">
-                  <div className="flex flex-col space-y-0.5">
-                    <p className="text-sm font-bold text-ink-primary truncate">
-                      {user.firstName} {user.lastName}
-                    </p>
-                    <p className="text-xs text-ink-muted truncate">
-                      {user.role === 'super_admin' ? 'Super admin' : 'Admin'}
-                    </p>
-                  </div>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => navigate('/learn')}>
-                  <GraduationCapIcon className="h-4 w-4 text-brand-azure" />
-                  <span>{locale === 'ar' ? 'واجهة الطالب' : 'Ouvrir la vue étudiant'}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => navigate('/account')}>
-                  <GearSixIcon className="h-4 w-4 text-brand-azure" />
-                  <span>{locale === 'ar' ? 'الإعدادات' : 'Paramètres'}</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => void handleSignOut()}>
-                  <SignOutIcon className="h-4 w-4 text-ink-muted" />
-                  <span>{locale === 'ar' ? 'تسجيل الخروج' : 'Déconnexion'}</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </header>
-        <main className="flex-1 px-[var(--space-4)] sm:px-[var(--space-6)] lg:px-[var(--space-8)] py-[var(--space-6)] lg:py-[var(--space-8)]">
-          <div className="mx-auto w-full max-w-[1220px]">
-            <div className="mb-[var(--space-6)] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="min-w-0">
-                <h1 className="text-2xl sm:text-3xl font-bold text-ink-primary leading-tight">
-                  {heading}
-                </h1>
-                <p className="mt-1 text-sm sm:text-base text-ink-secondary">{t('subtitle')}</p>
-              </div>
-              <Badge variant="info">{t('demoData')}</Badge>
-            </div>
-            {!allowed ? (
-              <AccessMessage title={t('noPermission')} text={t('forbiddenText')} />
-            ) : (
-              <>
-                {toast && (
-                  <div
-                    role="status"
-                    className="mb-5 flex items-center gap-2 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800"
-                  >
-                    <CheckCircleIcon className="h-4 w-4" />
-                    {toast}
-                  </div>
-                )}
-                {activeSection === 'overview' && (
-                  <Overview
-                    accounts={accounts}
-                    courses={courses}
-                    opportunities={opportunities}
-                    permissions={permissions}
-                    superAdmin={superAdmin}
-                    t={t}
-                    navigate={navigate}
-                  />
-                )}
-                {(activeSection === 'creators' || activeSection === 'students') && (
-                  <AccountsPage
-                    accounts={filteredAccounts}
-                    query={query}
-                    setQuery={setQuery}
-                    filter={filter}
-                    setFilter={setFilter}
-                    t={t}
-                    approve={updateAccount}
-                    reject={(id) => askReason('account', id, 'reject')}
-                    suspend={(id) => askReason('account', id, 'suspend')}
-                  />
-                )}
-                {activeSection === 'courses' && (
-                  <CoursesPage
-                    courses={filteredCourses}
-                    filter={filter}
-                    setFilter={setFilter}
-                    t={t}
-                    approve={(id) => updateCourse(id, 'published')}
-                    reject={(id) => askReason('course', id, 'reject')}
-                    unpublish={(id) => setConfirmAction(() => () => updateCourse(id, 'draft'))}
-                  />
-                )}
-                {activeSection === 'import' && (
-                  <PlaylistPage
-                    value={playlist}
-                    setValue={setPlaylist}
-                    t={t}
-                    create={() => {
-                      if (!/^https?:\/\/(www\.)?youtube\.com\/.*list=/.test(playlist)) {
-                        setFormError(
-                          locale === 'ar'
-                            ? 'أدخل رابط قائمة تشغيل صالحاً.'
-                            : 'Saisissez un lien de playlist YouTube valide.',
-                        );
-                        return;
-                      }
-                      setFormError('');
-                      setCourses((current) => [
-                        ...current,
+
+            {activeSection === 'overview' && (
+              <AdminOverviewSection
+                adminFirstName={user.firstName || 'Admin'}
+                accounts={accounts}
+                courses={courses}
+                opportunities={opportunities}
+                permissions={permissions}
+                superAdmin={superAdmin}
+                locale={locale}
+                t={t}
+                onApproveAccount={(id) => updateAccount(id, 'approved')}
+              />
+            )}
+
+            {(activeSection === 'creators' || activeSection === 'students') && (
+              <AccountsSection
+                accountType={activeSection === 'students' ? 'student' : 'creator'}
+                accounts={filteredAccounts}
+                t={t}
+                approve={updateAccount}
+                reject={(id) => askReason('account', id, 'reject')}
+                suspend={(id) => askReason('account', id, 'suspend')}
+              />
+            )}
+
+            {activeSection === 'courses' && (
+              <CoursesSection
+                courses={filteredCourses}
+                t={t}
+                approve={(id) => updateCourse(id, 'published')}
+                reject={(id) => askReason('course', id, 'reject')}
+                unpublish={(id) => setConfirmAction(() => () => updateCourse(id, 'draft'))}
+              />
+            )}
+
+            {activeSection === 'import' && (
+              <PlaylistSection
+                value={playlist}
+                setValue={setPlaylist}
+                t={t}
+                create={() => {
+                  if (!/^https?:\/\/(www\.)?youtube\.com\/.*list=/.test(playlist)) {
+                    setFormError(
+                      locale === 'ar'
+                        ? 'أدخل رابط قائمة تشغيل صالحاً.'
+                        : 'Saisissez un lien de playlist YouTube valide.',
+                    );
+                    return;
+                  }
+                  setFormError('');
+                  setCourses((current) => [
+                    ...current,
+                    {
+                      id: `yt-${Date.now()}`,
+                      title: 'Playlist YouTube importée',
+                      creator: 'Admin MedHQ',
+                      status: 'published',
+                      modules: [
                         {
-                          id: `yt-${Date.now()}`,
-                          title: 'Playlist YouTube importée',
-                          creator: 'Admin MedHQ',
-                          status: 'published',
-                          modules: [
-                            {
-                              title: 'Vidéos de la playlist',
-                              lessons: ['Contenu importé en mode démonstration'],
-                            },
-                          ],
-                          quizCount: 0,
-                          checks: ['Lien YouTube validé'],
+                          title: 'Vidéos de la playlist',
+                          lessons: ['Contenu importé en mode démonstration'],
                         },
-                      ]);
-                      setToast(
-                        locale === 'ar'
-                          ? 'تمت إضافة دورة تجريبية من قائمة التشغيل.'
-                          : 'Cours de démonstration créé depuis la playlist.',
-                      );
-                      setPlaylist('');
-                    }}
-                    error={formError}
-                  />
-                )}
-                {activeSection === 'access' && (
-                  <AccessPage
-                    t={t}
-                    selectedStudent={selectedStudent}
-                    setSelectedStudent={setSelectedStudent}
-                    selectedCourse={selectedCourse}
-                    setSelectedCourse={setSelectedCourse}
-                    accesses={accesses}
-                    grant={() => {
-                      if (!selectedStudent || !selectedCourse) {
-                        setFormError(
-                          locale === 'ar'
-                            ? 'اختر طالباً ودورة.'
-                            : 'Sélectionnez un étudiant et un cours.',
-                        );
-                        return;
-                      }
-                      setFormError('');
-                      setAccesses((items) => [
-                        ...items,
-                        { student: selectedStudent, course: selectedCourse, status: 'Actif' },
-                      ]);
-                      setToast(t('success'));
-                    }}
-                    remove={(index) =>
-                      setConfirmAction(() => () => {
-                        setAccesses((items) => items.filter((_, i) => i !== index));
-                        setToast(t('success'));
-                      })
-                    }
-                    error={formError}
-                  />
-                )}
-                {activeSection === 'opportunities' && (
-                  <OpportunitiesPage
-                    opportunities={filteredOpportunities}
-                    filter={filter}
-                    setFilter={setFilter}
-                    t={t}
-                    approve={(id) => updateOpportunity(id, 'published')}
-                    reject={(id) => askReason('opportunity', id, 'reject')}
-                  />
-                )}
-                {activeSection === 'payments' && (
-                  <DemoTablePage
-                    title={heading}
-                    t={t}
-                    rows={[
-                      ['PAY-2041', 'Yasmine Belkacem', '4 500 DA', '18 nov. 2026', 'paid'],
-                      ['PAY-2040', 'Sofiane Kaci', '3 000 DA', '17 nov. 2026', 'pending'],
-                      ['PAY-2039', 'Nour Saïdi', '2 500 DA', '16 nov. 2026', 'paid'],
-                    ]}
-                  />
-                )}
-                {activeSection === 'payouts' && (
-                  <DemoTablePage
-                    title={heading}
-                    t={t}
-                    rows={[
-                      ['PAY-REQ-81', 'Dr. Amira Bensaïd', '38 500 DA', '19 nov. 2026', 'pending'],
-                      ['PAY-REQ-80', 'Pr. Karim Haddad', '62 000 DA', '15 nov. 2026', 'paid'],
-                    ]}
-                  />
-                )}
-                {activeSection === 'commissions' && (
-                  <DemoTablePage
-                    title={heading}
-                    t={t}
-                    rows={[
-                      ['VIR-301', 'Dr. Amira Bensaïd', '38 500 DA', '19 nov. 2026', 'pending'],
-                      ['VIR-300', 'Pr. Karim Haddad', '62 000 DA', '15 nov. 2026', 'paid'],
-                    ]}
-                  />
-                )}
-                {activeSection === 'reports' && <ReportsPage t={t} />}
-                {activeSection === 'team' && (
-                  <TeamPage
-                    admins={admins}
-                    setAdmins={setAdmins}
-                    newAdmin={newAdmin}
-                    setNewAdmin={setNewAdmin}
-                    t={t}
-                    toast={setToast}
-                  />
-                )}
-                {activeSection === 'settings' && <SettingsPage t={t} />}
-              </>
+                      ],
+                      quizCount: 0,
+                      checks: ['Lien YouTube validé'],
+                    },
+                  ]);
+                  setToast(
+                    locale === 'ar'
+                      ? 'تمت إضافة دورة تجريبية من قائمة التشغيل.'
+                      : 'Cours de démonstration créé depuis la playlist.',
+                  );
+                  setPlaylist('');
+                }}
+                error={formError}
+              />
+            )}
+
+            {activeSection === 'access' && (
+              <AccessSection
+                t={t}
+                selectedStudent={selectedStudent}
+                setSelectedStudent={setSelectedStudent}
+                selectedCourse={selectedCourse}
+                setSelectedCourse={setSelectedCourse}
+                accesses={accesses}
+                grant={() => {
+                  if (!selectedStudent || !selectedCourse) {
+                    setFormError(
+                      locale === 'ar'
+                        ? 'اختر طالباً ودورة.'
+                        : 'Sélectionnez un étudiant et un cours.',
+                    );
+                    return;
+                  }
+                  setFormError('');
+                  setAccesses((items) => [
+                    ...items,
+                    { student: selectedStudent, course: selectedCourse, status: 'Actif' },
+                  ]);
+                  setToast(t('success'));
+                }}
+                remove={(index) =>
+                  setConfirmAction(() => () => {
+                    setAccesses((items) => items.filter((_, i) => i !== index));
+                    setToast(t('success'));
+                  })
+                }
+                error={formError}
+              />
+            )}
+
+            {activeSection === 'opportunities' && (
+              <OpportunitiesSection
+                opportunities={filteredOpportunities}
+                t={t}
+                approve={(id) => updateOpportunity(id, 'published')}
+                reject={(id) => askReason('opportunity', id, 'reject')}
+              />
+            )}
+
+            {activeSection === 'payments' && (
+              <FinanceSection
+                section="payments"
+                title={heading}
+                t={t}
+                locale={locale}
+                rows={[
+                  ['PAY-2041', 'Yasmine Belkacem', '4 500 DA', '18 nov. 2026', 'paid'],
+                  ['PAY-2040', 'Sofiane Kaci', '3 000 DA', '17 nov. 2026', 'pending'],
+                  ['PAY-2039', 'Nour Saïdi', '2 500 DA', '16 nov. 2026', 'paid'],
+                ]}
+              />
+            )}
+
+            {activeSection === 'payouts' && (
+              <FinanceSection
+                section="payouts"
+                title={heading}
+                t={t}
+                locale={locale}
+                rows={[
+                  ['PAY-REQ-81', 'Dr. Amira Bensaïd', '38 500 DA', '19 nov. 2026', 'pending'],
+                  ['PAY-REQ-80', 'Pr. Karim Haddad', '62 000 DA', '15 nov. 2026', 'paid'],
+                ]}
+              />
+            )}
+
+            {activeSection === 'commissions' && (
+              <FinanceSection
+                section="commissions"
+                title={heading}
+                t={t}
+                locale={locale}
+                rows={[
+                  ['VIR-301', 'Dr. Amira Bensaïd', '38 500 DA', '19 nov. 2026', 'pending'],
+                  ['VIR-300', 'Pr. Karim Haddad', '62 000 DA', '15 nov. 2026', 'paid'],
+                ]}
+              />
+            )}
+
+            {activeSection === 'reports' && <ReportsSection t={t} locale={locale} />}
+
+            {activeSection === 'team' && (
+              <TeamSection
+                admins={admins}
+                setAdmins={setAdmins}
+                newAdmin={newAdmin}
+                setNewAdmin={setNewAdmin}
+                t={t}
+                toast={setToast}
+              />
+            )}
+
+            {activeSection === 'settings' && (
+              <SettingsSection t={t} locale={locale} onSave={() => setToast(t('settingsDemo'))} />
             )}
           </div>
-        </main>
-      </div>
-      {reasonTarget && (
-        <Modal title={t('rejectTitle')} close={() => setReasonTarget(null)}>
-          <p className="mb-3 text-sm text-ink-secondary">{t('requiredReason')}</p>
-          <Textarea
-            label={t('feedback')}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            required
-            rows={4}
-          />
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setReasonTarget(null)}>
-              {t('cancel')}
-            </Button>
-            <Button variant="danger" disabled={!reason.trim()} onClick={submitReason}>
-              {t('confirm')}
-            </Button>
+        )}
+      </AdminShell>
+
+      <Dialog open={Boolean(reasonTarget)} onOpenChange={(open) => !open && setReasonTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('rejectTitle')}</DialogTitle>
+            <DialogDescription>{t('requiredReason')}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <Textarea
+              label={t('feedback')}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              required
+              rows={4}
+            />
+            <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
+              <Button variant="outline" onClick={() => setReasonTarget(null)}>
+                {t('cancel')}
+              </Button>
+              <Button variant="danger" disabled={!reason.trim()} onClick={submitReason}>
+                {t('confirm')}
+              </Button>
+            </div>
           </div>
-        </Modal>
-      )}
-      {confirmAction && (
-        <Modal title={t('confirmTitle')} close={() => setConfirmAction(null)}>
-          <p className="text-sm text-ink-secondary">{t('confirmText')}</p>
-          <div className="mt-4 flex justify-end gap-2">
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(confirmAction)} onOpenChange={(open) => !open && setConfirmAction(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('confirmTitle')}</DialogTitle>
+            <DialogDescription>{t('confirmText')}</DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
             <Button variant="outline" onClick={() => setConfirmAction(null)}>
               {t('cancel')}
             </Button>
             <Button
               variant="danger"
               onClick={() => {
-                confirmAction();
+                confirmAction?.();
                 setConfirmAction(null);
               }}
             >
               {t('confirm')}
             </Button>
           </div>
-        </Modal>
-      )}
-    </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
-function Sidebar({
-  user,
-  active,
-  nav,
-  t,
-  onClose,
-  onItemClick,
-  isMobileDrawer = false,
-}: {
-  user: NonNullable<ReturnType<typeof useAuth>['user']>;
-  active: AdminSection;
-  nav: typeof NAV;
-  t: (key: string) => string;
-  onClose: () => void;
-  onItemClick?: () => void;
-  isMobileDrawer?: boolean;
-}) {
-  const fullName = `${user.firstName} ${user.lastName}`;
-  const groups = [
-    { title: t('admin'), items: nav.slice(0, 7) },
-    { title: t('totals'), items: nav.slice(7, 11) },
-    { title: t('team'), items: nav.slice(11) },
-  ].filter((group) => group.items.length > 0);
-  return (
-    <div className="flex flex-col h-full bg-brand-navy text-ink-inverse select-none">
-      <div className="px-[var(--space-5)] h-[64px] border-b border-white/10 flex items-center justify-between shrink-0">
-        <Link
-          to="/admin"
-          onClick={onItemClick}
-          className="inline-flex items-center gap-2.5 focus-visible:outline-none"
-        >
-          <MedHQLogo size="sm" variant="inverse" />
-        </Link>
-        <button
-          type="button"
-          aria-label={t('close')}
-          onClick={onClose}
-          className="inline-flex h-9 w-9 -mr-2 items-center justify-center text-ink-inverse-muted hover:text-ink-inverse transition-colors cursor-pointer"
-        >
-          <XIcon className="h-4 w-4" />
-        </button>
-      </div>
-      <div className="px-[var(--space-5)] py-[var(--space-4)] border-b border-white/10 bg-white/[0.04]">
-        <div className="flex items-center gap-3 min-w-0">
-          <Avatar name={fullName} size="sm" />
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-ink-inverse truncate">{fullName}</p>
-            <p className="text-xs text-ink-inverse-muted truncate">
-              {user.role === 'super_admin' ? 'Super admin' : 'Admin'}
-            </p>
-          </div>
-        </div>
-      </div>
-      <nav
-        aria-label={t('admin')}
-        dir="rtl"
-        className="creator-nav-scroll flex-1 overflow-y-auto overflow-x-hidden"
-      >
-        <div
-          dir="ltr"
-          className="pl-[var(--space-2)] pr-0 py-[var(--space-4)] flex flex-col gap-[var(--space-4)]"
-        >
-          {groups.map((group) => (
-            <div key={group.title}>
-              <p className="px-[var(--space-3)] mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-inverse-muted/75">
-                {group.title}
-              </p>
-              <ul className="flex flex-col gap-1">
-                {group.items.map(({ id, icon: Icon }) => {
-                  const isActive = active === id;
-                  return (
-                    <li key={id}>
-                      <Link
-                        to={
-                          id === 'overview'
-                            ? '/admin'
-                            : `/admin/${id === 'creators' ? 'accounts' : id}`
-                        }
-                        aria-current={isActive ? 'page' : undefined}
-                        onClick={onItemClick}
-                        className={[
-                          'creator-nav-item flex items-center justify-between gap-2.5 pl-[var(--space-3)] min-h-[42px] text-sm',
-                          !isMobileDrawer ? 'creator-nav-item-fused' : '',
-                          isActive ? 'creator-nav-item--active' : '',
-                          isActive
-                            ? isMobileDrawer
-                              ? 'bg-surface-canvas text-brand-navy font-bold rounded-[14px] pr-[var(--space-3)] mr-[var(--space-3)]'
-                              : 'bg-surface-canvas text-brand-navy font-bold rounded-l-[14px] rounded-r-none pr-[var(--space-4)] mr-0'
-                            : 'text-ink-inverse-muted hover:bg-white/10 hover:text-ink-inverse font-medium rounded-[14px] pr-[var(--space-3)] mr-[var(--space-3)]',
-                        ].join(' ')}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <Icon
-                            className={[
-                              'h-4 w-4 shrink-0 transition-colors duration-200 ease-out',
-                              isActive ? 'text-brand-azure' : 'text-brand-sky/80',
-                            ].join(' ')}
-                            weight={isActive ? 'bold' : 'regular'}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{t(id)}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </nav>
-      <div className="p-[var(--space-3)] border-t border-white/10 bg-brand-navy shrink-0">
-        <Link
-          to="/learn"
-          onClick={onItemClick}
-          className="w-full inline-flex items-center justify-between gap-2 px-[var(--space-3)] min-h-[40px] rounded-[12px] text-sm font-semibold text-ink-inverse hover:bg-white/10 transition-colors duration-200 cursor-pointer"
-        >
-          <span className="inline-flex items-center gap-2.5">
-            <GraduationCapIcon className="h-4 w-4 text-brand-sky shrink-0" />
-            <span>{t('student')}</span>
-          </span>
-          <ArrowRightIcon className="h-3.5 w-3.5 text-ink-inverse-muted" />
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-function Overview({
+function AccountsSection({
+  accountType,
   accounts,
-  courses,
-  opportunities,
-  permissions,
-  superAdmin,
-  t,
-  navigate,
-}: {
-  accounts: QueueAccount[];
-  courses: DemoCourse[];
-  opportunities: DemoOpportunity[];
-  permissions: string[];
-  superAdmin: boolean;
-  t: (key: string) => string;
-  navigate: (path: string) => void;
-}) {
-  const canView = (section: AdminSection) => permissionGranted(section, permissions, superAdmin);
-  const pendingAccounts = accounts.filter(
-    (item) =>
-      item.status === 'pending' && canView(item.type === 'creator' ? 'creators' : 'students'),
-  ).length;
-  const pendingCourses = courses.filter((item) => item.status === 'submitted').length;
-  const pendingOpportunities = opportunities.filter((item) => item.status === 'pending').length;
-  const summary = [
-    canView('creators') || canView('students')
-      ? `${pendingAccounts} ${t('accountsWaiting')}`
-      : null,
-    canView('courses') ? `${pendingCourses} ${t('coursesWaiting')}` : null,
-    canView('opportunities') ? `${pendingOpportunities} ${t('opportunitiesWaiting')}` : null,
-  ].filter((item): item is string => item !== null);
-  const stats = [
-    {
-      label: t('accountsWaiting'),
-      value: pendingAccounts,
-      icon: UsersIcon,
-      path: '/admin/accounts',
-      visible: canView('creators') || canView('students'),
-    },
-    {
-      label: t('coursesWaiting'),
-      value: pendingCourses,
-      icon: BookOpenIcon,
-      path: '/admin/courses',
-      visible: canView('courses'),
-    },
-    {
-      label: t('opportunitiesWaiting'),
-      value: pendingOpportunities,
-      icon: ClipboardTextIcon,
-      path: '/admin/opportunities',
-      visible: canView('opportunities'),
-    },
-  ].filter((item) => item.visible);
-  return (
-    <div className="space-y-6">
-      <Card variant="deep" padding="lg">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold">{t('overview')} · MedHQ</h2>
-            <p className="mt-2 text-sm text-ink-inverse-muted">
-              {summary.length ? summary.join(' · ') : t('noVisibleQueues')}
-            </p>
-          </div>
-          {summary.length > 0 && (
-            <Badge variant="warning" icon={<ClockIcon className="h-3 w-3" />}>
-              {t('actionRequired')}
-            </Badge>
-          )}
-        </div>
-      </Card>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {stats.map(({ label, value, icon: Icon, path }) => (
-          <button key={label} type="button" onClick={() => navigate(path)} className="text-left">
-            <Card variant="interactive" className="h-full">
-              <div className="flex justify-between">
-                <div>
-                  <p className="text-sm font-semibold text-ink-muted">{label}</p>
-                  <p className="mt-3 text-3xl font-extrabold font-[var(--font-mono)] text-brand-navy">
-                    {value}
-                  </p>
-                </div>
-                <Icon className="h-5 w-5 text-brand-azure" />
-              </div>
-              <div className="mt-4 flex items-center gap-1 border-t border-line-subtle pt-3 text-xs font-semibold text-brand-azure">
-                {t('quickLinks')} <ArrowRightIcon className="h-3 w-3" />
-              </div>
-            </Card>
-          </button>
-        ))}
-      </div>
-      <Card>
-        <h3 className="font-bold text-ink-primary">{t('quickLinks')}</h3>
-        <div className="mt-4 flex flex-wrap gap-3">
-          {canView('creators') && (
-            <Link
-              className="rounded border border-line-subtle p-3 text-sm hover:border-brand-azure"
-              to="/admin/accounts"
-            >
-              {t('creators')}{' '}
-              <span className="font-bold">
-                {accounts.filter((a) => a.type === 'creator' && a.status === 'pending').length}
-              </span>
-            </Link>
-          )}
-          {canView('students') && (
-            <Link
-              className="rounded border border-line-subtle p-3 text-sm hover:border-brand-azure"
-              to="/admin/students"
-            >
-              {t('students')}{' '}
-              <span className="font-bold">
-                {accounts.filter((a) => a.type === 'student' && a.status === 'pending').length}
-              </span>
-            </Link>
-          )}
-          {canView('courses') && (
-            <Link
-              className="rounded border border-line-subtle p-3 text-sm hover:border-brand-azure"
-              to="/admin/courses"
-            >
-              {t('courses')}
-            </Link>
-          )}
-          {canView('opportunities') && (
-            <Link
-              className="rounded border border-line-subtle p-3 text-sm hover:border-brand-azure"
-              to="/admin/opportunities"
-            >
-              {t('opportunities')}
-            </Link>
-          )}
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-function AccountsPage({
-  accounts,
-  query,
-  setQuery,
-  filter,
-  setFilter,
   t,
   approve,
   reject,
   suspend,
 }: {
+  accountType: 'creator' | 'student';
   accounts: QueueAccount[];
-  query: string;
-  setQuery: (value: string) => void;
-  filter: string;
-  setFilter: (value: string) => void;
   t: (key: string) => string;
   approve: (id: string, status: ReviewStatus) => void;
   reject: (id: string) => void;
   suspend: (id: string) => void;
 }) {
+  const isCreator = accountType === 'creator';
+
   return (
-    <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
-        <Input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('search')}
-          leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
-        />
-        <select
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          className="min-h-11 rounded border border-line-default bg-surface-primary px-3 text-sm"
-        >
-          <option value="all">{t('all')}</option>
-          {(['pending', 'approved', 'rejected', 'suspended'] as const).map((s) => (
-            <option key={s} value={s}>
-              {t(s)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <Card padding="none" className="overflow-hidden">
-        <div className="border-b border-line-subtle px-5 py-4">
-          <h2 className="font-bold">{t('accountQueue')}</h2>
+    <Card variant="default" padding="none" className="overflow-hidden min-w-0">
+      <div className="border-b border-line-subtle px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-ink-primary truncate">{t('accountQueue')}</h2>
           <p className="text-xs text-ink-muted">
-            {accounts.length} · {t('demoData')}
+            {accounts.length} · {t('demoData')} · {t('scrollHint')}
           </p>
         </div>
-        {accounts.length === 0 ? (
-          <Empty text={t('noAccounts')} />
-        ) : (
-          <div className="divide-y divide-line-subtle">
-            {accounts.map((account) => (
-              <article key={account.id} className="p-5">
-                <div className="flex flex-col justify-between gap-4 xl:flex-row">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-bold text-ink-primary">{account.name}</h3>
-                      {statusBadge(account.status, t)}
-                      <span className="text-xs text-ink-muted">{account.submitted}</span>
-                    </div>
-                    <p className="mt-1 text-sm text-brand-azure">{account.email}</p>
-                    <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                      <p>
-                        <span className="text-ink-muted">{t('university')}: </span>
-                        {account.university}
-                      </p>
-                      {account.specialty && (
-                        <p>
-                          <span className="text-ink-muted">{t('specialty')}: </span>
-                          {account.specialty}
-                        </p>
-                      )}
-                      {account.year && (
-                        <p>
-                          <span className="text-ink-muted">{t('academicYear')}: </span>
-                          {account.year}
-                        </p>
-                      )}
-                      {account.credential && (
-                        <p>
-                          <span className="text-ink-muted">{t('name')}: </span>
-                          {account.credential}
-                        </p>
-                      )}
-                      {account.phone && (
-                        <p>
-                          <span className="text-ink-muted">{t('phone')}: </span>
-                          {account.phone}
-                        </p>
-                      )}
-                      {account.city && (
-                        <p>
-                          <span className="text-ink-muted">{t('city')}: </span>
-                          {account.city}
-                        </p>
-                      )}
-                      {account.faculty && (
-                        <p>
-                          <span className="text-ink-muted">{t('faculty')}: </span>
-                          {account.faculty}
-                        </p>
-                      )}
-                      {account.registrationNumber && (
-                        <p>
-                          <span className="text-ink-muted">{t('registrationNumber')}: </span>
-                          {account.registrationNumber}
-                        </p>
-                      )}
-                    </div>
-                    {account.motivation && (
-                      <p className="mt-3 text-sm">
-                        <span className="text-ink-muted">{t('motivation')}: </span>
-                        {account.motivation}
-                      </p>
-                    )}
-                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-semibold">{t('documents')}:</span>
-                      {account.documents.map((doc) => (
-                        <a
-                          key={doc}
-                          href="#"
-                          onClick={(event) => event.preventDefault()}
-                          className="inline-flex items-center gap-1 rounded bg-surface-secondary px-2 py-1 text-brand-azure hover:underline"
-                        >
-                          <FileTextIcon className="h-3 w-3" />
-                          {doc} <span className="text-ink-muted">{t('documentDemo')}</span>
-                        </a>
-                      ))}
-                    </div>
+        <Badge variant="info">{accounts.length}</Badge>
+      </div>
+
+      {accounts.length === 0 ? (
+        <Empty text={t('noAccounts')} />
+      ) : (
+        <div className="w-full overflow-x-auto touch-pan-x">
+          <table className="w-full min-w-[1320px] text-left rtl:text-right border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-line-subtle bg-surface-secondary/70 text-xs font-semibold text-ink-muted">
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('accountName')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('status')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {isCreator ? t('specialty') : t('academicYear')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('university')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('faculty')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('city')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('email')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('phone')}
+                </th>
+                {isCreator && (
+                  <>
+                    <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                      {t('credential')}
+                    </th>
+                    <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                      {t('registrationNumber')}
+                    </th>
+                  </>
+                )}
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('documents')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('motivation')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('submittedAt')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('actions')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line-subtle">
+              {accounts.map((account) => (
+                <tr
+                  key={account.id}
+                  className="align-top hover:bg-surface-secondary/45 origami-transition"
+                >
+                  <td className="px-4 py-3.5 min-w-[190px]">
+                    <p className="font-bold text-ink-primary whitespace-nowrap">{account.name}</p>
                     {account.statusReason && (
-                      <p className="mt-3 rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      <p className="mt-1.5 rounded-[var(--radius-xs)] border border-amber-300/60 bg-amber-50/80 px-2 py-1 text-xs text-amber-900">
                         {t('reason')}: {account.statusReason}
                       </p>
                     )}
-                  </div>
-                  <div className="flex flex-wrap items-start gap-2 xl:max-w-[350px] xl:justify-end">
-                    {account.status !== 'approved' && (
-                      <Button size="sm" onClick={() => approve(account.id, 'approved')}>
-                        <CheckIcon className="h-4 w-4" />
-                        {t('approve')}
-                      </Button>
-                    )}
-                    {account.status !== 'rejected' && (
-                      <Button size="sm" variant="danger" onClick={() => reject(account.id)}>
-                        {t('reject')}
-                      </Button>
-                    )}
-                    {account.status !== 'suspended' && (
-                      <Button size="sm" variant="outline" onClick={() => suspend(account.id)}>
-                        {t('suspend')}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </Card>
-    </div>
+                  </td>
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    {statusBadge(account.status, t)}
+                  </td>
+                  <td className="px-4 py-3.5 text-ink-primary whitespace-nowrap">
+                    {isCreator ? account.specialty || '—' : account.year || '—'}
+                  </td>
+                  <td className="px-4 py-3.5 text-ink-primary min-w-[190px]">
+                    {account.university || '—'}
+                  </td>
+                  <td className="px-4 py-3.5 text-ink-secondary min-w-[160px]">
+                    {account.faculty || '—'}
+                  </td>
+                  <td className="px-4 py-3.5 text-ink-secondary whitespace-nowrap">
+                    {account.city || '—'}
+                  </td>
+                  <td className="px-4 py-3.5 font-medium text-brand-azure whitespace-nowrap">
+                    {account.email}
+                  </td>
+                  <td className="px-4 py-3.5 text-ink-secondary font-mono text-xs whitespace-nowrap">
+                    {account.phone || '—'}
+                  </td>
+                  {isCreator && (
+                    <>
+                      <td className="px-4 py-3.5 text-ink-secondary min-w-[200px]">
+                        {account.credential || '—'}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-xs text-ink-primary whitespace-nowrap">
+                        {account.registrationNumber || '—'}
+                      </td>
+                    </>
+                  )}
+                  <td className="px-4 py-3.5 min-w-[240px]">
+                    <div className="flex flex-col gap-1.5 text-xs">
+                      {account.documents.length === 0 ? (
+                        <span className="text-ink-muted">—</span>
+                      ) : (
+                        account.documents.map((doc) => (
+                          <a
+                            key={doc}
+                            href="#"
+                            onClick={(event) => event.preventDefault()}
+                            className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-xs)] bg-surface-secondary border border-line-subtle px-2.5 py-1 text-brand-azure hover:border-brand-azure/40 origami-transition"
+                          >
+                            <FileTextIcon className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{doc}</span>
+                            <span className="text-ink-muted shrink-0">{t('documentDemo')}</span>
+                          </a>
+                        ))
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3.5 text-xs text-ink-secondary min-w-[220px] max-w-[280px]">
+                    {account.motivation || '—'}
+                  </td>
+                  <td className="px-4 py-3.5 text-xs font-mono tabular-nums text-ink-muted whitespace-nowrap">
+                    {account.submitted}
+                  </td>
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      {account.status !== 'approved' && (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          leftIcon={<CheckIcon className="h-4 w-4" weight="bold" />}
+                          onClick={() => approve(account.id, 'approved')}
+                        >
+                          {t('approve')}
+                        </Button>
+                      )}
+                      {account.status !== 'rejected' && (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          leftIcon={<XIcon className="h-4 w-4" weight="bold" />}
+                          onClick={() => reject(account.id)}
+                        >
+                          {t('reject')}
+                        </Button>
+                      )}
+                      {account.status !== 'suspended' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          leftIcon={<ProhibitIcon className="h-4 w-4" />}
+                          onClick={() => suspend(account.id)}
+                        >
+                          {t('suspend')}
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   );
 }
 
-function CoursesPage({
+function CoursesSection({
   courses,
-  filter,
-  setFilter,
   t,
   approve,
   reject,
   unpublish,
 }: {
   courses: DemoCourse[];
-  filter: string;
-  setFilter: (value: string) => void;
   t: (key: string) => string;
   approve: (id: string) => void;
   reject: (id: string) => void;
@@ -1584,184 +1290,285 @@ function CoursesPage({
   const [expanded, setExpanded] = useState<string | null>(
     courses.find((c) => c.status === 'submitted')?.id ?? null,
   );
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="font-bold">{t('courseQueue')}</h2>
-        <select
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          className="min-h-11 rounded border border-line-default bg-white px-3 text-sm"
-        >
-          <option value="all">{t('all')}</option>
-          {['draft', 'submitted', 'published', 'rejected'].map((s) => (
-            <option key={s} value={s}>
-              {t(s)}
-            </option>
-          ))}
-        </select>
+    <Card variant="default" padding="none" className="overflow-hidden min-w-0">
+      <div className="border-b border-line-subtle px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-ink-primary truncate">{t('courseQueue')}</h2>
+          <p className="text-xs text-ink-muted">
+            {courses.length} · {t('demoData')} · {t('scrollHint')}
+          </p>
+        </div>
+        <Badge variant="info">{courses.length}</Badge>
       </div>
+
       {courses.length === 0 ? (
         <Empty text={t('noItems')} />
       ) : (
-        courses.map((course) => (
-          <Card key={course.id} padding="none" className="overflow-hidden">
-            <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-bold">{course.title}</h3>
-                  {statusBadge(course.status, t)}
-                </div>
-                <p className="mt-1 text-sm text-ink-muted">{course.creator}</p>
-                {course.statusReason && (
-                  <p className="mt-2 text-xs text-amber-800">
-                    {t('reason')}: {course.statusReason}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setExpanded(expanded === course.id ? null : course.id)}
-                >
-                  {t('preview')} <CaretDownIcon className="h-4 w-4" />
-                </Button>
-                {course.status === 'submitted' && (
-                  <>
-                    <Button size="sm" onClick={() => approve(course.id)}>
-                      {t('approvePublish')}
-                    </Button>
-                    <Button size="sm" variant="danger" onClick={() => reject(course.id)}>
-                      {t('reject')}
-                    </Button>
-                  </>
-                )}
-                {course.status === 'published' && (
-                  <Button size="sm" variant="outline" onClick={() => unpublish(course.id)}>
-                    {t('unpublish')}
-                  </Button>
-                )}
-              </div>
-            </div>
-            {expanded === course.id && (
-              <div className="grid gap-5 border-t border-line-subtle bg-surface-secondary/40 p-5 lg:grid-cols-3">
-                <div>
-                  <h4 className="mb-2 text-sm font-bold">{t('preview')}</h4>
-                  {course.modules.map((module) => (
-                    <div
-                      key={module.title}
-                      className="mb-2 rounded border border-line-subtle bg-white p-3"
-                    >
-                      <p className="text-sm font-semibold">{module.title}</p>
-                      <ul className="mt-1 list-inside list-disc text-xs text-ink-secondary">
-                        {module.lessons.map((lesson) => (
-                          <li key={lesson}>{lesson}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-                <div>
-                  <h4 className="mb-2 text-sm font-bold">{t('quizzes')}</h4>
-                  <p className="text-sm text-ink-secondary">{course.quizCount} QCM inclus</p>
-                </div>
-                <div>
-                  <h4 className="mb-2 text-sm font-bold">{t('contentChecks')}</h4>
-                  <ul className="space-y-2">
-                    {course.checks.map((check) => (
-                      <li key={check} className="flex items-center gap-2 text-sm">
-                        <CheckCircleIcon className="h-4 w-4 text-green-600" />
-                        {check}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-          </Card>
-        ))
+        <div className="w-full overflow-x-auto touch-pan-x">
+          <table className="w-full min-w-[980px] text-left rtl:text-right border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-line-subtle bg-surface-secondary/70 text-xs font-semibold text-ink-muted">
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('course')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('accountName')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('status')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('modules')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('quizzes')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('contentChecks')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('actions')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line-subtle">
+              {courses.map((course) => (
+                <React.Fragment key={course.id}>
+                  <tr className="align-top hover:bg-surface-secondary/45 origami-transition">
+                    <td className="px-4 py-3.5 min-w-[220px]">
+                      <p className="font-bold text-ink-primary">{course.title}</p>
+                      {course.statusReason && (
+                        <p className="mt-1.5 rounded-[var(--radius-xs)] border border-amber-300/60 bg-amber-50/80 px-2 py-1 text-xs text-amber-900">
+                          {t('reason')}: {course.statusReason}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-ink-secondary whitespace-nowrap">
+                      {course.creator}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      {statusBadge(course.status, t)}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs font-mono tabular-nums text-ink-primary whitespace-nowrap">
+                      {course.modules.length}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs font-mono tabular-nums text-ink-primary whitespace-nowrap">
+                      {course.quizCount}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs text-ink-secondary min-w-[200px]">
+                      {course.checks.join(' · ')}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          rightIcon={
+                            <CaretDownIcon
+                              className={`h-4 w-4 transition-transform ${expanded === course.id ? 'rotate-180' : ''}`}
+                              weight="bold"
+                            />
+                          }
+                          onClick={() => setExpanded(expanded === course.id ? null : course.id)}
+                        >
+                          {t('preview')}
+                        </Button>
+                        {course.status === 'submitted' && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              leftIcon={<CheckIcon className="h-4 w-4" weight="bold" />}
+                              onClick={() => approve(course.id)}
+                            >
+                              {t('approvePublish')}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              leftIcon={<XIcon className="h-4 w-4" weight="bold" />}
+                              onClick={() => reject(course.id)}
+                            >
+                              {t('reject')}
+                            </Button>
+                          </>
+                        )}
+                        {course.status === 'published' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            leftIcon={<EyeSlashIcon className="h-4 w-4" />}
+                            onClick={() => unpublish(course.id)}
+                          >
+                            {t('unpublish')}
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                  {expanded === course.id && (
+                    <tr className="bg-surface-canvas/70">
+                      <td colSpan={7} className="p-4 sm:p-5">
+                        <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
+                          <div>
+                            <h4 className="mb-2 text-sm font-bold text-ink-primary">{t('preview')}</h4>
+                            {course.modules.map((module) => (
+                              <div
+                                key={module.title}
+                                className="mb-2 rounded-[var(--radius-sm)] border border-line-subtle bg-surface-primary p-3"
+                              >
+                                <p className="text-sm font-semibold text-ink-primary">{module.title}</p>
+                                <ul className="mt-1 list-inside list-disc text-xs text-ink-secondary">
+                                  {module.lessons.map((lesson) => (
+                                    <li key={lesson}>{lesson}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ))}
+                          </div>
+                          <div>
+                            <h4 className="mb-2 text-sm font-bold text-ink-primary">{t('quizzes')}</h4>
+                            <div className="rounded-[var(--radius-sm)] border border-line-subtle bg-surface-primary p-3">
+                              <p className="text-sm font-semibold font-mono text-brand-navy">
+                                {course.quizCount} QCM inclus
+                              </p>
+                            </div>
+                          </div>
+                          <div>
+                            <h4 className="mb-2 text-sm font-bold text-ink-primary">{t('contentChecks')}</h4>
+                            <ul className="space-y-2">
+                              {course.checks.map((check) => (
+                                <li
+                                  key={check}
+                                  className="flex items-center gap-2 text-sm text-ink-primary rounded-[var(--radius-sm)] bg-surface-primary px-3 py-2 border border-line-subtle"
+                                >
+                                  <CheckCircleIcon className="h-4 w-4 text-emerald-600 shrink-0" />
+                                  <span>{check}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+    </Card>
   );
 }
 
-function OpportunitiesPage({
+function OpportunitiesSection({
   opportunities,
-  filter,
-  setFilter,
   t,
   approve,
   reject,
 }: {
   opportunities: DemoOpportunity[];
-  filter: string;
-  setFilter: (value: string) => void;
   t: (key: string) => string;
   approve: (id: string) => void;
   reject: (id: string) => void;
 }) {
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h2 className="font-bold">{t('opportunityQueue')}</h2>
-        <select
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          className="min-h-11 rounded border bg-white px-3 text-sm"
-        >
-          <option value="all">{t('all')}</option>
-          {['pending', 'published', 'rejected'].map((s) => (
-            <option key={s} value={s}>
-              {t(s)}
-            </option>
-          ))}
-        </select>
+    <Card variant="default" padding="none" className="overflow-hidden min-w-0">
+      <div className="border-b border-line-subtle px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-ink-primary truncate">{t('opportunityQueue')}</h2>
+          <p className="text-xs text-ink-muted">
+            {opportunities.length} · {t('demoData')} · {t('scrollHint')}
+          </p>
+        </div>
+        <Badge variant="info">{opportunities.length}</Badge>
       </div>
-      {opportunities.length ? (
-        opportunities.map((opportunity) => (
-          <Card key={opportunity.id}>
-            <div className="flex flex-col justify-between gap-4 sm:flex-row">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-bold">{opportunity.title}</h3>
-                  {statusBadge(opportunity.status, t)}
-                </div>
-                <p className="mt-1 text-sm text-ink-secondary">
-                  {opportunity.organization} · {opportunity.author}
-                </p>
-                <p className="mt-3 text-sm text-ink-muted">
-                  Annonce de démonstration — détail de l’offre à examiner.
-                </p>
-                {opportunity.statusReason && (
-                  <p className="mt-2 text-xs text-amber-800">
-                    {t('reason')}: {opportunity.statusReason}
-                  </p>
-                )}
-              </div>
-              <div className="flex gap-2">
-                {opportunity.status === 'pending' && (
-                  <>
-                    <Button size="sm" onClick={() => approve(opportunity.id)}>
-                      {t('approve')}
-                    </Button>
-                    <Button size="sm" variant="danger" onClick={() => reject(opportunity.id)}>
-                      {t('reject')}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
-          </Card>
-        ))
-      ) : (
+
+      {opportunities.length === 0 ? (
         <Empty text={t('noItems')} />
+      ) : (
+        <div className="w-full overflow-x-auto touch-pan-x">
+          <table className="w-full min-w-[820px] text-left rtl:text-right border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-line-subtle bg-surface-secondary/70 text-xs font-semibold text-ink-muted">
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('title')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('organization')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('author')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('status')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('actions')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line-subtle">
+              {opportunities.map((opportunity) => (
+                <tr
+                  key={opportunity.id}
+                  className="align-top hover:bg-surface-secondary/45 origami-transition"
+                >
+                  <td className="px-4 py-3.5 min-w-[240px]">
+                    <p className="font-bold text-ink-primary">{opportunity.title}</p>
+                    {opportunity.statusReason && (
+                      <p className="mt-1.5 rounded-[var(--radius-xs)] border border-amber-300/60 bg-amber-50/80 px-2 py-1 text-xs text-amber-900">
+                        {t('reason')}: {opportunity.statusReason}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3.5 text-ink-secondary whitespace-nowrap">
+                    {opportunity.organization}
+                  </td>
+                  <td className="px-4 py-3.5 text-ink-secondary whitespace-nowrap">
+                    {opportunity.author}
+                  </td>
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    {statusBadge(opportunity.status, t)}
+                  </td>
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    {opportunity.status === 'pending' ? (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          leftIcon={<CheckIcon className="h-4 w-4" weight="bold" />}
+                          onClick={() => approve(opportunity.id)}
+                        >
+                          {t('approve')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          leftIcon={<XIcon className="h-4 w-4" weight="bold" />}
+                          onClick={() => reject(opportunity.id)}
+                        >
+                          {t('reject')}
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-ink-muted">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+    </Card>
   );
 }
 
-function PlaylistPage({
+function PlaylistSection({
   value,
   setValue,
   t,
@@ -1775,14 +1582,12 @@ function PlaylistPage({
   error: string;
 }) {
   return (
-    <Card className="max-w-3xl">
+    <Card variant="default" padding="lg" className="max-w-3xl">
       <div className="mb-4 flex items-center gap-3">
-        <div className="rounded-lg bg-red-50 p-3 text-red-600">
-          <UploadSimpleIcon className="h-5 w-5" />
-        </div>
+        <UploadSimpleIcon className="h-6 w-6 shrink-0 text-red-600" weight="bold" />
         <div>
-          <h2 className="font-bold">{t('import')}</h2>
-          <p className="text-sm text-ink-muted">{t('demoData')}</p>
+          <h2 className="text-lg font-bold text-ink-primary">{t('import')}</h2>
+          <p className="text-xs text-ink-muted">{t('demoData')}</p>
         </div>
       </div>
       <Input
@@ -1792,14 +1597,18 @@ function PlaylistPage({
         placeholder="https://www.youtube.com/playlist?list=..."
         error={error || undefined}
       />
-      <Button className="mt-4" onClick={create}>
+      <Button
+        className="mt-4"
+        leftIcon={<UploadSimpleIcon className="h-4 w-4" weight="bold" />}
+        onClick={create}
+      >
         {t('createCourse')}
       </Button>
     </Card>
   );
 }
 
-function AccessPage({
+function AccessSection({
   t,
   selectedStudent,
   setSelectedStudent,
@@ -1821,16 +1630,16 @@ function AccessPage({
   error: string;
 }) {
   return (
-    <div className="space-y-5">
-      <Card>
-        <h2 className="mb-4 font-bold">{t('access')}</h2>
+    <div className="flex flex-col gap-[var(--space-5)]">
+      <Card variant="default" padding="md">
+        <h2 className="mb-4 text-lg font-bold text-ink-primary">{t('access')}</h2>
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="text-sm font-medium">
+          <label className="block min-w-0 text-sm font-medium text-ink-primary">
             {t('student')}
             <select
               value={selectedStudent}
               onChange={(e) => setSelectedStudent(e.target.value)}
-              className="mt-1 block min-h-11 w-full rounded border border-line-default bg-white px-3"
+              className="mt-1.5 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-default bg-surface-primary px-3 text-sm text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-azure"
             >
               <option value="">—</option>
               <option>Yasmine Belkacem</option>
@@ -1838,12 +1647,12 @@ function AccessPage({
               <option>Nour Saïdi</option>
             </select>
           </label>
-          <label className="text-sm font-medium">
+          <label className="block min-w-0 text-sm font-medium text-ink-primary">
             {t('course')}
             <select
               value={selectedCourse}
               onChange={(e) => setSelectedCourse(e.target.value)}
-              className="mt-1 block min-h-11 w-full rounded border border-line-default bg-white px-3"
+              className="mt-1.5 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-default bg-surface-primary px-3 text-sm text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-azure"
             >
               <option value="">—</option>
               <option>ECG pratique</option>
@@ -1857,34 +1666,325 @@ function AccessPage({
             {error}
           </p>
         )}
-        <Button className="mt-4" onClick={grant}>
+        <Button
+          className="mt-4"
+          leftIcon={<LockKeyIcon className="h-4 w-4" weight="bold" />}
+          onClick={grant}
+        >
           {t('grantAccess')}
         </Button>
       </Card>
-      <Card padding="none" className="overflow-hidden">
-        <div className="border-b p-5 font-bold">{t('accessList')}</div>
-        {accesses.map((item, index) => (
-          <div
-            key={`${item.student}-${item.course}-${index}`}
-            className="flex flex-wrap items-center justify-between gap-3 border-b p-4 text-sm last:border-0"
-          >
-            <span>
-              {item.student} · <strong>{item.course}</strong>
-            </span>
-            <div className="flex items-center gap-3">
-              {statusBadge('approved', t)}
-              <Button size="sm" variant="danger" onClick={() => remove(index)}>
-                {t('removeAccess')}
-              </Button>
-            </div>
-          </div>
-        ))}
+
+      <Card variant="default" padding="none" className="overflow-hidden min-w-0">
+        <div className="border-b border-line-subtle px-4 sm:px-5 py-4 flex items-center justify-between gap-3">
+          <span className="font-bold text-ink-primary">{t('accessList')}</span>
+          <Badge variant="info">{accesses.length}</Badge>
+        </div>
+        <div className="w-full overflow-x-auto touch-pan-x">
+          <table className="w-full min-w-[620px] text-left rtl:text-right border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-line-subtle bg-surface-secondary/70 text-xs font-semibold text-ink-muted">
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('student')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('course')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('status')}
+                </th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  {t('actions')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line-subtle">
+              {accesses.map((item, index) => (
+                <tr
+                  key={`${item.student}-${item.course}-${index}`}
+                  className="hover:bg-surface-secondary/45 origami-transition"
+                >
+                  <td className="px-4 py-3.5 font-medium text-ink-primary whitespace-nowrap">
+                    {item.student}
+                  </td>
+                  <td className="px-4 py-3.5 font-semibold text-ink-primary min-w-[200px]">
+                    {item.course}
+                  </td>
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    {statusBadge('approved', t)}
+                  </td>
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      leftIcon={<TrashIcon className="h-4 w-4" />}
+                      onClick={() => remove(index)}
+                    >
+                      {t('removeAccess')}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   );
 }
 
-function TeamPage({
+function FinanceSection({
+  section,
+  title,
+  rows,
+  t,
+  locale,
+}: {
+  section: 'payments' | 'payouts' | 'commissions';
+  title: string;
+  rows: string[][];
+  t: (key: string) => string;
+  locale: 'fr' | 'ar';
+}) {
+  const isAr = locale === 'ar';
+  const kpiCards =
+    section === 'payments'
+      ? [
+          {
+            label: isAr ? 'إجمالي المدفوعات' : 'Encaissements totaux',
+            value: '10 000 DA',
+            subLabel: isAr ? 'المعاملات' : 'Transactions',
+            subValue: `${rows.length}`,
+            icon: CreditCardIcon,
+          },
+          {
+            label: isAr ? 'المدفوعات المؤكدة' : 'Paiements validés',
+            value: '7 000 DA',
+            subLabel: isAr ? 'النسبة' : 'Taux',
+            subValue: '70 %',
+            icon: TrendUpIcon,
+          },
+          {
+            label: t('pendingPayout'),
+            value: '3 000 DA',
+            subLabel: isAr ? 'بانتظار التأكيد' : 'À confirmer',
+            subValue: '1',
+            icon: WalletIcon,
+          },
+        ]
+      : [
+          {
+            label: isAr ? 'إجمالي التحويلات' : 'Volume traité',
+            value: '100 500 DA',
+            subLabel: isAr ? 'العمليات' : 'Opérations',
+            subValue: `${rows.length}`,
+            icon: WalletIcon,
+          },
+          {
+            label: isAr ? 'تم تحويله' : 'Versé aux créateurs',
+            value: '62 000 DA',
+            subLabel: isAr ? 'حصة الأساتذة' : 'Part créateurs',
+            subValue: '85 %',
+            icon: TrendUpIcon,
+          },
+          {
+            label: t('pendingPayout'),
+            value: '38 500 DA',
+            subLabel: isAr ? 'عمولة المنصة' : 'Commission MedHQ',
+            subValue: '15 %',
+            icon: CreditCardIcon,
+          },
+        ];
+
+  return (
+    <div className="flex flex-col gap-[var(--space-6)]">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--space-4)]">
+        {kpiCards.map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <Card
+              key={kpi.label}
+              variant="glass"
+              padding="md"
+              className="flex flex-col justify-between gap-3"
+            >
+              <div className="flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="block text-xs font-semibold text-ink-muted">{kpi.label}</span>
+                  <Icon className="mt-2 h-5 w-5 text-brand-azure" />
+                </div>
+                <p className="text-2xl sm:text-3xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-navy leading-none">
+                  {kpi.value}
+                </p>
+              </div>
+              <div className="pt-2.5 border-t border-brand-navy/10 flex items-center justify-between gap-2 text-xs">
+                <span className="text-ink-secondary">{kpi.subLabel}</span>
+                <span className="font-bold font-[var(--font-mono)] tabular-nums text-brand-navy">
+                  {kpi.subValue}
+                </span>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Card variant="glass" padding="none" className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-brand-navy/10 p-5">
+          <h2 className="text-lg font-bold text-ink-primary">{title}</h2>
+          <Badge variant="info">{t('demoData')}</Badge>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[600px] text-left rtl:text-right text-sm border-collapse">
+            <thead>
+              <tr className="border-b border-brand-navy/10 text-xs font-semibold text-ink-muted">
+                {[t('reference'), t('recipient'), t('amount'), t('date'), t('status')].map(
+                  (heading, i) => (
+                    <th key={`${heading}-${i}`} className="px-5 py-3">
+                      {heading}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-brand-navy/10">
+              {rows.map((row) => (
+                <tr key={row[0]} className="hover:bg-white/30 origami-transition">
+                  {row.map((cell, index) => (
+                    <td
+                      key={index}
+                      className={`px-5 py-3.5 ${index === 0 || index === 2 || index === 3 ? 'font-mono tabular-nums text-xs' : ''} ${index === 2 ? 'font-bold text-brand-navy' : 'text-ink-primary'}`}
+                    >
+                      {index === 4 ? statusBadge(cell, t) : cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function ReportsSection({ t, locale }: { t: (key: string) => string; locale: 'fr' | 'ar' }) {
+  const isAr = locale === 'ar';
+  return (
+    <div className="flex flex-col gap-[var(--space-6)]">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {[
+          [
+            isAr ? 'النشاط الشهري' : 'Activité mensuelle',
+            isAr ? '2 480 حساباً نشطاً' : '2 480 comptes actifs',
+            '+12 %',
+          ],
+          [
+            isAr ? 'مشاهدات الدورات' : 'Cours consultés',
+            isAr ? '18 420 مشاهدة' : '18 420 consultations',
+            '+8 %',
+          ],
+          [
+            isAr ? 'إيرادات المنصة' : 'Revenus plateforme',
+            '1 240 000 DA',
+            '+16 %',
+          ],
+        ].map(([title, value, trend]) => (
+          <Card key={title} variant="glass" padding="md">
+            <p className="text-xs font-semibold text-ink-muted">{title}</p>
+            <p className="mt-3 text-2xl font-extrabold font-[var(--font-mono)] tabular-nums text-brand-navy">
+              {value}
+            </p>
+            <div className="mt-3 pt-2.5 border-t border-brand-navy/10 flex items-center justify-between">
+              <Badge variant="success">{trend}</Badge>
+              <span className="text-xs text-ink-muted">{t('demoData')}</span>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-[var(--space-4)] items-stretch">
+        <Card
+          variant="glass"
+          padding="md"
+          className="lg:col-span-5 flex flex-col justify-between gap-3"
+        >
+          <div>
+            <h3 className="text-lg font-bold text-ink-primary">
+              {isAr ? 'مصادر الإيرادات' : 'Répartition des revenus'}
+            </h3>
+            <p className="text-xs text-ink-muted">
+              {isAr ? 'الدورات والتدريبات والكتب' : 'Cours, formations pratiques & manuels'}
+            </p>
+          </div>
+          <AnimatedSteppedDonutChart
+            segments={[
+              {
+                id: 'rep-courses',
+                label: isAr ? 'دورات نظرية' : 'Cours théoriques',
+                value: 62,
+                displayValue: '62 %',
+                color: '#2563EB',
+                emphasized: true,
+              },
+              {
+                id: 'rep-practical',
+                label: isAr ? 'تكوينات عملية' : 'Formations pratiques',
+                value: 26,
+                displayValue: '26 %',
+                color: '#81C1D9',
+              },
+              {
+                id: 'rep-books',
+                label: isAr ? 'كتب ومراجع' : 'Livres & Manuels',
+                value: 12,
+                displayValue: '12 %',
+                color: '#142B4D',
+              },
+            ]}
+            centerValue="100 %"
+            centerLabel={isAr ? 'إجمالي المنصة' : 'Volume net'}
+          />
+        </Card>
+
+        <Card
+          variant="glass"
+          padding="md"
+          className="lg:col-span-7 flex flex-col justify-between gap-3"
+        >
+          <div>
+            <h3 className="text-lg font-bold text-ink-primary">
+              {isAr ? 'تطور التفاعل الشهري' : 'Engagement & complétion mensuels'}
+            </h3>
+            <p className="text-xs text-ink-muted">
+              {isAr ? 'نسبة الحضور والإكمال على مدار 6 أشهر' : 'Assiduité et taux de complétion sur 6 mois'}
+            </p>
+          </div>
+          <AnimatedSplineAreaChart
+            points={[
+              { id: 'r1', xLabel: 'Juin', fullTitle: 'Juin', primaryValue: 61, secondaryValue: 48, calloutBadge: '61 %' },
+              { id: 'r2', xLabel: 'Juil', fullTitle: 'Juillet', primaryValue: 67, secondaryValue: 53, calloutBadge: '67 %' },
+              { id: 'r3', xLabel: 'Août', fullTitle: 'Août', primaryValue: 64, secondaryValue: 57, calloutBadge: '64 %' },
+              { id: 'r4', xLabel: 'Sept', fullTitle: 'Septembre', primaryValue: 79, secondaryValue: 68, calloutBadge: '79 %' },
+              { id: 'r5', xLabel: 'Oct', fullTitle: 'Octobre', primaryValue: 85, secondaryValue: 74, calloutBadge: '85 %' },
+              { id: 'r6', xLabel: 'Nov', fullTitle: 'Novembre', primaryValue: 91, secondaryValue: 80, calloutBadge: '91 %' },
+            ]}
+            primaryLabel={isAr ? 'نسبة التفاعل (%)' : 'Engagement (%)'}
+            secondaryLabel={isAr ? 'إكمال الدورات (%)' : 'Complétion (%)'}
+            defaultActiveIndex={5}
+            emptyTitle={isAr ? 'لا توجد بيانات' : 'Aucune donnée'}
+            emptySubtitle={
+              isAr
+                ? 'ستظهر إحصائيات التفاعل بمجرد توفر البيانات.'
+                : 'Les statistiques d’engagement apparaîtront ici.'
+            }
+          />
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function TeamSection({
   admins,
   setAdmins,
   newAdmin,
@@ -1902,10 +2002,18 @@ function TeamPage({
   toast: (value: string) => void;
 }) {
   const [error, setError] = useState('');
+  const [editingAdmin, setEditingAdmin] = useState<DemoAdmin | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [resetAdmin, setResetAdmin] = useState<DemoAdmin | null>(null);
+  const [resetPwd, setResetPwd] = useState('');
+  const [suspendTarget, setSuspendTarget] = useState<DemoAdmin | null>(null);
+
   const persist = (next: DemoAdmin[]) => {
     setAdmins(next);
     saveDemoAdminAccounts(next);
   };
+
   const createAdmin = (event: React.FormEvent) => {
     event.preventDefault();
     if (admins.some((admin) => admin.email.toLowerCase() === newAdmin.email.trim().toLowerCase())) {
@@ -1924,8 +2032,8 @@ function TeamPage({
       ...admins,
       {
         id: `adm-${Date.now()}`,
-        name: newAdmin.name,
-        email: newAdmin.email,
+        name: newAdmin.name.trim(),
+        email: newAdmin.email.trim(),
         password: newAdmin.password,
         status: 'active',
         permissions: [],
@@ -1935,6 +2043,7 @@ function TeamPage({
     setError('');
     toast(t('success'));
   };
+
   const togglePermission = (adminId: string, permission: AdminSection) => {
     persist(
       admins.map((admin) =>
@@ -1950,22 +2059,23 @@ function TeamPage({
     );
     toast(t('success'));
   };
+
   const setStatus = (adminId: string, status: DemoAdmin['status']) => {
     persist(admins.map((admin) => (admin.id === adminId ? { ...admin, status } : admin)));
     toast(t('success'));
   };
-  const updateAdmin = (admin: DemoAdmin) => {
-    const name = window.prompt(t('edit'), admin.name);
-    if (!name?.trim()) return;
-    const email = window.prompt(t('email'), admin.email);
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+
+  const saveEditAdmin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAdmin) return;
+    if (!editName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editEmail)) {
       toast(t('adminFormError'));
       return;
     }
     if (
-      email &&
       admins.some(
-        (item) => item.id !== admin.id && item.email.toLowerCase() === email.toLowerCase(),
+        (item) =>
+          item.id !== editingAdmin.id && item.email.toLowerCase() === editEmail.toLowerCase(),
       )
     ) {
       toast(t('emailTaken'));
@@ -1973,15 +2083,35 @@ function TeamPage({
     }
     persist(
       admins.map((item) =>
-        item.id === admin.id ? { ...item, name: name.trim(), ...(email ? { email } : {}) } : item,
+        item.id === editingAdmin.id
+          ? { ...item, name: editName.trim(), email: editEmail.trim() }
+          : item,
       ),
     );
+    setEditingAdmin(null);
     toast(t('success'));
   };
+
+  const saveResetPwd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetAdmin || resetPwd.length < 8) {
+      toast(t('adminFormError'));
+      return;
+    }
+    persist(
+      admins.map((item) =>
+        item.id === resetAdmin.id ? { ...item, password: resetPwd } : item,
+      ),
+    );
+    setResetAdmin(null);
+    setResetPwd('');
+    toast(t('success'));
+  };
+
   return (
-    <div className="space-y-6">
-      <Card>
-        <h2 className="mb-4 font-bold">{t('createAdmin')}</h2>
+    <div className="flex flex-col gap-[var(--space-6)]">
+      <Card variant="default" padding="md">
+        <h2 className="mb-4 text-lg font-bold text-ink-primary">{t('createAdmin')}</h2>
         <form onSubmit={createAdmin} className="grid gap-4 md:grid-cols-3">
           <Input
             label={t('name')}
@@ -2010,161 +2140,263 @@ function TeamPage({
             </p>
           )}
           <div className="md:col-span-3">
-            <Button type="submit">{t('create')}</Button>
+            <Button
+              type="submit"
+              leftIcon={<PlusIcon className="h-4 w-4" weight="bold" />}
+            >
+              {t('create')}
+            </Button>
           </div>
         </form>
         <p className="mt-3 text-xs text-ink-muted">
           {t('demoData')} · {t('adminDemoInfo')}
         </p>
       </Card>
-      <Card padding="none" className="overflow-hidden">
-        <div className="border-b p-5 font-bold">{t('adminList')}</div>
-        {admins.map((admin) => (
-          <div key={admin.id} className="border-b p-5 last:border-0">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="font-bold">
-                  {admin.name} {statusBadge(admin.status, t)}
-                </p>
-                <p className="text-sm text-ink-muted">{admin.email}</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => updateAdmin(admin)}>
-                  {t('edit')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    const password = window.prompt(`${t('resetPassword')} (8+)`);
-                    if (password && password.length >= 8) {
-                      persist(
-                        admins.map((item) => (item.id === admin.id ? { ...item, password } : item)),
-                      );
-                      toast(t('success'));
-                    }
-                  }}
-                >
-                  {t('resetPassword')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant={admin.status === 'active' ? 'danger' : 'outline'}
-                  onClick={() => {
-                    const next = admin.status === 'active' ? 'suspended' : 'active';
-                    if (next !== 'suspended' || window.confirm(t('confirmTitle')))
-                      setStatus(admin.id, next);
-                  }}
-                >
-                  {t(admin.status === 'active' ? 'suspend' : 'active')}
-                </Button>
-              </div>
-            </div>
-            <div className="mt-4">
-              <p className="mb-2 text-xs font-semibold text-ink-muted">{t('sectionPermissions')}</p>
-              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {NAV.filter(({ id }) => id !== 'team' && id !== 'settings').map(({ id }) => {
-                  const enabled = admin.permissions.includes(id);
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => togglePermission(admin.id, id)}
-                      className={`flex min-h-10 items-center justify-between gap-2 rounded border px-3 text-left text-xs ${enabled ? 'border-brand-azure bg-blue-50 text-brand-navy' : 'border-line-subtle text-ink-secondary'}`}
-                    >
-                      <span>{t(id)}</span>
-                      {enabled ? (
-                        <EyeIcon className="h-4 w-4" aria-label={t('view')} />
+
+      <Card variant="default" padding="none" className="overflow-hidden">
+        <div className="border-b border-line-subtle p-4 sm:p-5 font-bold text-ink-primary">
+          {t('adminList')}
+        </div>
+        <div className="divide-y divide-line-subtle">
+          {admins.map((admin) => (
+            <div key={admin.id} className="p-4 sm:p-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-bold text-ink-primary flex flex-wrap items-center gap-2">
+                    <span>{admin.name}</span>
+                    {statusBadge(admin.status, t)}
+                  </p>
+                  <p className="text-sm text-ink-muted break-all">{admin.email}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    leftIcon={<PencilSimpleIcon className="h-4 w-4" />}
+                    onClick={() => {
+                      setEditingAdmin(admin);
+                      setEditName(admin.name);
+                      setEditEmail(admin.email);
+                    }}
+                  >
+                    {t('edit')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    leftIcon={<LockKeyIcon className="h-4 w-4" />}
+                    onClick={() => {
+                      setResetAdmin(admin);
+                      setResetPwd('');
+                    }}
+                  >
+                    {t('resetPassword')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={admin.status === 'active' ? 'danger' : 'outline'}
+                    leftIcon={
+                      admin.status === 'active' ? (
+                        <ProhibitIcon className="h-4 w-4" />
                       ) : (
-                        <EyeSlashIcon className="h-4 w-4" aria-label={t('hide')} />
-                      )}
-                    </button>
-                  );
-                })}
+                        <CheckIcon className="h-4 w-4" weight="bold" />
+                      )
+                    }
+                    onClick={() => {
+                      if (admin.status === 'active') {
+                        setSuspendTarget(admin);
+                      } else {
+                        setStatus(admin.id, 'active');
+                      }
+                    }}
+                  >
+                    {t(admin.status === 'active' ? 'suspend' : 'active')}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <p className="mb-2 text-xs font-semibold text-ink-muted">
+                  {t('sectionPermissions')}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {ADMIN_NAV_ITEMS.filter(({ id }) => id !== 'team' && id !== 'settings').map(
+                    ({ id }) => {
+                      const enabled = admin.permissions.includes(id);
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => togglePermission(admin.id, id)}
+                          className={[
+                            'flex min-h-10 min-w-0 items-center justify-between gap-2 rounded-[var(--radius-sm)] border px-3 text-left rtl:text-right text-xs font-medium origami-transition cursor-pointer',
+                            enabled
+                              ? 'border-brand-azure/45 bg-brand-azure/15 text-brand-navy font-semibold'
+                              : 'border-line-subtle bg-surface-secondary/60 text-ink-secondary hover:bg-surface-secondary',
+                          ].join(' ')}
+                        >
+                          <span className="truncate">{t(id)}</span>
+                          {enabled ? (
+                            <EyeIcon className="h-4 w-4 shrink-0 text-brand-azure" aria-label={t('view')} />
+                          ) : (
+                            <EyeSlashIcon className="h-4 w-4 shrink-0 text-ink-muted" aria-label={t('hide')} />
+                          )}
+                        </button>
+                      );
+                    },
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </Card>
+
+      <Dialog open={Boolean(editingAdmin)} onOpenChange={(open) => !open && setEditingAdmin(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('edit')}</DialogTitle>
+            <DialogDescription>{editingAdmin?.email}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveEditAdmin} className="flex flex-col gap-4">
+            <Input
+              label={t('name')}
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              required
+            />
+            <Input
+              label={t('email')}
+              type="email"
+              value={editEmail}
+              onChange={(e) => setEditEmail(e.target.value)}
+              required
+            />
+            <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
+              <Button type="button" variant="outline" onClick={() => setEditingAdmin(null)}>
+                {t('cancel')}
+              </Button>
+              <Button type="submit">{t('save')}</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(resetAdmin)} onOpenChange={(open) => !open && setResetAdmin(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('resetPassword')}</DialogTitle>
+            <DialogDescription>{resetAdmin?.name}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveResetPwd} className="flex flex-col gap-4">
+            <Input
+              label={`${t('password')} (8+)`}
+              type="password"
+              minLength={8}
+              value={resetPwd}
+              onChange={(e) => setResetPwd(e.target.value)}
+              required
+            />
+            <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
+              <Button type="button" variant="outline" onClick={() => setResetAdmin(null)}>
+                {t('cancel')}
+              </Button>
+              <Button type="submit">{t('confirm')}</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(suspendTarget)} onOpenChange={(open) => !open && setSuspendTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('confirmTitle')}</DialogTitle>
+            <DialogDescription>
+              {suspendTarget?.name} ({suspendTarget?.email})
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2 border-t border-line-subtle">
+            <Button variant="outline" onClick={() => setSuspendTarget(null)}>
+              {t('cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (suspendTarget) setStatus(suspendTarget.id, 'suspended');
+                setSuspendTarget(null);
+              }}
+            >
+              {t('suspend')}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function DemoTablePage({
-  title,
-  rows,
+function SettingsSection({
   t,
+  locale,
+  onSave,
 }: {
-  title: string;
-  rows: string[][];
   t: (key: string) => string;
+  locale: 'fr' | 'ar';
+  onSave: () => void;
 }) {
-  return (
-    <Card padding="none" className="overflow-hidden">
-      <div className="flex items-center justify-between border-b p-5">
-        <h2 className="font-bold">{title}</h2>
-        <Badge variant="info">{t('demoData')}</Badge>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[600px] text-left text-sm">
-          <thead className="bg-surface-secondary text-xs text-ink-muted">
-            <tr>
-              {[t('reference'), t('recipient'), t('amount'), t('date'), t('status')].map(
-                (heading, i) => (
-                  <th key={`${heading}-${i}`} className="px-4 py-3">
-                    {heading}
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line-subtle">
-            {rows.map((row) => (
-              <tr key={row[0]}>
-                {row.map((cell, index) => (
-                  <td key={index} className="px-4 py-3">
-                    {index === 4 ? statusBadge(cell, t) : cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  );
-}
+  const isAr = locale === 'ar';
+  const [commissionRate, setCommissionRate] = useState('15');
+  const [autoModeration, setAutoModeration] = useState(false);
 
-function ReportsPage({ t }: { t: (key: string) => string }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {[
-        ['Activité mensuelle', '2 480 comptes actifs', '+12 %'],
-        ['Cours consultés', '18 420 consultations', '+8 %'],
-        ['Revenus plateforme', '1 240 000 DA', '+16 %'],
-      ].map(([title, value, trend]) => (
-        <Card key={title}>
-          <p className="text-sm font-semibold text-ink-muted">{title}</p>
-          <p className="mt-3 text-2xl font-bold">{value}</p>
-          <Badge variant="success" className="mt-3">
-            {trend}
-          </Badge>
-          <p className="mt-4 text-xs text-ink-muted">{t('demoData')}</p>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function SettingsPage({ t }: { t: (key: string) => string }) {
-  return (
-    <Card className="max-w-2xl">
-      <div className="flex items-start gap-3">
-        <GearSixIcon className="mt-1 h-5 w-5 text-brand-azure" />
+    <Card variant="default" padding="lg" className="max-w-2xl">
+      <div className="flex items-start gap-3 mb-5">
+        <GearSixIcon className="h-6 w-6 shrink-0 text-brand-azure mt-0.5" weight="bold" />
         <div>
-          <h2 className="font-bold">{t('settings')}</h2>
-          <p className="mt-2 text-sm text-ink-secondary">{t('settingsDemo')}</p>
-          <Button className="mt-4" variant="outline" onClick={() => window.alert(t('demoData'))}>
+          <h2 className="text-lg font-bold text-ink-primary">{t('settings')}</h2>
+          <p className="text-xs text-ink-muted">
+            {isAr
+              ? 'إعدادات المراجعة ونسبة عمولة المنصة.'
+              : 'Paramètres de modération et commission plateforme.'}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <Input
+          label={isAr ? 'نسبة عمولة المنصة (%)' : 'Commission plateforme (%)'}
+          type="number"
+          min={0}
+          max={50}
+          value={commissionRate}
+          onChange={(e) => setCommissionRate(e.target.value)}
+        />
+
+        <label className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] bg-surface-secondary/60 border border-line-subtle p-3.5 cursor-pointer">
+          <div>
+            <p className="text-sm font-semibold text-ink-primary">
+              {isAr ? 'المراجعة المسبقة للدورات' : 'Validation manuelle obligatoire des cours'}
+            </p>
+            <p className="text-xs text-ink-muted">
+              {isAr
+                ? 'يتطلب موافقة المشرف قبل نشر أي دورة جديدة.'
+                : 'Requiert une approbation administrateur avant toute publication.'}
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={!autoModeration}
+            onChange={(e) => setAutoModeration(!e.target.checked)}
+            className="h-4 w-4 accent-brand-azure"
+          />
+        </label>
+
+        <div>
+          <Button
+            variant="primary"
+            leftIcon={<CheckIcon className="h-4 w-4" weight="bold" />}
+            onClick={onSave}
+          >
             {t('save')}
           </Button>
         </div>
@@ -2186,49 +2418,12 @@ function Empty({ text }: { text: string }) {
 
 function AccessMessage({ title, text }: { title: string; text: string }) {
   return (
-    <main className="grid min-h-screen place-items-center bg-surface-canvas p-6">
-      <Card className="max-w-md text-center">
+    <main className="grid min-h-screen place-items-center student-content-panel p-6">
+      <Card variant="default" className="max-w-md text-center">
         <ShieldIcon className="mx-auto h-8 w-8 text-brand-azure" />
-        <h1 className="mt-3 text-xl font-bold">{title}</h1>
+        <h1 className="mt-3 text-xl font-bold text-ink-primary">{title}</h1>
         <p className="mt-2 text-sm text-ink-secondary">{text}</p>
       </Card>
     </main>
-  );
-}
-
-function Modal({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className="fixed inset-0 z-[60] grid place-items-center bg-brand-navy/50 p-4"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-    >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="admin-dialog-title"
-        className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
-      >
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 id="admin-dialog-title" className="font-bold">
-            {title}
-          </h2>
-          <button type="button" onClick={close} aria-label="Close">
-            <XIcon className="h-4 w-4" />
-          </button>
-        </div>
-        {children}
-      </section>
-    </div>
   );
 }

@@ -2,24 +2,29 @@
 
 import React, { useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocale } from 'next-intl';
 import { useNavigate, useParams } from '@/i18n/navigation';
 import {
   ArrowCounterClockwiseIcon,
-  ArrowRightIcon,
   ArrowsClockwiseIcon,
   BookOpenIcon,
   DotsThreeIcon,
   MagnifyingGlassIcon,
-  PlusIcon,
 } from '@phosphor-icons/react';
-import {
-  StudentFilterDropdown,
-  StudentFilterResetButton,
-  StudentShell,
-} from '@/components/layout';
+import { StudentShell } from '@/components/layout';
 import { CourseCard } from '@/components/student/CourseCard';
 import { CourseDetailPage } from './CourseDetailPage';
-import { Alert, Button, Card, Input, Select } from '@/components/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  FilterBar,
+  FilterDropdown,
+  FilterResetButton,
+  getFilterButtonClassName,
+  Input,
+  Select,
+} from '@/components/ui';
 import {
   Popover,
   PopoverContent,
@@ -63,6 +68,8 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
   const hasSelection = Boolean(activeSlug);
   const { user } = useAuth();
   const navigate = useNavigate();
+  const locale = useLocale();
+  const isAr = locale === 'ar';
   const isTeacher = user?.role === 'teacher';
   const studentAcademicYear = isTeacher
     ? 'Interne / Résident'
@@ -141,33 +148,26 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
   };
 
   const catalogueFilterBar = (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
       {hasSelection && (
         <h2 className="text-base font-bold text-brand-navy">Courses</h2>
       )}
 
-      {/* Search bar in front of filters */}
-      <div className="w-full">
-        <Input
-          placeholder="Rechercher un cours, un module..."
-          value={filters.search || ''}
-          onChange={(e) =>
-            setFilters((prev) => ({ ...prev, search: e.target.value }))
-          }
-          leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
-          aria-label="Rechercher dans le catalogue"
-        />
-      </div>
-
-      {/* Swipeable quick filters with additional options in the More menu */}
-      <div className="flex w-full min-w-0 items-center justify-between gap-2">
-        <div
-          role="region"
-          aria-label="Filtres rapides, faites défiler horizontalement"
-          tabIndex={0}
-          className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x"
-        >
-          <StudentFilterDropdown
+      <FilterBar
+        navLabel="Filtres rapides, faites défiler horizontalement"
+        search={
+          <Input
+            placeholder="Rechercher un cours, un module..."
+            value={filters.search || ''}
+            onChange={(e) =>
+              setFilters((prev) => ({ ...prev, search: e.target.value }))
+            }
+            leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />}
+            aria-label="Rechercher dans le catalogue"
+          />
+        }
+      >
+          <FilterDropdown
             label="Année"
             align="start"
             activeValue={filters.academicYear}
@@ -183,7 +183,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
             }
           />
 
-          <StudentFilterDropdown
+          <FilterDropdown
             label="Module médical"
             align="start"
             activeValue={filters.academicModule}
@@ -199,7 +199,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
             }
           />
 
-          <StudentFilterDropdown
+          <FilterDropdown
             label="Spécialité"
             align="start"
             activeValue={filters.specialty}
@@ -218,12 +218,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
               <button
                 type="button"
                 aria-label="Plus de filtres"
-                className={[
-                  'inline-flex shrink-0 items-center gap-1.5 py-1 px-2.5 rounded-[var(--radius-sm)] text-xs sm:text-sm whitespace-nowrap origami-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure',
-                  hiddenMobileFiltersCount > 0
-                    ? 'bg-brand-azure/10 font-bold text-brand-navy border border-brand-azure/30 shadow-xs'
-                    : 'font-medium text-ink-secondary hover:text-brand-navy hover:bg-surface-secondary/80 border border-transparent',
-                ].join(' ')}
+                className={getFilterButtonClassName(hiddenMobileFiltersCount > 0)}
               >
                 <DotsThreeIcon className="h-3.5 w-3.5" />
                 <span>Plus de filtres</span>
@@ -235,7 +230,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
               </button>
             </PopoverTrigger>
 
-            <PopoverContent align="end" sideOffset={8} className="w-[264px] p-3">
+            <PopoverContent align="end" sideOffset={8} className="w-[min(264px,calc(100vw-2rem))] p-3">
               <div className="flex flex-col gap-3">
                 <Select
                   label="Enseignant"
@@ -378,18 +373,18 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
             </PopoverContent>
           </Popover>
 
-          <StudentFilterResetButton
+          <FilterResetButton
             onClick={resetFilters}
             hasActiveFilters={hasActiveFilters}
           />
-        </div>
-      </div>
+      </FilterBar>
     </div>
   );
 
   return (
     <StudentShell
       fullHeightContent={hasSelection}
+      masterListLabel={isAr ? 'الدورات' : 'les cours'}
       detailPanel={
         activeSlug ? (
           <CourseDetailPage embedded courseIdProp={activeSlug} />
@@ -403,33 +398,11 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
           : 'Cours publiés par nos enseignants et administrateurs, filtrables selon votre programme.'
       }
       filterBar={catalogueFilterBar}
-      headerAction={
-        isTeacher ? (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="primary"
-              size="md"
-              leftIcon={<PlusIcon className="h-4 w-4" />}
-              onClick={() => navigate('/teach/courses?new=1')}
-            >
-              Créer un cours
-            </Button>
-            <Button
-              variant="outline"
-              size="md"
-              rightIcon={<ArrowRightIcon className="h-4 w-4" />}
-              onClick={() => navigate('/teach')}
-            >
-              Access dashboard
-            </Button>
-          </div>
-        ) : undefined
-      }
     >
       <div
         className={[
           'flex flex-col gap-4',
-          hasSelection ? 'lg:h-full lg:min-h-0 lg:flex-1' : '',
+          hasSelection ? 'md:h-full md:min-h-0 md:flex-1' : '',
         ].join(' ')}
       >
 

@@ -9,6 +9,7 @@ import type {
   AuthResponse,
   ForgotPasswordPayload,
   ResetPasswordPayload,
+  Role,
   SignInPayload,
   SignUpPayload,
   User,
@@ -21,7 +22,7 @@ const MOCK_REGISTERED_ACCOUNTS_KEY = 'medhq_mock_registered_accounts';
 const DEMO_SUPER_ADMIN_EMAIL = 'superadmin@medhq.demo';
 const DEMO_SUPER_ADMIN_PASSWORD = 'DemoAdmin123!';
 
-export function getDestinationForAccountStatus(status: AccountStatus) {
+export function getDestinationForAccountStatus(status: AccountStatus, role?: Role) {
   switch (status) {
     case 'unverified':
       return '/verify-email';
@@ -34,6 +35,8 @@ export function getDestinationForAccountStatus(status: AccountStatus) {
     case 'suspended':
       return '/onboarding/suspended';
     case 'approved':
+      if (role === 'admin' || role === 'super_admin') return '/admin';
+      if (role === 'teacher') return '/teach';
       return '/learn';
   }
 }

@@ -346,7 +346,11 @@ export const QuizRunnerPage: React.FC<QuizRunnerPageProps> = ({
       ) : !isStarted ? (
         /* PRE-START SCREEN: Student clicks the button to launch the real timer */
         <div className="max-w-2xl mx-auto flex flex-col gap-6 py-2">
-          <div className="glass-panel rounded-[var(--radius-xl)] p-6 sm:p-8 flex flex-col gap-6 shadow-[var(--shadow-soft)]">
+          <Card
+            variant="default"
+            padding="lg"
+            className="rounded-[var(--radius-xl)] p-6 sm:p-8 flex flex-col gap-6 shadow-[var(--shadow-soft)]"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-ink-muted">
@@ -441,7 +445,7 @@ export const QuizRunnerPage: React.FC<QuizRunnerPageProps> = ({
                 Commencer le QCM ({durationMinutes} min)
               </Button>
             </div>
-          </div>
+          </Card>
         </div>
       ) : (
         /* QUESTION SCREEN (ONE QUESTION AT A TIME WITH LIVE COUNTDOWN TIMER) */

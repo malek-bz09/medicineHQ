@@ -196,36 +196,37 @@ export const MOCK_SERVICE_PILLARS: ServicePillar[] = [
     slug: 'education',
     indexLabel: '01',
     title: 'Éducation',
-    subtitle: 'Apprendre et pratiquer avec méthode',
+    subtitle: 'Apprendre et progresser avec méthode',
     description:
-      'Les cours s’articulent autour de deux catégories complémentaires — théorique et pratique — où les modules pratiques proposent des démonstrations ciblées selon l’année et la filière des étudiants.',
-    imageUrl: '/src/assets/images/showcase_med_collaboration_1794661804729.jpg',
-    imageAlt: 'Enseignante et étudiants en médecine collaborant autour d’un support clinique',
+      "Nos formations reposent sur deux volets complémentaires : un enseignement théorique structuré et une approche pratique interactive. Les modules sont conçus pour répondre aux besoins des étudiants, en tenant compte de leur année d'études et de leur filière.\n\nAccédez à des cours théoriques, des démonstrations pratiques et des banques de QCM corrigées pour renforcer vos connaissances et développer vos compétences cliniques.",
+    imageUrl: '/assets/images/services-medhq-illustration.png',
+    imageAlt: 'Illustration de l’application MedHQ sur téléphone et de ses outils médicaux',
     highlights: [
-      'Deux volets complémentaires : cours théoriques structurés et modules pratiques',
-      'Démonstrations pratiques conçues pour un public étudiant ciblé (niveau et filière)',
-      'Séries de QCM chronométrées et cas cliniques avec corrections détaillées',
+      'Un enseignement théorique structuré',
+      'Des enseignements pratiques et des démonstrations cliniques',
+      'Des QCM et des annales chronométrées',
+      'Des cas cliniques et une préparation aux ECOS',
     ],
     points: [
       {
-        title: 'Volet théorique structuré',
+        title: 'Un enseignement théorique structuré',
         description:
-          'Cours magistraux et synthèses conformes au référentiel, rédigés par des enseignants hospitalo-universitaires.',
+          'Des cours magistraux et des synthèses conformes aux référentiels pédagogiques, élaborés par des enseignants hospitalo-universitaires.',
       },
       {
-        title: 'Volet pratique & démonstrations',
+        title: 'Des enseignements pratiques et des démonstrations cliniques',
         description:
-          'Démonstrations cliniques et gestes techniques dédiés à un niveau et une filière d’étudiants ciblés.',
+          "Des démonstrations cliniques et des gestes techniques adaptés au niveau d'études et à la spécialité de chaque étudiant.",
       },
       {
-        title: 'QCM & annales chronométrés',
+        title: 'Des QCM et des annales chronométrées',
         description:
-          'Entraînement ciblé par discipline avec corrections commentées et rappels physiopathologiques.',
+          'Un entraînement ciblé par discipline, accompagné de corrections détaillées et de rappels physiopathologiques pour consolider vos acquis.',
       },
       {
-        title: 'Cas cliniques & préparation ECOS',
+        title: 'Des cas cliniques et une préparation aux ECOS',
         description:
-          'Mises en situation réelle et suivi de maîtrise pour valider vos acquis théoriques et pratiques.',
+          'Des mises en situation inspirées de la pratique clinique pour évaluer, renforcer et valider vos connaissances théoriques et vos compétences pratiques.',
       },
     ],
   },

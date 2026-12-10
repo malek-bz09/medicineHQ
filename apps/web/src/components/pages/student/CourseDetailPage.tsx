@@ -108,7 +108,7 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
     .slice(0, 4);
 
   return (
-    <section className="rounded-[var(--radius-xl)] bg-surface-primary p-4 sm:p-6">
+    <section className="@container rounded-[var(--radius-xl)] bg-surface-primary p-3.5 sm:p-5 @xl:p-6">
       <div className="relative aspect-video w-full overflow-hidden rounded-[var(--radius-xl)] bg-surface-deep">
         {!coverError && mediaUrl && isVideoCourseMedia(course.coverUrl) ? (
           <video
@@ -138,7 +138,7 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
         )}
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1.5fr)_minmax(15rem,1fr)]">
+      <div className="mt-4 sm:mt-5 grid grid-cols-1 gap-5 @xl:gap-6 @xl:grid-cols-[minmax(0,1.45fr)_minmax(14rem,1fr)]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             {courseMetadata && (
@@ -155,11 +155,11 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
             )}
           </div>
 
-          <h1 className="mt-2 text-2xl font-bold leading-tight text-ink-primary sm:text-3xl">
+          <h1 className="mt-2 text-xl sm:text-2xl @xl:text-3xl font-bold leading-tight text-ink-primary">
             {course.title}
           </h1>
           {course.subtitle && course.subtitle !== course.description && (
-            <p className="mt-2 text-base text-ink-secondary">{course.subtitle}</p>
+            <p className="mt-2 text-sm sm:text-base text-ink-secondary">{course.subtitle}</p>
           )}
           {course.description && (
             <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
@@ -186,7 +186,7 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
               )}
             </div>
             {durationLabel && (
-              <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-brand-sky/20 px-3 py-1 text-sm font-bold text-brand-azure">
+              <span className="ms-auto inline-flex items-center gap-1.5 rounded-full bg-brand-sky/20 px-3 py-1 text-xs sm:text-sm font-bold text-brand-azure shrink-0">
                 <ClockIcon className="h-4 w-4" />
                 {durationLabel}
               </span>
@@ -200,7 +200,7 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
           )}
         </div>
 
-        <aside className="border-t border-line-subtle pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+        <aside className="border-t border-line-subtle pt-4 @xl:border-s @xl:border-t-0 @xl:ps-6 @xl:pt-0">
           <h2 className="text-sm font-bold text-ink-primary">
             {course.objectives.length > 0
               ? COURSE_OVERVIEW_LABELS.objectivesAndContents
@@ -501,7 +501,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
             {error || 'Ce cours n’existe pas.'}
           </Alert>
         ) : (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-4 sm:gap-6">
             <CourseOverview
               course={course}
               courseMetadata={courseMetadata}
@@ -574,7 +574,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                           key={les.id}
                           className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded bg-surface-secondary/50 hover:bg-surface-secondary origami-transition"
                         >
-                          <div className="flex items-center gap-2 truncate">
+                          <div className="flex min-w-0 flex-1 items-center gap-2">
                             <LessonTypeIcon type={les.type} className="h-3.5 w-3.5 text-brand-azure shrink-0" />
                             <span className="truncate text-ink-primary font-medium">{les.title}</span>
                           </div>
@@ -584,20 +584,20 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                                 href={les.fileUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-brand-azure hover:underline text-[11px] font-semibold shrink-0 ml-2"
+                                className="text-brand-azure hover:underline text-[11px] font-semibold shrink-0 ms-2"
                               >
                                 {EMBEDDED_COURSE_LABELS.openPdf}
                               </a>
                             ) : (
                               <Link
                                 to={`/courses/${course.slug}/learn/${les.id}`}
-                                className="text-brand-azure hover:underline text-[11px] font-semibold shrink-0 ml-2"
+                                className="text-brand-azure hover:underline text-[11px] font-semibold shrink-0 ms-2"
                               >
                                 Ouvrir
                               </Link>
                             )
                           ) : (
-                            <LockIcon className="h-3 w-3 text-ink-muted shrink-0 ml-2" />
+                            <LockIcon className="h-3 w-3 text-ink-muted shrink-0 ms-2" />
                           )}
                         </div>
                       ))}
@@ -618,7 +618,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
               ) : (
                 <ul className="divide-y divide-line-subtle">
                   {course.supports.map((support) => (
-                    <li key={support.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                    <li key={support.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3">
                       <div className="flex min-w-0 items-center gap-2">
                         <FileArrowDownIcon className="h-4 w-4 shrink-0 text-brand-azure" />
                         <div className="min-w-0">
@@ -661,7 +661,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                       </p>
                       <p className="mt-1 text-sm text-ink-secondary">{item.question}</p>
                       {item.answer && (
-                        <p className="mt-2 border-l-2 border-brand-azure pl-3 text-sm text-ink-secondary">
+                        <p className="mt-2 border-s-2 border-brand-azure ps-3 text-sm text-ink-secondary">
                           <span className="font-semibold text-brand-navy">
                             {item.answer.responderName}:{' '}
                           </span>
@@ -720,24 +720,14 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
       }
       headerAction={
         isTeacher && course ? (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
-              onClick={() => navigate(`/teach/courses?edit=${course.id}`)}
-            >
-              Modifier ce cours
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              rightIcon={<ArrowRightIcon className="h-3.5 w-3.5" />}
-              onClick={() => navigate('/teach')}
-            >
-              Access dashboard
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<PencilSimpleIcon className="h-3.5 w-3.5" />}
+            onClick={() => navigate(`/teach/courses?edit=${course.id}`)}
+          >
+            Modifier ce cours
+          </Button>
         ) : undefined
       }
     >
@@ -764,9 +754,9 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
           {error || 'Ce cours n’existe pas.'}
         </Alert>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-[var(--space-6)] items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-[var(--space-6)] items-start">
           {/* LEFT COLUMN: 1-8 from Course Details Spec */}
-          <div className="lg:col-span-8 flex flex-col gap-[var(--space-6)]">
+          <div className="min-w-0 lg:col-span-8 flex flex-col gap-5 lg:gap-[var(--space-6)]">
             <CourseOverview
               course={course}
               courseMetadata={courseMetadata}
@@ -778,7 +768,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
 
             {/* 4. Course curriculum & 5. Modules and lessons */}
             <section aria-labelledby="curriculum-heading">
-              <div className="flex items-center justify-between mb-[var(--space-3)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-[var(--space-3)]">
                 <h2 id="curriculum-heading" className="text-lg font-bold text-ink-primary">
                   Programme du cours
                 </h2>
@@ -853,20 +843,20 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                                     href={lesson.fileUrl}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="flex items-center justify-between gap-[var(--space-3)] px-[var(--space-5)] py-[var(--space-3)] hover:bg-surface-secondary/70 origami-transition"
+                                    className="flex items-center justify-between gap-[var(--space-3)] px-3 sm:px-[var(--space-5)] py-[var(--space-3)] hover:bg-surface-secondary/70 origami-transition"
                                   >
                                     {lessonRow}
                                   </a>
                                 ) : (
                                   <Link
                                     to={`/courses/${course.slug}/learn/${lesson.id}`}
-                                    className="flex items-center justify-between gap-[var(--space-3)] px-[var(--space-5)] py-[var(--space-3)] hover:bg-surface-secondary/70 origami-transition"
+                                    className="flex items-center justify-between gap-[var(--space-3)] px-3 sm:px-[var(--space-5)] py-[var(--space-3)] hover:bg-surface-secondary/70 origami-transition"
                                   >
                                     {lessonRow}
                                   </Link>
                                 )
                               ) : (
-                                <div className="flex items-center justify-between gap-[var(--space-3)] px-[var(--space-5)] py-[var(--space-3)] opacity-80">
+                                <div className="flex items-center justify-between gap-[var(--space-3)] px-3 sm:px-[var(--space-5)] py-[var(--space-3)] opacity-80">
                                   <div className="flex items-center gap-[var(--space-3)] min-w-0">
                                     <LessonTypeIcon
                                       type={lesson.type}
@@ -1023,7 +1013,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                       </div>
 
                       {item.answer ? (
-                        <div className="pl-[var(--space-4)] border-l-2 border-brand-azure">
+                        <div className="ps-[var(--space-4)] border-s-2 border-brand-azure">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted mb-1">
                             <span className="font-bold text-brand-navy">
                               {item.answer.responderName} · {item.answer.responderRole}

@@ -143,33 +143,20 @@ export async function getLessonPlayerData(
     ordered.length
   ).percentage;
 
-  if (
-    enrollment.lastLessonId !== activeItem.lesson.id ||
-    enrollment.progressPercent !== syncedProgress
-  ) {
-    const updatedEnrollment: Enrollment = {
-      ...enrollment,
-      lastLessonId: activeItem.lesson.id,
-      progressPercent: syncedProgress,
-    };
-    const nextList = enrollments.map((e) =>
-      e.courseId === course.id ? updatedEnrollment : e
-    );
-    saveStoredEnrollments(nextList);
-
-    return {
-      course,
-      enrollment: updatedEnrollment,
-      activeModule: activeItem.module,
-      activeLesson: activeItem.lesson,
-      previousLessonId,
-      nextLessonId,
-    };
-  }
+  const updatedEnrollment: Enrollment = {
+    ...enrollment,
+    lastLessonId: activeItem.lesson.id,
+    lastAccessedAt: new Date().toISOString(),
+    progressPercent: syncedProgress,
+  };
+  const nextList = enrollments.map((e) =>
+    e.courseId === course.id ? updatedEnrollment : e
+  );
+  saveStoredEnrollments(nextList);
 
   return {
     course,
-    enrollment,
+    enrollment: updatedEnrollment,
     activeModule: activeItem.module,
     activeLesson: activeItem.lesson,
     previousLessonId,
@@ -232,6 +219,7 @@ export async function markLessonComplete(
     ...enrollment,
     completedLessonIds: validCompleted,
     lastLessonId: lessonId,
+    lastAccessedAt: new Date().toISOString(),
     progressPercent: percentage,
   };
 

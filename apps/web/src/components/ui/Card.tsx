@@ -56,7 +56,9 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
     return (
       <div
         ref={ref}
+        data-card-variant={variant}
         className={[
+          'medhq-card',
           'rounded-[var(--radius-md)]',
           variantClasses[variant],
           paddingClasses[padding],

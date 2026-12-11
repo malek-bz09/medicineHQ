@@ -319,6 +319,28 @@ html,
   background-attachment: fixed;
 }
 
+.student-portal-shell .student-content-panel {
+  background: var(--color-surface-secondary);
+}
+
+.student-portal-shell .medhq-card {
+  box-shadow: var(--shadow-soft);
+}
+
+.student-portal-shell .medhq-card[data-card-variant="interactive"]:hover {
+  box-shadow: var(--shadow-elevated);
+}
+
+.student-dashboard-content .medhq-card,
+.student-dashboard-content .student-dashboard-shortcut {
+  box-shadow: 0 2px 8px rgba(20, 43, 77, 0.08);
+}
+
+.student-dashboard-content .medhq-card[data-card-variant="interactive"]:hover,
+.student-dashboard-content .student-dashboard-shortcut:hover {
+  box-shadow: 0 4px 10px rgba(20, 43, 77, 0.1);
+}
+
 .student-header-frosted-sky {
   background-color: rgba(255, 255, 255, 0.22);
   backdrop-filter: blur(40px);

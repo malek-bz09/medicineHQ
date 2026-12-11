@@ -129,6 +129,7 @@ export interface Enrollment {
   studentId: string;
   status: EnrollmentStatus;
   enrolledAt: string;
+  lastAccessedAt?: string;
   approvedAt?: string;
   completedLessonIds: string[];
   lastLessonId?: string;
@@ -235,13 +236,16 @@ export interface MyLearningCourseEntry {
   enrollment: Enrollment;
 }
 
+export interface MyLearningLessonEntry {
+  course: Course;
+  lesson: Lesson;
+  moduleTitle: string;
+  enrollment: Enrollment;
+}
+
 export interface MyLearningData {
-  continueLearning: {
-    course: Course;
-    lesson: Lesson;
-    moduleTitle: string;
-    enrollment: Enrollment;
-  } | null;
+  continueLearning: MyLearningLessonEntry | null;
+  lastPlayed: MyLearningLessonEntry | null;
   inProgressCourses: MyLearningCourseEntry[];
   completedCourses: MyLearningCourseEntry[];
   pendingCourses: MyLearningCourseEntry[];

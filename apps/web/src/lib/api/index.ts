@@ -5,4 +5,5 @@ export * from './lessons';
 export * from './quizzes';
 export * from './opportunities';
 export * from './myLearning';
+export * from './studentActivity';
 export * from './creator';

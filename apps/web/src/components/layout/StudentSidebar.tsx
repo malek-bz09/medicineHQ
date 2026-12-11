@@ -157,15 +157,18 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 title={!isHovered ? label : undefined}
                 className={[
                   'group flex items-center h-11 px-1.5 rounded-[var(--radius-md)] relative overflow-hidden',
-                  'origami-transition text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+                  'origami-transition text-sm font-medium focus-visible:outline-none focus-visible:ring-2',
                   active
-                    ? 'bg-white/20 font-semibold'
-                    : 'hover:bg-white/15',
+                    ? 'bg-white font-semibold text-[var(--color-sidebar)] focus-visible:ring-brand-azure'
+                    : 'text-white hover:bg-white/15 focus-visible:ring-white',
                 ].join(' ')}
               >
                 <div className="shrink-0 flex items-center justify-center w-9 h-9">
                   <Icon
-                    className="h-5 w-5 text-white transition-transform duration-200 group-hover:scale-105"
+                    className={[
+                      'h-5 w-5 transition-transform duration-200 group-hover:scale-105',
+                      active ? 'text-[var(--color-sidebar)]' : 'text-white',
+                    ].join(' ')}
                     weight={active ? 'bold' : 'regular'}
                     aria-hidden="true"
                   />

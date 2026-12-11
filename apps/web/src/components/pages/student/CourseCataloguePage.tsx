@@ -408,11 +408,11 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
 
       {/* Course Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-5)]">
+        <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {[1, 2, 3, 4, 5, 6].map((idx) => (
             <div
               key={idx}
-              className="h-[330px] rounded-[var(--radius-md)] bg-surface-primary animate-pulse border border-line-subtle"
+              className="h-[300px] rounded-[var(--radius-md)] bg-surface-primary animate-pulse border border-line-subtle xl:h-[280px]"
             />
           ))}
         </div>
@@ -460,7 +460,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
           className={
             hasSelection
               ? 'flex flex-col divide-y divide-line-subtle'
-              : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--space-5)]'
+              : 'grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
           }
         >
           {courses.map((course) => {
@@ -473,6 +473,7 @@ export const CourseCataloguePage: React.FC<CourseCataloguePageProps> = ({
                 enrollment={enrollment}
                 studentAcademicYear={studentAcademicYear}
                 showProgress={false}
+                dense={!hasSelection}
                 compact={hasSelection}
                 isSelected={isSelected}
                 onSelect={(c) => navigate(`/courses/${c.slug}`)}

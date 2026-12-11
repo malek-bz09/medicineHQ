@@ -32,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/shadcn/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
+import { useStudentActivityTracking } from '@/hooks/useStudentActivityTracking';
 import { USE_MOCKS } from '@/services/apiClient';
 
 export interface StudentShellProps {
@@ -129,6 +130,8 @@ export const StudentShell: React.FC<StudentShellProps> = ({
   const isAr = locale === 'ar';
   const hasDetail = Boolean(detailPanel);
   const shouldStickHeader = stickyHeader ?? Boolean(filterBar);
+
+  useStudentActivityTracking(user?.role === 'student' ? user.id : null);
 
   React.useEffect(() => {
     const desktopQuery = window.matchMedia('(min-width: 64rem)');
@@ -357,7 +360,7 @@ export const StudentShell: React.FC<StudentShellProps> = ({
   ) : null;
 
   return (
-    <div className="student-shell min-h-screen flex flex-col bg-surface-canvas overflow-x-clip">
+    <div className="student-shell student-portal-shell min-h-screen flex flex-col bg-brand-white overflow-x-clip">
       {/* Desktop Fixed Left Sidebar */}
       <StudentSidebar
         onExpandedChange={setIsSidebarExpanded}

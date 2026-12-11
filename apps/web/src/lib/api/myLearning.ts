@@ -5,7 +5,25 @@ import type {
   Enrollment,
   MyLearningCourseEntry,
   MyLearningData,
+  MyLearningLessonEntry,
 } from './types';
+
+function getLastLesson(
+  entry: MyLearningCourseEntry
+): MyLearningLessonEntry | null {
+  const { course, enrollment } = entry;
+  const allLessons = course.modules.flatMap((mod) =>
+    mod.lessons.map((lesson) => ({ moduleTitle: mod.title, lesson }))
+  );
+  const matched =
+    allLessons.find((item) => item.lesson.id === enrollment.lastLessonId) ||
+    allLessons.find((item) => !enrollment.completedLessonIds.includes(item.lesson.id)) ||
+    allLessons[0];
+
+  return matched
+    ? { course, lesson: matched.lesson, moduleTitle: matched.moduleTitle, enrollment }
+    : null;
+}
 
 export async function getMyLearningData(): Promise<MyLearningData> {
   await mockDelay(200);
@@ -51,32 +69,17 @@ export async function getMyLearningData(): Promise<MyLearningData> {
     (a, b) => b.enrollment.progressPercent - a.enrollment.progressPercent
   );
 
-  let continueLearning: MyLearningData['continueLearning'] = null;
   const primaryActive = inProgressCourses[0];
-
-  if (primaryActive) {
-    const { course, enrollment } = primaryActive;
-    const allLessons = course.modules.flatMap((mod) =>
-      mod.lessons.map((lesson) => ({ moduleTitle: mod.title, lesson }))
-    );
-
-    const matched =
-      allLessons.find((item) => item.lesson.id === enrollment.lastLessonId) ||
-      allLessons.find((item) => !enrollment.completedLessonIds.includes(item.lesson.id)) ||
-      allLessons[0];
-
-    if (matched) {
-      continueLearning = {
-        course,
-        lesson: matched.lesson,
-        moduleTitle: matched.moduleTitle,
-        enrollment,
-      };
-    }
-  }
+  const lastPlayedEntry = [...inProgressCourses, ...completedCourses].sort(
+    (a, b) =>
+      (b.enrollment.lastAccessedAt ?? b.enrollment.enrolledAt).localeCompare(
+        a.enrollment.lastAccessedAt ?? a.enrollment.enrolledAt
+      )
+  )[0];
 
   return {
-    continueLearning,
+    continueLearning: primaryActive ? getLastLesson(primaryActive) : null,
+    lastPlayed: lastPlayedEntry ? getLastLesson(lastPlayedEntry) : null,
     inProgressCourses,
     completedCourses,
     pendingCourses,

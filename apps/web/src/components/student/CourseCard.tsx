@@ -28,6 +28,8 @@ export interface CourseCardProps {
    * Show progress bar ONLY on My Learning. Never in the Catalogue or other surfaces.
    */
   showProgress?: boolean;
+  /** Smaller content spacing for dense catalogue grids. */
+  dense?: boolean;
   /**
    * Compact card layout for Master-Detail list panel
    */
@@ -47,6 +49,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
   enrollment,
   studentAcademicYear,
   showProgress = false,
+  dense = false,
   compact = false,
   isSelected = false,
   onSelect,
@@ -193,54 +196,111 @@ export const CourseCard: React.FC<CourseCardProps> = ({
       <Card
         variant="interactive"
         padding="none"
-        className="relative flex flex-col h-full overflow-hidden"
+        className={[
+          'relative flex flex-col h-full overflow-hidden',
+          dense
+            ? 'rounded-[20px] border border-line-subtle bg-surface-canvas shadow-[var(--shadow-soft)]'
+            : '',
+        ].join(' ')}
       >
         {!isUnlocked && (
           <div
-            className="absolute inset-0 z-10 bg-white/75 backdrop-blur-[2px] flex flex-col items-center justify-center p-[var(--space-5)] text-center"
+            className={[
+              'absolute inset-0 z-10 bg-white/75 backdrop-blur-[2px] flex flex-col items-center justify-center text-center',
+              dense ? 'p-[var(--space-4)] xl:p-[var(--space-3)]' : 'p-[var(--space-5)]',
+            ].join(' ')}
             aria-label={`Cours pratique non débloquable avant ${course.academicYear}`}
           >
             <LockIcon
-              className="h-7 w-7 text-brand-navy mb-[var(--space-2)]"
+              className={[
+                'text-brand-navy mb-[var(--space-2)]',
+                dense ? 'h-7 w-7 xl:h-5 xl:w-5' : 'h-7 w-7',
+              ].join(' ')}
               aria-hidden="true"
             />
-            <p className="text-sm font-bold text-ink-primary">
+            <p
+              className={
+                dense
+                  ? 'text-sm xl:text-xs font-bold text-ink-primary'
+                  : 'text-sm font-bold text-ink-primary'
+              }
+            >
               Pas encore débloquable
             </p>
-            <p className="mt-1 text-xs font-medium text-ink-secondary max-w-[230px]">
+            <p
+              className={
+                dense
+                  ? 'mt-1 text-xs xl:text-[11px] font-medium text-ink-secondary max-w-[230px]'
+                  : 'mt-1 text-xs font-medium text-ink-secondary max-w-[230px]'
+              }
+            >
               Cours pratique réservé au niveau {course.academicYear}
             </p>
           </div>
         )}
 
         {/* Cover Image */}
-        <div className="relative aspect-[16/9] w-full bg-surface-secondary overflow-hidden border-b border-line-subtle">
-          {!imgError && coverUrl ? (
-            <img
-              src={coverUrl}
-              alt={course.title}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setImgError(true)}
-              className={[
-                'h-full w-full object-cover transition-transform duration-300 ease-out',
-                isUnlocked ? 'group-hover:scale-[1.03]' : '',
-              ].join(' ')}
-            />
-          ) : (
-            <div className="h-full w-full origami-grad-light flex items-center justify-center text-brand-navy">
-              <StethoscopeIcon className="h-10 w-10" aria-hidden="true" />
-            </div>
-          )}
+        <div
+          className={[
+            'relative w-full overflow-hidden',
+            dense
+              ? 'bg-transparent p-[var(--space-3)] pb-0'
+              : 'aspect-[16/9] border-b border-line-subtle bg-surface-secondary',
+          ].join(' ')}
+        >
+          <div
+            className={[
+              'relative h-full w-full overflow-hidden',
+              dense
+                ? 'aspect-[16/9] rounded-[var(--radius-md)] bg-surface-secondary'
+                : '',
+            ].join(' ')}
+          >
+            {!imgError && coverUrl ? (
+              <img
+                src={coverUrl}
+                alt={course.title}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
+                className={[
+                  'h-full w-full object-cover transition-transform duration-300 ease-out',
+                  isUnlocked ? 'group-hover:scale-[1.03]' : '',
+                ].join(' ')}
+              />
+            ) : (
+              <div className="h-full w-full origami-grad-light flex items-center justify-center text-brand-navy">
+                <StethoscopeIcon className="h-10 w-10" aria-hidden="true" />
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Card Body — Strictly aligned with Course Card spec */}
-        <div className="p-[var(--space-5)] flex-1 flex flex-col justify-between gap-[var(--space-4)]">
-          <div>
+        <div
+          className={[
+            'flex-1 flex flex-col justify-between',
+            dense
+              ? 'p-[var(--space-3)] gap-[var(--space-3)]'
+              : 'p-[var(--space-5)] gap-[var(--space-4)]',
+          ].join(' ')}
+        >
+          <div className={dense ? 'flex flex-col' : ''}>
             {/* Academic module · Academic year + Format badge */}
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-[var(--space-2)]">
-              <span className="text-xs font-medium text-ink-muted truncate">
+            <div
+              className={[
+                'flex flex-wrap items-center justify-between gap-1.5 mb-[var(--space-2)]',
+                dense ? 'order-3 mt-[var(--space-3)] justify-start mb-0' : '',
+              ].join(' ')}
+            >
+              <span
+                className={
+                  dense
+                    ? 'text-xs xl:text-[10px] font-medium text-ink-muted truncate'
+                    : 'text-xs font-medium text-ink-muted truncate'
+                }
+              >
                 {course.academicModule} · {course.academicYear}
               </span>
               {isPractical ? (
@@ -261,18 +321,35 @@ export const CourseCard: React.FC<CourseCardProps> = ({
             </div>
 
             {/* Course title */}
-            <h3 className="text-base sm:text-lg font-bold text-ink-primary leading-snug line-clamp-2 group-hover:text-brand-azure origami-transition">
+            <h3
+              className={[
+                dense ? 'order-1 text-base sm:text-lg xl:text-sm 2xl:text-base' : 'text-base sm:text-lg',
+                'font-bold text-ink-primary leading-snug line-clamp-2 group-hover:text-brand-azure origami-transition',
+              ].join(' ')}
+            >
               {course.title}
             </h3>
 
             {/* Teacher name */}
-            <p className="mt-[var(--space-2)] text-xs font-semibold text-ink-secondary truncate">
+            <p
+              className={[
+                dense
+                  ? 'order-2 mt-[var(--space-2)] text-xs xl:mt-1.5 xl:text-[11px] font-semibold text-ink-secondary truncate'
+                  : 'mt-[var(--space-2)] text-xs font-semibold text-ink-secondary truncate',
+              ].join(' ')}
+            >
               {course.teacherName}
             </p>
           </div>
 
           {/* Footer: Progress (My Learning ONLY) OR Price/Free/Locked */}
-          <div className="pt-[var(--space-3)] border-t border-line-subtle">
+          <div
+            className={
+              dense
+                ? 'pt-0'
+                : 'pt-[var(--space-3)] border-t border-line-subtle'
+            }
+          >
             {showProgress && enrollment?.status === 'access_granted' && progress ? (
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between text-xs">

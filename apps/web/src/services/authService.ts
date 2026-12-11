@@ -420,9 +420,12 @@ export const authService = {
         }
       );
 
-      const user = mapBackendUserToUser(res.user);
       const token = res.token || res.session?.token || '';
       if (token) setApiAuthToken(token);
+      // The sign-in response has no admin permissions or profile: load GET /me
+      // so the session matches what a page reload would give.
+      const me = await authService.getMe();
+      const user = me ?? mapBackendUserToUser(res.user);
       return { user, token };
     } catch (err: unknown) {
       if (err instanceof ApiError) {

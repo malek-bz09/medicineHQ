@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { getCurrentUser } from '@/lib/server-api';
-import { LanguageSwitch } from './language-switch';
+import { LanguageSwitch } from './LanguageSwitch';
 import { NavLinks, type NavItem } from './nav-links';
 
 /** Header: brand, main navigation (Teach or Admin by role, spec §9), language switch, account. */

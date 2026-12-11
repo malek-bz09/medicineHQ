@@ -108,7 +108,11 @@ describe('createYoutubeClient', () => {
     }));
     const client = createYoutubeClient({ apiKey: FAKE_KEY, fetch });
 
-    expect(await client.getPlaylist(ID)).toEqual({ title: 'Anatomie', description: 'Desc' });
+    expect(await client.getPlaylist(ID)).toEqual({
+      title: 'Anatomie',
+      description: 'Desc',
+      channelId: null,
+    });
     expect(calls[0]!.url.pathname).toBe('/youtube/v3/playlists');
     expect(calls[0]!.url.toString()).not.toContain(FAKE_KEY);
     expect(calls[0]!.headers['X-Goog-Api-Key']).toBe(FAKE_KEY);

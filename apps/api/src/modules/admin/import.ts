@@ -1,7 +1,8 @@
-import type { ImportPlaylistBody, ImportPlaylistResult } from '@mhq/contracts';
+import type { ChannelPlaylists, ImportPlaylistBody, ImportPlaylistResult } from '@mhq/contracts';
 import { randomBytes } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, isNotNull } from 'drizzle-orm';
 import { db } from '../../db/client';
+import { env } from '../../env';
 import { courses, fields, lessons, modules } from '../../db/schema';
 import { SYSTEM_TEACHER_ID } from '../../db/system-teacher';
 import { AppError, errors } from '../../errors';
@@ -44,6 +45,34 @@ function isPlaylistIdConflict(error: unknown): boolean {
   return false;
 }
 
+const wrongChannel = () =>
+  new AppError('VALIDATION', 400, 'Not a playlist of the Medecine HQ channel', {
+    fieldErrors: { playlistUrl: ['Not a playlist of the Medecine HQ channel'] },
+  });
+
+/**
+ * GET /admin/youtube/playlists: the channel's playlists for the import picker,
+ * each with the course it was already imported as (or null).
+ */
+export async function listChannelPlaylists(
+  client: YoutubeClient = youtubeClient,
+): Promise<ChannelPlaylists> {
+  const [playlists, imported] = await Promise.all([
+    client.listChannelPlaylists(env.YOUTUBE_CHANNEL_ID),
+    db
+      .select({ id: courses.id, playlistId: courses.youtubePlaylistId })
+      .from(courses)
+      .where(isNotNull(courses.youtubePlaylistId)),
+  ]);
+  const courseByPlaylist = new Map(imported.map((row) => [row.playlistId, row.id]));
+  return {
+    items: playlists.map((playlist) => ({
+      ...playlist,
+      importedCourseId: courseByPlaylist.get(playlist.id) ?? null,
+    })),
+  };
+}
+
 const alreadyImported = () =>
   new AppError('ALREADY_IMPORTED', 409, 'This playlist has already been imported');
 
@@ -79,6 +108,8 @@ export async function importPlaylist(
 
   const playlist = await client.getPlaylist(playlistId);
   if (!playlist) throw errors.notFound('Playlist not found');
+  // Owner decision 2026-12-09: only the Medecine HQ channel's playlists are imported.
+  if (playlist.channelId !== env.YOUTUBE_CHANNEL_ID) throw wrongChannel();
 
   const items = (await client.listPlaylistItems(playlistId))
     .slice()

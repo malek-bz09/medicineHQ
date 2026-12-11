@@ -188,12 +188,15 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const isScrolledOnly = variant === 'scrolled-only';
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isHeaderHidden, setIsHeaderHidden] = useState(false);
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const { user, signOut, openAuthModal, navigate, handleAnchorClick, handleHomeClick, authDestination, isAr, navLinks } =
     useNavbarNavigation();
 
   useEffect(() => {
     let frameId = 0;
+    let hideTimeout: number | undefined;
+    let lastScrollY = window.scrollY;
 
     const updateScrollState = () => {
       const thresholdEnter = 12;
@@ -205,6 +208,26 @@ export const Navbar: React.FC<NavbarProps> = ({
         if (prev && y < thresholdExit) return false;
         return prev;
       });
+      if (!isScrolledOnly) {
+        const scrollDelta = y - lastScrollY;
+        if (y <= thresholdEnter) {
+          if (hideTimeout) window.clearTimeout(hideTimeout);
+          hideTimeout = undefined;
+          setIsHeaderHidden(false);
+        } else if (scrollDelta < -3) {
+          if (hideTimeout) window.clearTimeout(hideTimeout);
+          setIsHeaderHidden(false);
+          hideTimeout = window.setTimeout(() => {
+            setIsHeaderHidden(true);
+            hideTimeout = undefined;
+          }, 800);
+        } else if (scrollDelta > 3) {
+          if (hideTimeout) window.clearTimeout(hideTimeout);
+          hideTimeout = undefined;
+          setIsHeaderHidden(true);
+        }
+      }
+      lastScrollY = y;
       frameId = 0;
     };
 
@@ -219,6 +242,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => {
       window.removeEventListener('scroll', onScroll);
       if (frameId) window.cancelAnimationFrame(frameId);
+      if (hideTimeout) window.clearTimeout(hideTimeout);
     };
   }, [isScrolledOnly]);
 
@@ -226,14 +250,19 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
       {/* Sticky Header: compositor-only transform/opacity transitions so scroll never stutters */}
       <header
+        onFocusCapture={() => {
+          if (!isScrolledOnly) setIsHeaderHidden(false);
+        }}
         className={[
-          'sticky top-0 z-40 w-full pointer-events-auto border-none',
+          'sticky top-0 z-40 w-full pointer-events-auto border-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
           isScrolledOnly
             ? [
-                'fixed top-0 left-0 right-0 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                'fixed top-0 left-0 right-0',
                 isScrolled ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4 pointer-events-none',
               ].join(' ')
-            : '',
+            : isHeaderHidden
+              ? 'opacity-0 -translate-y-full pointer-events-none'
+              : 'opacity-100 translate-y-0',
         ].join(' ')}
       >
         {/* Lightweight gradient scrim when un-scrolled at top (no backdrop-blur + mask-image offscreen pass) */}
@@ -259,13 +288,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-hidden="true"
               className={[
                 'pointer-events-none absolute -inset-x-3 sm:-inset-x-4 lg:-inset-x-5 inset-y-0 -z-10 rounded-xl sm:rounded-2xl',
-                'bg-white/90 backdrop-blur-md border border-line-subtle/80 shadow-[0_10px_30px_-4px_rgba(15,35,70,0.12)]',
+                'bg-white/70 backdrop-blur-md border border-white/60 shadow-[0_10px_30px_-4px_rgba(15,35,70,0.12)]',
                 'transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform]',
                 isScrolled ? 'opacity-100 scale-100' : 'opacity-0 scale-[0.985]',
               ].join(' ')}
             />
             {/* Desktop Navigation */}
-            <div className="hidden md:flex h-[44px] sm:h-[46px] items-center justify-between gap-3 lg:gap-8">
+            <div className="hidden md:flex h-[64px] lg:h-[72px] items-center justify-between gap-3 lg:gap-8">
               {/* Zone 1: Brand wordmark */}
               <Link
                 to="/"
@@ -306,10 +335,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {user ? (
                   <>
                     <Button
-                      variant="inverse"
+                      variant="primary"
                       size="sm"
                       onClick={() => navigate(authDestination.to)}
-                      className="origami-grad-light !text-brand-navy font-semibold hover:brightness-95 shadow-xs !min-h-[32px] lg:!min-h-[34px] !px-3 lg:!px-[var(--space-3)] text-xs lg:text-[13px] max-w-[145px] lg:max-w-none"
+                      className="shadow-xs !min-h-[32px] lg:!min-h-[34px] !px-3 lg:!px-[var(--space-3)] text-xs lg:text-[13px] max-w-[145px] lg:max-w-none"
                     >
                       {authDestination.label}
                     </Button>
@@ -340,10 +369,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                       {isAr ? 'تسجيل الدخول' : 'Se connecter'}
                     </Button>
                     <Button
-                      variant="inverse"
+                      variant="primary"
                       size="sm"
                       onClick={() => openAuthModal('signup')}
-                      className="origami-grad-light !text-brand-navy font-semibold hover:brightness-95 shadow-xs !min-h-[32px] lg:!min-h-[34px] !px-3 lg:!px-[var(--space-3)] text-[13px]"
+                      className="shadow-xs !min-h-[32px] lg:!min-h-[34px] !px-3 lg:!px-[var(--space-3)] text-[13px]"
                     >
                       {isAr ? 'إنشاء حساب' : 'S’inscrire'}
                     </Button>
@@ -354,7 +383,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Mobile Top Strip */}
             {!hideMobileTopStrip && (
-              <div className="md:hidden flex h-[42px] items-center justify-between gap-2">
+              <div className="md:hidden flex h-[58px] items-center justify-between gap-2">
                 <Link to="/" aria-label="MedHQ Accueil" className="inline-flex items-center shrink-0">
                   <MedHQLogo size="sm" variant={isScrolled ? 'default' : 'inverse'} />
                 </Link>
@@ -365,10 +394,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   />
                   {user ? (
                     <Button
-                      variant="inverse"
+                      variant="primary"
                       size="sm"
                       onClick={() => navigate(authDestination.to)}
-                      className="origami-grad-light !text-brand-navy font-semibold hover:brightness-95 shadow-xs !min-h-[30px] !px-2.5 text-xs"
+                      className="shadow-xs !min-h-[30px] !px-2.5 text-xs"
                     >
                       {authDestination.label}
                     </Button>
@@ -391,6 +420,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </PageContainer>
       </header>
+
+      {!isScrolledOnly && isHeaderHidden && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-x-0 top-0 z-50 hidden h-4 md:block"
+          onMouseEnter={() => setIsHeaderHidden(false)}
+        />
+      )}
 
       {/* Mobile Bottom Floating Glass Dock */}
       <nav

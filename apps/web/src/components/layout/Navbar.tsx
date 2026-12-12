@@ -263,16 +263,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               : 'opacity-100 translate-y-0',
         ].join(' ')}
       >
-        {/* Lightweight gradient scrim when un-scrolled at top (no backdrop-blur + mask-image offscreen pass) */}
-        <div
-          aria-hidden="true"
-          className={[
-            'absolute inset-0 pointer-events-none bg-gradient-to-b from-[#0F213D]/40 to-transparent',
-            'transition-opacity duration-250 ease-out',
-            isScrolled ? 'opacity-0' : 'opacity-100',
-          ].join(' ')}
-        />
-
         <PageContainer className="relative z-10">
           {/* GPU-only transform wrapper (no padding/border-radius layout transitions on scroll) */}
           <div
@@ -286,7 +276,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-hidden="true"
               className={[
                 'pointer-events-none absolute -inset-x-3 sm:-inset-x-4 lg:-inset-x-5 inset-y-0 -z-10 rounded-xl sm:rounded-2xl',
-                'bg-white/70 backdrop-blur-md border border-white/60 shadow-[0_10px_30px_-4px_rgba(15,35,70,0.12)]',
+                'bg-white/25 backdrop-blur-sm border border-white/30 shadow-[0_8px_24px_-4px_rgba(15,35,70,0.08)]',
                 'transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform]',
                 isScrolled ? 'opacity-100 scale-100' : 'opacity-0 scale-[0.985]',
               ].join(' ')}
@@ -299,7 +289,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="inline-flex items-center whitespace-nowrap shrink-0 rounded-[var(--radius-sm)]"
                 aria-label="MedHQ Accueil"
               >
-                <MedHQLogo size="sm" variant={isScrolled ? 'default' : 'inverse'} />
+                <MedHQLogo size="sm" variant="default" />
               </Link>
 
               {/* Zone 2: Single-line navigation links */}
@@ -307,7 +297,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-label="Navigation principale"
                 className={[
                   'flex items-center gap-3.5 lg:gap-7 text-[13px] lg:text-sm font-medium transition-colors',
-                  isScrolled ? 'text-brand-navy/90' : 'text-white/95',
+                  'text-brand-navy/90',
                 ].join(' ')}
               >
                 {navLinks.map((item) => (
@@ -317,7 +307,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onClick={() => handleAnchorClick(item.hash)}
                     className={[
                       'whitespace-nowrap shrink-0 origami-transition cursor-pointer py-1',
-                      isScrolled ? 'hover:text-brand-azure' : 'hover:text-brand-sky',
+                      'hover:text-brand-azure',
                     ].join(' ')}
                   >
                     {item.label}
@@ -327,9 +317,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               {/* Zone 3: Sign In & Sign Up (or Authenticated Space) */}
               <div className="flex items-center gap-1.5 lg:gap-[var(--space-2)] shrink-0">
-                <LanguageSwitch
-                  className={isScrolled ? '' : '!text-white/90 hover:!text-white hover:!bg-white/10'}
-                />
+                <LanguageSwitch />
                 {user ? (
                   <>
                     <Button
@@ -347,7 +335,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onClick={() => void signOut()}
                       className={[
                         '!min-h-[32px] !px-2 lg:!px-2.5',
-                        isScrolled ? 'text-brand-navy' : 'text-white hover:bg-white/10',
+                        'text-brand-navy hover:bg-brand-azure/10',
                       ].join(' ')}
                     >
                       <SignOutIcon className="h-4 w-4" />
@@ -361,7 +349,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onClick={() => openAuthModal('signin')}
                       className={[
                         '!min-h-[32px] lg:!min-h-[34px] !px-2.5 lg:!px-[var(--space-3)] text-[13px]',
-                        isScrolled ? 'text-brand-navy hover:text-brand-azure' : 'text-white hover:text-blue-200 hover:bg-white/10',
+                        'text-brand-navy hover:text-brand-azure',
                       ].join(' ')}
                     >
                       {isAr ? 'تسجيل الدخول' : 'Se connecter'}
@@ -383,13 +371,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             {!hideMobileTopStrip && (
               <div className="md:hidden flex h-[58px] items-center justify-between gap-2">
                 <Link to="/" aria-label="MedHQ Accueil" className="inline-flex items-center shrink-0">
-                  <MedHQLogo size="sm" variant={isScrolled ? 'default' : 'inverse'} />
+                  <MedHQLogo size="sm" variant="default" />
                 </Link>
 
                 <div className="flex items-center gap-1.5">
-                  <LanguageSwitch
-                    className={isScrolled ? '' : '!text-white/90 hover:!text-white hover:!bg-white/10'}
-                  />
+                  <LanguageSwitch />
                   {user ? (
                     <Button
                       variant="primary"
@@ -406,7 +392,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onClick={() => openAuthModal('choose')}
                       className={[
                         'inline-flex items-center justify-center min-h-[38px] min-w-[38px] transition-colors cursor-pointer',
-                        isScrolled ? 'text-brand-navy hover:text-brand-azure' : 'text-white hover:text-blue-200',
+                        'text-brand-navy hover:text-brand-azure',
                       ].join(' ')}
                     >
                       <UserPlusIcon className="h-5 w-5" aria-hidden="true" />

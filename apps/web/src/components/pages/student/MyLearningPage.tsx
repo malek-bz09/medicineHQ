@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link, useNavigate } from '@/i18n/navigation';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRightIcon,
   ArrowsClockwiseIcon,
@@ -14,7 +15,7 @@ import {
 import { resolveAssetUrl } from '@/assets/media';
 import { StudentShell } from '@/components/layout';
 import { StudentActivityChart } from '@/components/student/StudentActivityChart';
-import { Alert, Button, Card } from '@/components/ui';
+import { Alert, Button, Card, ScrollSlideUp } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import {
   computeCourseProgress,
@@ -29,6 +30,7 @@ import {
 } from '@/lib/api';
 
 const MY_LEARNING_TITLE = 'Mon apprentissage';
+const MotionCard = motion.create(Card);
 const formatPercentage = (percentage: number, locale: string) =>
   new Intl.NumberFormat(locale === 'ar' ? 'ar-DZ' : 'fr-FR', {
     style: 'percent',
@@ -61,6 +63,7 @@ export const MyLearningPage: React.FC = () => {
   const navigate = useNavigate();
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const prefersReducedMotion = useReducedMotion();
 
   const [data, setData] = useState<MyLearningData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -235,44 +238,54 @@ export const MyLearningPage: React.FC = () => {
           aria-label={isAr ? 'الإعلانات والجلسات المباشرة' : 'Annonces et sessions live'}
           className="grid grid-cols-1 items-stretch gap-[var(--space-4)] lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.9fr)]"
         >
-          <div className="group relative isolate flex min-h-[165px] items-start overflow-hidden rounded-[var(--radius-xl)] bg-brand-sky/90 p-4 text-left text-white shadow-[var(--shadow-soft)] origami-transition hover:shadow-[var(--shadow-elevated)] rtl:text-right sm:min-h-[190px] sm:p-6">
-            <img
-              src="/assets/images/opportunity-target.png"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              decoding="async"
-              className="pointer-events-none absolute bottom-[-26px] right-[-20px] z-0 h-36 w-36 object-contain sm:h-44 sm:w-44 rtl:right-auto rtl:left-[-20px]"
-            />
-            <div className="relative z-10 min-w-0 self-start pe-24 sm:pe-32">
-              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-white">
-                {isAr ? 'فرص جديدة' : 'À découvrir'}
-              </span>
-              <h2 className="mt-1.5 text-lg font-bold text-white sm:text-xl">
-                {isAr ? 'لا تفوّت الفرص الجديدة' : 'De nouvelles opportunités'}
-              </h2>
-              <p className="mt-1.5 line-clamp-2 text-sm text-white">
-                {latestOpportunity?.title ??
-                  opportunityError ??
-                  (isOpportunityLoading
-                    ? isAr
-                      ? 'جارٍ تحميل الفرص...'
-                      : 'Chargement des opportunités...'
-                    : isAr
-                      ? 'لا توجد فرص منشورة حالياً'
-                      : 'Aucune opportunité publiée pour le moment')}
-              </p>
-              <Link
-                to="/opportunities"
-                className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] bg-white/95 px-4 text-xs font-bold text-brand-navy shadow-[var(--shadow-soft)] origami-transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-sky"
-              >
-                {isAr ? 'اكتشف' : 'Découvrir'}
-                <ArrowRightIcon className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
-              </Link>
+          <ScrollSlideUp className="h-full" innerClassName="h-full" delayStep={0}>
+            <div className="group relative isolate flex min-h-[165px] items-start overflow-hidden rounded-[var(--radius-xl)] bg-brand-sky/90 p-4 text-left text-white shadow-[var(--shadow-soft)] origami-transition hover:shadow-[var(--shadow-elevated)] rtl:text-right sm:min-h-[190px] sm:p-6">
+              <img
+                src="/assets/images/opportunity-target.png"
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+                className="pointer-events-none absolute bottom-[-26px] right-[-20px] z-0 h-36 w-36 object-contain sm:h-44 sm:w-44 rtl:right-auto rtl:left-[-20px]"
+              />
+              <div className="relative z-10 min-w-0 self-start pe-24 sm:pe-32">
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-white">
+                  {isAr ? 'فرص جديدة' : 'À découvrir'}
+                </span>
+                <h2 className="mt-1.5 text-lg font-bold text-white sm:text-xl">
+                  {isAr ? 'لا تفوّت الفرص الجديدة' : 'De nouvelles opportunités'}
+                </h2>
+                <p className="mt-1.5 line-clamp-2 text-sm text-white">
+                  {latestOpportunity?.title ??
+                    opportunityError ??
+                    (isOpportunityLoading
+                      ? isAr
+                        ? 'جارٍ تحميل الفرص...'
+                        : 'Chargement des opportunités...'
+                      : isAr
+                        ? 'لا توجد فرص منشورة حالياً'
+                        : 'Aucune opportunité publiée pour le moment')}
+                </p>
+                <Link
+                  to="/opportunities"
+                  className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] bg-white/95 px-4 text-xs font-bold text-brand-navy shadow-[var(--shadow-soft)] origami-transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-sky"
+                >
+                  {isAr ? 'اكتشف' : 'Découvrir'}
+                  <ArrowRightIcon className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
-          </div>
+          </ScrollSlideUp>
 
-          <Card
+          <MotionCard
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.02 }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.72, ease: [0.16, 1, 0.3, 1], delay: 0.075 }
+            }
             variant="default"
             padding="none"
             className="relative overflow-hidden rounded-[var(--radius-xl)] p-4 shadow-[var(--shadow-soft)] sm:p-6"
@@ -353,7 +366,7 @@ export const MyLearningPage: React.FC = () => {
                   </p>
                 )}
             </div>
-          </Card>
+          </MotionCard>
         </section>
 
         {isLoading ? (
@@ -405,11 +418,12 @@ export const MyLearningPage: React.FC = () => {
 
             <div className="grid grid-cols-1 items-stretch gap-[var(--space-4)] lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,0.85fr)]">
               <div className="flex min-w-0 flex-col gap-[var(--space-4)]">
-              <Card
-                variant="default"
-                padding="none"
-                className="shrink-0 overflow-hidden rounded-[var(--radius-xl)] shadow-[var(--shadow-soft)]"
-              >
+              <ScrollSlideUp className="shrink-0" innerClassName="w-full" delayStep={1}>
+                <Card
+                  variant="default"
+                  padding="none"
+                  className="shrink-0 overflow-hidden rounded-[var(--radius-xl)] shadow-[var(--shadow-soft)]"
+                >
               <div className="flex flex-col gap-3 border-b border-line-subtle p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 <div className="flex flex-wrap items-center gap-2" role="group" aria-label={isAr ? 'تصفية الدورات' : 'Filtrer les cours'}>
                   {([
@@ -576,26 +590,32 @@ export const MyLearningPage: React.FC = () => {
                       : 'Aucun cours dans cette catégorie.'}
                 </p>
               )}
-              </Card>
+                </Card>
+              </ScrollSlideUp>
 
               {activityError ? (
-                <Alert variant="danger" title={isAr ? 'تعذر تحميل النشاط' : 'Activité indisponible'}>
-                  {activityError}
-                </Alert>
+                <ScrollSlideUp delayStep={2}>
+                  <Alert variant="danger" title={isAr ? 'تعذر تحميل النشاط' : 'Activité indisponible'}>
+                    {activityError}
+                  </Alert>
+                </ScrollSlideUp>
               ) : (
-                <StudentActivityChart
-                  activity={activity}
-                  locale={locale}
-                  className="lg:min-h-0"
-                />
+                <ScrollSlideUp delayStep={2}>
+                  <StudentActivityChart
+                    activity={activity}
+                    locale={locale}
+                    className="lg:min-h-0"
+                  />
+                </ScrollSlideUp>
               )}
               </div>
 
-              <Card
-                variant="default"
-                padding="none"
-                className="h-full overflow-hidden rounded-[var(--radius-xl)] shadow-[var(--shadow-soft)]"
-              >
+              <ScrollSlideUp className="h-full min-w-0" innerClassName="w-full h-full" delayStep={3}>
+                <Card
+                  variant="default"
+                  padding="none"
+                  className="h-full overflow-hidden rounded-[var(--radius-xl)] shadow-[var(--shadow-soft)]"
+                >
                 {lastPlayed && lastPlayedProgress && lastPlayedHref ? (
                   <>
                     <Link
@@ -710,7 +730,8 @@ export const MyLearningPage: React.FC = () => {
                     </p>
                   </div>
                 )}
-              </Card>
+                </Card>
+              </ScrollSlideUp>
             </div>
           </section>
         )}

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { ArrowRightIcon, CheckIcon, FirstAidKitIcon, GraduationCapIcon } from '@phosphor-icons/react';
+import Image from 'next/image';
+import { ArrowRightIcon, CheckIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui';
 import type { ServiceSpotlightCopy } from './landingTranslations';
 
@@ -11,16 +12,13 @@ const SPOTLIGHT_TONES: Record<
   ServiceTone,
   {
     hoverColor: string;
-    iconColorClass: string;
   }
 > = {
   education: {
     hoverColor: '#81C1D9',
-    iconColorClass: 'text-[#81C1D9]',
   },
   carriere: {
     hoverColor: '#2563EB',
-    iconColorClass: 'text-[#2563EB]',
   },
 };
 
@@ -53,7 +51,6 @@ const POINTS_CARD_STYLES: Record<
 interface ServiceSpotlightCardProps {
   tone: ServiceTone;
   copy: ServiceSpotlightCopy;
-  icon: React.ReactNode;
   ctaLabel: string;
   isAr: boolean;
   isActive: boolean;
@@ -67,7 +64,6 @@ interface ServiceSpotlightCardProps {
 const ServiceSpotlightCard: React.FC<ServiceSpotlightCardProps> = ({
   tone,
   copy,
-  icon,
   ctaLabel,
   isAr,
   isActive,
@@ -84,7 +80,7 @@ const ServiceSpotlightCard: React.FC<ServiceSpotlightCardProps> = ({
       data-tone={tone}
       className={[
         'service-spotlight-card group relative overflow-hidden rounded-[var(--radius-lg)]',
-        'bg-[#F1F5F9] p-4 sm:p-5 min-h-[176px] sm:min-h-[184px] w-full',
+        'bg-[#DBEAFE] p-4 sm:p-5 min-h-[176px] sm:min-h-[184px] w-full',
         'flex flex-col justify-between gap-3 text-start cursor-pointer select-none',
         className,
       ].join(' ')}
@@ -93,6 +89,24 @@ const ServiceSpotlightCard: React.FC<ServiceSpotlightCardProps> = ({
         aria-hidden="true"
         className="service-spotlight-curtain pointer-events-none absolute inset-0 z-0"
         style={{ backgroundColor: styles.hoverColor }}
+      />
+
+      <Image
+        src={
+          tone === 'education'
+            ? '/assets/images/education-illustration.png'
+            : '/assets/images/career-growth-illustration.png'
+        }
+        alt=""
+        aria-hidden="true"
+        width={tone === 'education' ? 1039 : 886}
+        height={tone === 'education' ? 742 : 768}
+        className="service-spotlight-illustration pointer-events-none absolute -bottom-2 -right-7 z-0 h-auto w-48 object-contain transition-opacity duration-300 sm:-bottom-1 sm:-right-9 sm:w-56"
+      />
+
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[3] bg-white/5 backdrop-blur-[4px]"
       />
 
       <button
@@ -105,28 +119,21 @@ const ServiceSpotlightCard: React.FC<ServiceSpotlightCardProps> = ({
         className="absolute inset-0 z-[1] rounded-[var(--radius-lg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-azure"
       />
 
-      <span className="pointer-events-none relative z-10 block w-full min-h-[72px]">
-        <span
-          aria-hidden="true"
-          className={`service-spotlight-badge absolute inset-x-0 top-0 inline-flex items-center ${styles.iconColorClass}`}
-        >
-          {icon}
-        </span>
-
-        <span
-          id={`service-description-${tone}`}
-          className="service-spotlight-reveal block text-[13px] sm:text-sm font-normal leading-relaxed text-white/95"
-        >
-          {copy.hoverDescription}
-        </span>
-      </span>
-
       <span className="pointer-events-none relative z-10 block w-full">
         <span className="service-spotlight-title block font-[var(--font-display)] text-xl sm:text-2xl font-bold leading-tight tracking-tight">
           {copy.title}
         </span>
         <span className="service-spotlight-subtitle mt-1 block text-xs font-medium leading-snug">
           {copy.subtitle}
+        </span>
+      </span>
+
+      <span className="pointer-events-none relative z-10 block w-full flex-1 pt-2">
+        <span
+          id={`service-description-${tone}`}
+          className="service-spotlight-reveal block text-[13px] sm:text-sm font-normal leading-relaxed text-white/95"
+        >
+          {copy.hoverDescription}
         </span>
       </span>
 
@@ -246,7 +253,6 @@ export const ServicesBentoGrid: React.FC<ServicesBentoGridProps> = ({
       <ServiceSpotlightCard
         tone="education"
         copy={education}
-        icon={<GraduationCapIcon className="h-7 w-7" aria-hidden="true" />}
         ctaLabel={educationCta}
         isAr={isAr}
         isActive={activeCard === 'education'}
@@ -260,7 +266,6 @@ export const ServicesBentoGrid: React.FC<ServicesBentoGridProps> = ({
       <ServiceSpotlightCard
         tone="carriere"
         copy={carriere}
-        icon={<FirstAidKitIcon className="h-7 w-7" aria-hidden="true" />}
         ctaLabel={careerCta}
         isAr={isAr}
         isActive={activeCard === 'carriere'}

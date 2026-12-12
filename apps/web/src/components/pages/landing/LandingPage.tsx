@@ -4,12 +4,17 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useNavigate } from '@/i18n/navigation';
 import { motion, useReducedMotion } from 'motion/react';
+import Image from 'next/image';
 import {
   ArrowRightIcon,
   ArrowsClockwiseIcon,
+  BookOpenIcon,
+  BriefcaseIcon,
   BuildingsIcon,
   CaretLeftIcon,
   CaretRightIcon,
+  GlobeHemisphereWestIcon,
+  GraduationCapIcon,
   MapPinIcon,
   PlusIcon,
   ShieldCheckIcon,
@@ -119,6 +124,48 @@ const SPECIAL_PILLARS_AR: Array<{
   },
 ];
 
+const HERO_HUB_NODES = [
+  {
+    id: 'education',
+    categoryFr: 'Éducation',
+    categoryAr: 'التعليم',
+    labelFr: 'Cours et formations',
+    labelAr: 'الدروس والتكوينات',
+    descriptionFr: 'Des cours adaptés à chaque année et spécialité.',
+    descriptionAr: 'دروس تناسب كل سنة دراسية وتخصص.',
+    Icon: GraduationCapIcon,
+    layer: 'front',
+    position: 'left-0 top-[68%]',
+    tooltipPosition: 'left-0 top-full',
+  },
+  {
+    id: 'research',
+    categoryFr: 'Opportunités',
+    categoryAr: 'الفرص',
+    labelFr: 'Opportunités',
+    labelAr: 'فرص مهنية',
+    descriptionFr: 'Découvrez des stages, des missions de recherche et du mentorat.',
+    descriptionAr: 'اكتشف فرص التربص والبحث العلمي والتوجيه.',
+    Icon: BriefcaseIcon,
+    layer: 'front',
+    position: 'left-1/2 top-[-4%] -translate-x-1/2',
+    tooltipPosition: 'right-0 top-full',
+  },
+  {
+    id: 'network',
+    categoryFr: 'Réseau',
+    categoryAr: 'الشبكة',
+    labelFr: 'Communauté médicale',
+    labelAr: 'المجتمع الطبي',
+    descriptionFr: 'Échangez avec des étudiants et des enseignants.',
+    descriptionAr: 'تواصل مع الطلبة والأساتذة.',
+    Icon: GlobeHemisphereWestIcon,
+    layer: 'behind',
+    position: 'right-0 top-[40%]',
+    tooltipPosition: 'right-full top-1/2 mr-2 -translate-y-1/2',
+  },
+] as const;
+
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, status } = useAuth();
@@ -135,6 +182,7 @@ export const LandingPage: React.FC = () => {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeHubNode, setActiveHubNode] = useState<string | null>(null);
   const [virtualWhyStep, setVirtualWhyStep] = useState<number>(0);
   const [isWhyPaused, setIsWhyPaused] = useState<boolean>(false);
   const [selectedOpportunity, setSelectedOpportunity] = useState<Opportunity | null>(null);
@@ -280,18 +328,13 @@ export const LandingPage: React.FC = () => {
 
       <main className="flex-1">
         {/* 1. HERO SECTION */}
-        <section id="hero" className="relative overflow-hidden -mt-[58px] md:-mt-[64px] lg:-mt-[72px] min-h-[420px] sm:min-h-[470px] lg:min-h-[520px] flex items-start pt-[120px] sm:pt-[128px] lg:pt-[138px] pb-8 sm:pb-10 lg:pb-12">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-br from-brand-sky to-brand-white"
-          />
-
+        <section id="hero" className="relative overflow-hidden -mt-[58px] md:-mt-[64px] lg:-mt-[72px] min-h-[380px] sm:min-h-[420px] lg:min-h-[460px] flex items-start pt-[120px] sm:pt-[128px] lg:pt-[138px] pb-2 sm:pb-3 lg:pb-4 bg-gradient-to-br from-brand-sky to-brand-white">
           <PageContainer className="relative z-10 w-full">
             <div
               dir="ltr"
-              className="grid w-full grid-cols-1 items-center gap-8 lg:items-stretch lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] lg:gap-10"
+              className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] lg:gap-10"
             >
-              <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col items-start text-start">
+              <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col items-start text-start lg:-translate-y-6">
                 <h1
                   aria-label={t.hero.title}
                   className="w-full min-h-[2.32em] text-3xl sm:text-4xl lg:text-[40px] font-semibold text-brand-navy leading-[1.16] tracking-tight"
@@ -339,22 +382,77 @@ export const LandingPage: React.FC = () => {
 
               </div>
 
-              <div className="relative mx-auto w-full max-w-[460px] lg:mx-0 lg:min-h-0">
-                <div className="flex flex-col items-center lg:absolute lg:inset-0 lg:flex lg:h-full lg:min-h-0">
-                  <img
-                    src="/assets/images/hero-medical-dashboard.png"
+              <div className="relative mx-auto w-[min(112vw,380px)] aspect-[1.5/1] sm:w-[min(112vw,500px)] lg:-ml-20 lg:mr-0 lg:w-[min(125%,580px)]">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-1/2 top-[-10.5%] h-[85.5%] w-[120%] -translate-x-1/2 overflow-hidden [mask-image:linear-gradient(to_bottom,black_0%,black_80%,transparent_100%)]"
+                >
+                  <div className="absolute left-1/2 top-[8.8%] aspect-square w-[86.67%] -translate-x-1/2 rounded-full shadow-[0_8px_24px_rgba(20,43,77,0.08),0_0_16px_rgba(37,99,235,0.06)]" />
+                  <div className="absolute left-1/2 top-[26.3%] aspect-square w-[70%] -translate-x-1/2 rounded-full shadow-[0_12px_28px_rgba(20,43,77,0.08),0_0_18px_rgba(37,99,235,0.08)]" />
+                  <div className="absolute left-1/2 top-[47.4%] aspect-square w-1/2 -translate-x-1/2 rounded-full shadow-[0_16px_30px_rgba(20,43,77,0.1),0_0_20px_rgba(37,99,235,0.1)]" />
+                </div>
+
+                <div className="absolute left-1/2 top-[54%] z-20 flex h-[min(90vw,360px)] w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 items-center justify-center sm:h-[400px] sm:w-[400px]">
+                  <Image
+                    src="/assets/images/hero-hub-phone.png"
                     alt={
                       isAr
-                        ? 'واجهة MedHQ التعليمية على حاسوب محمول وهاتف ذكي'
-                        : 'Interface pédagogique MedHQ sur un ordinateur portable et un smartphone'
+                        ? 'معاينة واجهة MedHQ على الهاتف'
+                        : 'Aperçu de MedHQ sur téléphone'
                     }
-                    width={1344}
-                    height={756}
-                    loading="eager"
-                    decoding="async"
-                    className="h-auto w-full object-contain lg:h-0 lg:min-h-0 lg:flex-1 lg:scale-[1.16]"
+                    width={1024}
+                    height={1024}
+                    className="h-full w-full object-contain drop-shadow-[0_10px_14px_rgba(20,43,77,0.25)] [mask-image:linear-gradient(to_bottom,black_0%,black_50%,transparent_78%)]"
+                    priority
                   />
                 </div>
+
+                {HERO_HUB_NODES.map((node) => {
+                  const isActive = activeHubNode === node.id;
+                  const Icon = node.Icon;
+                  const category = isAr ? node.categoryAr : node.categoryFr;
+                  const label = isAr ? node.labelAr : node.labelFr;
+                  const description = isAr ? node.descriptionAr : node.descriptionFr;
+
+                  return (
+                    <button
+                      key={node.id}
+                      type="button"
+                      aria-label={`${category}: ${label}`}
+                      aria-expanded={isActive}
+                      onClick={() =>
+                        setActiveHubNode((current) => (current === node.id ? null : node.id))
+                      }
+                      className={[
+                        'group/node absolute flex w-[156px] items-center gap-1.5 rounded-full border border-white/65 bg-white/40 py-1 pl-2 pr-3 text-start shadow-[0_6px_18px_rgba(20,43,77,0.12)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-1 hover:bg-white/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-azure sm:w-[180px] sm:gap-2 sm:py-1.5 sm:pl-2.5',
+                        node.position,
+                        isActive
+                          ? 'z-50 scale-[1.03] bg-white/65'
+                          : node.layer === 'front'
+                            ? 'z-30'
+                            : 'z-10',
+                      ].join(' ')}
+                    >
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center text-brand-azure">
+                        <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+                      </span>
+                      <span className="block min-w-0 flex-1 truncate text-[11px] font-medium text-brand-navy sm:text-xs">
+                        {label}
+                      </span>
+                      <span
+                        className={[
+                          'pointer-events-none absolute z-40 w-[148px] rounded-lg border border-brand-azure/15 bg-white/95 px-2.5 py-2 text-start text-[11px] leading-snug text-brand-navy shadow-[var(--shadow-soft)] backdrop-blur-sm transition-[opacity,visibility] duration-200',
+                          node.tooltipPosition,
+                          isActive
+                            ? 'visible opacity-100'
+                            : 'invisible opacity-0 group-hover/node:visible group-hover/node:opacity-100 group-focus-visible/node:visible group-focus-visible/node:opacity-100',
+                        ].join(' ')}
+                      >
+                        {description}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </PageContainer>
